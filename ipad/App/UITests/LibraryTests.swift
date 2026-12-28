@@ -1,0 +1,89 @@
+import XCTest
+
+/// Finding, choosing and culling photos on the demo library, with screenshots.
+final class LibraryTests: XCTestCase {
+    @MainActor
+    private func launch() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-demo", "-cull.hint", "NO"]
+        app.launch()
+        XCTAssertTrue(app.descendants(matching: .any)["photo-cell"].firstMatch.waitForExistence(timeout: 60))
+        return app
+    }
+
+    @MainActor
+    func testFilterAndClear() {
+        let app = launch()
+        let cells = app.collectionViews["photo-grid"].cells
+        let all = cells.count
+        app.buttons["filter"].firstMatch.tap()
+        let star = app.buttons["filter-star-5"]
+        XCTAssertTrue(star.waitForExistence(timeout: 10))
+        star.tap()
+        keep("filter")
+        app.buttons["filter-done"].tap()
+        let remove = app.buttons["remove-filter-rating"]
+        XCTAssertTrue(remove.waitForExistence(timeout: 10), "an active filter is in sight")
+        XCTAssertLessThan(cells.count, all)
+        remove.tap()
+        XCTAssertTrue(remove.waitForNonExistence(timeout: 10))
+    }
+
+    @MainActor
+    func testSelectAndRotateSeveral() {
+        let app = launch()
+        app.buttons["select"].firstMatch.tap()
+        let cells = app.collectionViews["photo-grid"].cells
+        cells.element(boundBy: 0).tap()
+        cells.element(boundBy: 1).tap()
+        XCTAssertTrue(app.staticTexts["2 Selected"].firstMatch.waitForExistence(timeout: 10))
+        app.buttons["actions"].firstMatch.tap()
+        keep("batch")
+        app.buttons["Create Virtual Copy"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["more"].firstMatch.waitForExistence(timeout: 10))
+    }
+
+    @MainActor
+    func testCreateFillAndDeleteAnAlbum() {
+        let app = launch()
+        if !app.buttons["add-album"].firstMatch.exists { app.buttons["ToggleSidebar"].firstMatch.tap() }
+        XCTAssertTrue(app.buttons["add-album"].firstMatch.waitForExistence(timeout: 10))
+        app.buttons["add-album"].firstMatch.tap()
+        app.buttons["New Album"].firstMatch.tap()
+        let name = app.textFields["album-name"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        name.typeText("Test Album")
+        app.buttons["OK"].firstMatch.tap()
+        let album = app.descendants(matching: .any)["album-Test Album"].firstMatch
+        XCTAssertTrue(album.waitForExistence(timeout: 10))
+        keep("sidebar")
+
+        let photo = app.collectionViews["photo-grid"].cells.element(boundBy: 2)
+        photo.press(forDuration: 1, thenDragTo: album)
+        album.press(forDuration: 1.2)
+        app.buttons["Delete Album"].firstMatch.tap()
+        XCTAssertTrue(album.waitForNonExistence(timeout: 10))
+    }
+
+    @MainActor
+    func testCullAndCompare() {
+        let app = launch()
+        app.buttons["cull"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["cull-photo"].firstMatch.waitForExistence(timeout: 30))
+        keep("cull")
+        app.buttons["cull-pick"].tap()
+        app.buttons["cull-compare"].firstMatch.tap()
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "cull-photo").count, 2)
+        keep("compare")
+        app.buttons["cull-done"].firstMatch.tap()
+        XCTAssertTrue(app.collectionViews["photo-grid"].waitForExistence(timeout: 10))
+    }
+
+    @MainActor
+    private func keep(_ name: String) {
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+}

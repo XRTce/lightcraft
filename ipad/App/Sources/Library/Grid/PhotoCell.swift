@@ -1,0 +1,261 @@
+import LightCraftBridge
+import UIKit
+
+/// One photo of the grid or the filmstrip with its marks.
+final class PhotoCell: UICollectionViewCell {
+    struct Contents: Equatable {
+        var photo: GridPhoto
+        var version: Int
+        var isStacked = false
+        var isMissing = false
+        /// Taps choose photos instead of opening them.
+        var isSelecting = false
+    }
+
+    private let picture = UIImageView()
+    private let marks = MarksLabel()
+    private let check = UIImageView()
+    private let problem = UIImageView(image: UIImage(systemName: "exclamationmark.triangle"))
+    private let stack = UIButton(type: .system)
+    private var contents: Contents?
+    private var loading: Task<Void, Never>?
+    private var requested: (photo: UInt64, version: Int, edge: Int)?
+    private var onStack: ((UInt64) -> Void)?
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        contentView.backgroundColor = .secondarySystemBackground
+        contentView.clipsToBounds = true
+        picture.contentMode = .scaleAspectFill
+        problem.tintColor = .secondaryLabel
+        problem.contentMode = .center
+        check.preferredSymbolConfiguration = UIImage.SymbolConfiguration(font: .preferredFont(forTextStyle: .title2))
+            .applying(UIImage.SymbolConfiguration(paletteColors: [.white, .tintColor]))
+        check.layer.shadowOpacity = 0.4
+        check.layer.shadowRadius = 2
+        check.layer.shadowOffset = .zero
+        var look = UIButton.Configuration.plain()
+        look.image = UIImage(systemName: "square.stack.3d.up.fill")
+        look.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(textStyle: .footnote)
+        look.baseForegroundColor = .white
+        look.background.backgroundColor = UIColor.black.withAlphaComponent(0.55)
+        look.background.backgroundInsets = NSDirectionalEdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8)
+        look.background.cornerRadius = 7
+        stack.configuration = look
+        stack.addAction(UIAction { [weak self] _ in self?.toggleStack() }, for: .primaryActionTriggered)
+        for view in [picture, problem, marks, stack, check] { contentView.addSubview(view) }
+        isAccessibilityElement = true
+        focusEffect = UIFocusHaloEffect()
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not in a storyboard") }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let bounds = contentView.bounds
+        picture.frame = bounds
+        problem.frame = bounds
+        let size = marks.sizeThatFits(bounds.size)
+        marks.frame = CGRect(x: 6, y: bounds.maxY - size.height - 6, width: min(size.width, bounds.width - 12), height: size.height)
+        stack.frame = CGRect(x: bounds.maxX - 44, y: 0, width: 44, height: 44)
+        let mark = check.intrinsicContentSize
+        check.frame = CGRect(x: bounds.maxX - mark.width - 6, y: bounds.maxY - mark.height - 6, width: mark.width, height: mark.height)
+    }
+
+    /// `onStack`: open or close the photo's stack.
+    func show(_ contents: Contents, pixels: CGFloat, engine: Engine?, onStack: ((UInt64) -> Void)? = nil) {
+        self.onStack = onStack
+        if contents != self.contents {
+            let isOther = contents.photo.id != self.contents?.photo.id
+            self.contents = contents
+            if isOther {
+                picture.image = Thumbnails.shared.last(contents.photo.id)
+                problem.isHidden = true
+            }
+            marks.show(contents)
+            stack.isHidden = !contents.isStacked
+            picture.alpha = contents.photo.flag == .reject ? 0.35 : 1
+            describe()
+            setNeedsLayout()
+            setNeedsUpdateConfiguration()
+        }
+        let edge = Thumbnails.edge(for: pixels)
+        if let requested, requested == (contents.photo.id, contents.version, edge) { return }
+        loading?.cancel()
+        guard let engine else { return }
+        requested = (contents.photo.id, contents.version, edge)
+        if let ready = Thumbnails.shared.current(contents.photo.id, version: contents.version, edge: edge) { return shown(ready) }
+        loading = Task { [weak self] in
+            do {
+                let image = try await Thumbnails.shared.load(contents.photo.id, version: contents.version, edge: edge, from: engine)
+                if !Task.isCancelled { self?.shown(image) }
+            } catch is CancellationError {
+            } catch {
+                if !Task.isCancelled { self?.failed(error) }
+            }
+        }
+    }
+
+    /// The cell is off screen: whatever it waits for is no longer needed.
+    func stop() {
+        loading?.cancel()
+        if loading != nil { requested = nil }
+        loading = nil
+    }
+
+    private func shown(_ image: UIImage) {
+        loading = nil
+        picture.image = image
+        problem.isHidden = true
+        accessibilityIdentifier = "photo-cell"
+    }
+
+    private func failed(_ error: any Error) {
+        loading = nil
+        problem.isHidden = picture.image != nil
+        accessibilityValue = text(of: error)
+    }
+
+    private func toggleStack() { if let contents { onStack?(contents.photo.id) } }
+
+    private func describe() {
+        guard let contents else { return }
+        let photo = contents.photo
+        accessibilityIdentifier = picture.image == nil ? "photo-cell-empty" : "photo-cell"
+        accessibilityLabel = photo.name
+        var parts: [String] = []
+        if photo.rating > 0 { parts.append(String(localized: "\(Int(photo.rating)) stars")) }
+        if photo.flag == .pick { parts.append(String(localized: "Pick")) }
+        if photo.flag == .reject { parts.append(String(localized: "Reject")) }
+        if let label = photo.label { parts.append(PhotoActions.title(ofLabel: label)) }
+        if photo.edited { parts.append(String(localized: "Edited")) }
+        if photo.video { parts.append(String(localized: "Video")) }
+        if contents.isStacked { parts.append(String(localized: "In a stack")) }
+        if contents.isMissing { parts.append(String(localized: "Original not found")) }
+        accessibilityValue = parts.joined(separator: ", ")
+        accessibilityCustomActions = contents.isStacked
+            ? [UIAccessibilityCustomAction(name: String(localized: "Expand or collapse the stack")) { [weak self] _ in self?.toggleStack(); return true }] : nil
+    }
+
+    override func updateConfiguration(using state: UICellConfigurationState) {
+        super.updateConfiguration(using: state)
+        let selecting = contents?.isSelecting == true
+        check.isHidden = !selecting
+        check.image = UIImage(systemName: state.isSelected ? "checkmark.circle.fill" : "circle")
+        contentView.layer.borderColor = UIColor.tintColor.resolvedColor(with: traitCollection).cgColor
+        contentView.layer.borderWidth = state.isSelected ? 3 : 0
+        accessibilityTraits = state.isSelected ? [.button, .image, .selected] : [.button, .image]
+    }
+}
+
+/// Flag, stars, colour label and so on in one line over the photo: one label is much cheaper than a view for each.
+private final class MarksLabel: UILabel {
+    private static var made: [String: NSAttributedString] = [:]
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = UIColor.black.withAlphaComponent(0.55)
+        textAlignment = .center
+        lineBreakMode = .byClipping
+        layer.cornerRadius = 7
+        clipsToBounds = true
+        isAccessibilityElement = false
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not in a storyboard") }
+
+    func show(_ contents: PhotoCell.Contents) {
+        let photo = contents.photo
+        var symbols: [(String, UIColor)] = []
+        if photo.flag == .pick { symbols.append(("flag.fill", .white)) }
+        if photo.flag == .reject { symbols.append(("flag.slash.fill", .systemRed)) }
+        symbols += Array(repeating: ("star.fill", .white), count: Int(min(photo.rating, 5)))
+        if let label = photo.label { symbols.append(("circle.fill", UIColor.label(label))) }
+        if photo.edited { symbols.append(("slider.horizontal.3", .white)) }
+        if photo.video { symbols.append(("video.fill", .white)) }
+        if contents.isMissing { symbols.append(("questionmark.folder.fill", .systemYellow)) }
+        isHidden = symbols.isEmpty
+        guard !symbols.isEmpty else { return }
+        let key = symbols.map(\.0).joined() + (photo.label ?? "")
+        attributedText = Self.made[key] ?? {
+            let text = NSMutableAttributedString()
+            let size = UIImage.SymbolConfiguration(pointSize: 10, weight: .semibold)
+            for (name, color) in symbols {
+                guard let image = UIImage(systemName: name, withConfiguration: size)?.withTintColor(color, renderingMode: .alwaysOriginal) else { continue }
+                if text.length > 0 { text.append(NSAttributedString(string: "\u{2009}")) }
+                text.append(NSAttributedString(attachment: NSTextAttachment(image: image)))
+            }
+            Self.made[key] = text
+            return text
+        }()
+    }
+
+    override func sizeThatFits(_ size: CGSize) -> CGSize {
+        let text = super.sizeThatFits(size)
+        return CGSize(width: text.width + 12, height: text.height + 6)
+    }
+}
+
+extension UIColor {
+    /// Of a colour label, by the engine's name.
+    static func label(_ name: String) -> UIColor {
+        switch name {
+        case "red": .systemRed
+        case "yellow": .systemYellow
+        case "green": .systemGreen
+        case "blue": .systemBlue
+        case "purple": .systemPurple
+        default: .clear
+        }
+    }
+}
+
+/// A date over its photos; while photos are chosen, with a button that takes all of them.
+final class PhotoHeader: UICollectionReusableView {
+    private let glass = UIVisualEffectView(effect: UIGlassEffect(style: .regular))
+    private let title = UILabel()
+    private let all = UIButton(configuration: .glass())
+    private var onAll: (() -> Void)?
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        glass.cornerConfiguration = .capsule()
+        title.font = .preferredFont(forTextStyle: .headline)
+        title.adjustsFontForContentSizeCategory = true
+        title.maximumContentSizeCategory = .accessibilityMedium
+        title.accessibilityTraits = .header
+        all.configuration?.title = String(localized: "Select")
+        all.configuration?.buttonSize = .small
+        all.addAction(UIAction { [weak self] _ in self?.onAll?() }, for: .primaryActionTriggered)
+        glass.contentView.addSubview(title)
+        addSubview(glass)
+        addSubview(all)
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not in a storyboard") }
+
+    func show(_ text: String, isSelecting: Bool, onAll: @escaping () -> Void) {
+        title.text = text
+        all.isHidden = !isSelecting
+        all.accessibilityLabel = String(localized: "Select \(text)")
+        self.onAll = onAll
+        setNeedsLayout()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let button = all.sizeThatFits(bounds.size)
+        let text = title.sizeThatFits(bounds.size)
+        let width = min(text.width + 24, bounds.width - 28 - (all.isHidden ? 0 : button.width))
+        let height = min(text.height + 10, bounds.height)
+        glass.frame = CGRect(x: 8, y: (bounds.height - height) / 2, width: width, height: height)
+        title.frame = CGRect(x: 12, y: 0, width: width - 24, height: height)
+        all.frame = CGRect(x: bounds.maxX - button.width - 8, y: (bounds.height - button.height) / 2, width: button.width, height: button.height)
+    }
+
+    /// Only the text and the button take touches; the photos between them stay reachable.
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        let hit = super.hitTest(point, with: event)
+        return hit === self ? nil : hit
+    }
+}

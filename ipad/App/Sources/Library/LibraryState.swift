@@ -3,12 +3,14 @@ import Foundation
 /// `library.state`.
 nonisolated struct LibraryState: Decodable, Equatable, Sendable {
     struct Selection: Decodable, Equatable, Sendable { var active: UInt64?; var ids: [UInt64] = [] }
-    struct Sort: Decodable, Equatable, Sendable { var key = "captureDate"; var ascending = false }
+    struct Sort: Decodable, Equatable, Sendable { var key = "captureDate"; var ascending = false; var group = "auto" }
 
     var selection = Selection()
     /// `{kind, id?, path?}`, as `library.source` takes it.
     var source: JSON = ["kind": "all"]
     var sourceLabel = ""
+    /// The folder shown while `source` is `libraryFolder`.
+    var libraryFolder: String?
     var sort = Sort()
     /// As `library.filter` takes it.
     var filter: JSON = [:]
@@ -37,6 +39,10 @@ nonisolated struct LibraryFolder: Decodable, Identifiable, Equatable, Sendable {
     let path: String
     let count: Int
     let children: [LibraryFolder]
+    /// Photos directly in it, not in a folder below.
+    let own: Int
+    /// `false`: only opens, as showing it would show other disks too.
+    let selectable: Bool
     var id: String { path }
 }
 

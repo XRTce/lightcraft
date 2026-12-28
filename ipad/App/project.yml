@@ -52,6 +52,11 @@ targets:
         UILaunchScreen: {}
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
+        # Photos and albums dragged inside the app (LibraryDrag).
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: io.github.xrtce.lightcraft.library-drag
+            UTTypeDescription: LightCraft photos
+            UTTypeConformsTo: [public.data]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
   LightCraftPadTests:
     type: bundle.unit-test
