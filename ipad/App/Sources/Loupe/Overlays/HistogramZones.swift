@@ -26,7 +26,7 @@ nonisolated enum CompareMode: String, CaseIterable, Identifiable, Sendable {
 }
 
 /// Lines over the photo that help to compose.
-nonisolated enum PhotoGrid: String, CaseIterable, Identifiable, Sendable {
+nonisolated enum GuideGrid: String, CaseIterable, Identifiable, Sendable {
     case none, thirds, golden, squares, diagonals, center
 
     var id: String { rawValue }

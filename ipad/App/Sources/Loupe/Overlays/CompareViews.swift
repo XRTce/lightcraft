@@ -84,7 +84,7 @@ struct SplitCompare: View {
 
 struct GridOverlay: View {
     let editor: EditorModel
-    let grid: PhotoGrid
+    let grid: GuideGrid
 
     var body: some View {
         let frame = editor.frame
@@ -114,7 +114,7 @@ struct GridOverlay: View {
 /// What is shown with the photo, none of it part of the edit.
 struct ViewMenu: View {
     let editor: EditorModel
-    @AppStorage("edit.grid") private var grid = PhotoGrid.none
+    @AppStorage("edit.grid") private var grid = GuideGrid.none
 
     var body: some View {
         @Bindable var editor = editor
@@ -130,7 +130,7 @@ struct ViewMenu: View {
             }
             Toggle("Show Clipping", systemImage: "exclamationmark.triangle", isOn: Binding { editor.adjust.showsClipping } set: { editor.showClipping($0) })
             Picker("Grid", systemImage: "grid", selection: $grid) {
-                ForEach(PhotoGrid.allCases) { Text($0.title).tag($0) }
+                ForEach(GuideGrid.allCases) { Text($0.title).tag($0) }
             }
             .pickerStyle(.menu)
         } label: {
@@ -147,7 +147,7 @@ struct ViewMenu: View {
     }
 }
 
-extension PhotoGrid {
+extension GuideGrid {
     var title: LocalizedStringKey {
         switch self {
         case .none: "None"

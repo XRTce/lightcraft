@@ -67,8 +67,11 @@ struct HistoryPanel: View {
                         .contextMenu {
                             Button("Update with Current Settings", systemImage: "arrow.triangle.2.circlepath") { change(.updateVersion(index)) }
                             Button("Compare with This Version", systemImage: "square.split.2x1") {
-                                change(.beforeIsVersion(version.name))
-                                editor.compare = .sideBySide
+                                Task {
+                                    await library.run(.beforeIsVersion(version.name)).value
+                                    editor.compare = .sideBySide
+                                    editor.invalidate()
+                                }
                             }
                             Button("Rename…", systemImage: "pencil") { name = version.name; renaming = index }
                             Button("Delete…", systemImage: "trash", role: .destructive) { deleting = index }
@@ -157,5 +160,5 @@ private struct VersionCell: View {
     }
 
     /// Local time without a zone.
-    private var date: Date? { try? Date(version.created, strategy: .iso8601.year().month().day().time(includingFractionalSeconds: false)) }
+    private var date: Date? { try? Date(version.created, strategy: Date.ISO8601FormatStyle(timeZone: .current).year().month().day().time(includingFractionalSeconds: false)) }
 }

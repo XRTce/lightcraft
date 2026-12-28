@@ -69,7 +69,7 @@ private struct CropStage: View {
 }
 
 /// Everything but the crop.
-private struct Outside: Shape {
+private nonisolated struct Outside: Shape {
     var hole: CGRect
 
     var animatableData: CGRect.AnimatableData {
@@ -100,7 +100,7 @@ private struct CropLines: View {
         .allowsHitTesting(false)
     }
 
-    private struct Lines: Shape {
+    private nonisolated struct Lines: Shape {
         let guide: CropGuide
         func path(in rect: CGRect) -> Path {
             var path = Path()
@@ -112,7 +112,7 @@ private struct CropLines: View {
         }
     }
 
-    private struct Handles: Shape {
+    private nonisolated struct Handles: Shape {
         func path(in rect: CGRect) -> Path {
             var path = Path()
             let r = rect.insetBy(dx: -2, dy: -2), arm = min(20, r.width / 4, r.height / 4)

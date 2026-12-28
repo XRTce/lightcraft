@@ -153,7 +153,7 @@ private struct RuleValue: View {
                 if op == "between" {
                     HStack { number(at: 0); Text("and"); number(at: 1) }
                 } else {
-                    NumberField(title: field.label, value: $value)
+                    RuleNumberField(title: field.label, value: $value)
                 }
             case "date": date
             case "area": parts([("south", "South"), ("north", "North"), ("west", "West"), ("east", "East")])
@@ -185,7 +185,7 @@ private struct RuleValue: View {
         }
     }
 
-    private func number(at index: Int) -> some View { NumberField(title: field.label, value: at(index)) }
+    private func number(at index: Int) -> some View { RuleNumberField(title: field.label, value: at(index)) }
 
     @ViewBuilder
     private var date: some View {
@@ -194,7 +194,7 @@ private struct RuleValue: View {
             HStack { DayField(title: "From", value: at(0)); DayField(title: "To", value: at(1)) }
         case "inLast", "notInLast":
             HStack {
-                NumberField(title: "Number", value: part("n"))
+                RuleNumberField(title: "Number", value: part("n"))
                 Picker("Unit", selection: Binding { value["unit"].string ?? "days" } set: { part("unit").wrappedValue = JSON($0) }) {
                     Text("Hours").tag("hours")
                     Text("Days").tag("days")
@@ -213,7 +213,7 @@ private struct RuleValue: View {
             ForEach(keys, id: \.key) { key, title in
                 GridRow {
                     Text(title).foregroundStyle(.secondary)
-                    NumberField(title: key, value: part(key))
+                    RuleNumberField(title: key, value: part(key))
                 }
             }
         }
@@ -221,7 +221,7 @@ private struct RuleValue: View {
 }
 
 /// A number, or text such as 1/250 that the engine reads as one.
-private struct NumberField: View {
+private struct RuleNumberField: View {
     let title: String
     @Binding var value: JSON
     @State private var text = ""

@@ -63,7 +63,7 @@ struct BackupView: View {
 }
 
 private struct BackupProgress: View {
-    let task: BackgroundTask
+    let task: LightCraftBridge.BackgroundTask
     @Environment(BackupModel.self) private var backup
 
     var body: some View {

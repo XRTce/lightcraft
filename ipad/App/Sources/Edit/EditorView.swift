@@ -7,7 +7,7 @@ struct EditorView: View {
     @State private var editor: EditorModel
     @Environment(LibraryModel.self) private var library
     @Environment(\.dismiss) private var dismiss
-    @AppStorage("edit.grid") private var grid = PhotoGrid.none
+    @AppStorage("edit.grid") private var grid = GuideGrid.none
 
     init(photo: UInt64, library: LibraryModel) {
         self.photo = photo

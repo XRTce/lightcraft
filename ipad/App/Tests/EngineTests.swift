@@ -1,4 +1,5 @@
 import Foundation
+import LightCraftBridge
 import Testing
 @testable import LightCraftPad
 

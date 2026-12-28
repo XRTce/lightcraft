@@ -84,7 +84,7 @@ struct RemoveOverlay: View {
 }
 
 /// The outline of a round or painted spot.
-private struct SpotMark: Shape {
+private nonisolated struct SpotMark: Shape {
     let points: [CGPoint]
     let radius: Double
 
