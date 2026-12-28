@@ -3,6 +3,7 @@ import SwiftUI
 
 @main
 struct LightCraftPadApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var model: LibraryModel
     @State private var importer: ImportModel
     @State private var backup: BackupModel
@@ -21,16 +22,23 @@ struct LightCraftPadApp: App {
         let exporter = ExportModel(library: model)
         _exporter = State(initialValue: exporter)
         _merger = State(initialValue: MergeModel(library: model))
+        AppDelegate.library = model
         Staging.removeAll()
         AppDependencyManager.shared.add(dependency: model)
         AppDependencyManager.shared.add(dependency: exporter)
     }
 
     var body: some Scene {
-        WindowGroup {
-            Group {
-                if let error = model.openFailure { LibraryUnavailableView(error: error) } else { ShellView() }
-            }
+        WindowGroup { shared(ShellView()) }
+            .commands { AppMenus(library: model) }
+        WindowGroup("Photo", id: "photo", for: UInt64.self) { photo in shared(PhotoWindow(photo: photo.wrappedValue)) }
+    }
+
+    /// Any window may be the first after a launch: iPadOS brings back those that were open.
+    private func shared(_ window: some View) -> some View {
+        Group {
+            if let error = model.openFailure { LibraryUnavailableView(error: error) } else { window }
+        }
             .environment(model)
             .environment(importer)
             .environment(backup)
@@ -45,6 +53,5 @@ struct LightCraftPadApp: App {
             .environment(exporter)
             .environment(merger)
             .followsLifecycle(of: model, phase: phase)
-        }
     }
 }

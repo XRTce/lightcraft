@@ -54,6 +54,7 @@ final class LoupeUIView: UIScrollView, UIScrollViewDelegate, UIGestureRecognizer
         tool.cancelsTouchesInView = false
         addGestureRecognizer(tool)
         pencil = PencilGestures(editor.pencil, on: self)
+        editor.onZoom = { [weak self] in self?.zoom($0) }
 
         isAccessibilityElement = true
         accessibilityIdentifier = "loupe"
@@ -165,12 +166,29 @@ final class LoupeUIView: UIScrollView, UIScrollViewDelegate, UIGestureRecognizer
     func scrollViewDidZoom(_ scrollView: UIScrollView) { centre(); report() }
     func scrollViewDidScroll(_ scrollView: UIScrollView) { report() }
 
+    /// The zoom at which one pixel of the photo is one of the screen, but never so little that nothing seems to happen.
+    private var fullScale: CGFloat {
+        let long = max(fitted.width, fitted.height) * traitCollection.displayScale
+        return min(maximumZoomScale, max(2, (editor.map?.nativeLongEdge() ?? 0) / max(long, 1)))
+    }
+
+    /// By keyboard, around the middle.
+    private func zoom(_ step: ZoomStep) {
+        let to: CGFloat = switch step {
+        case .fit: 1
+        case .full: fullScale
+        case .toggle: zoomScale < 1.01 ? fullScale : 1
+        case .closer: min(zoomScale * 1.5, maximumZoomScale)
+        case .wider: max(zoomScale / 1.5, 1)
+        }
+        setZoomScale(to, animated: true)
+    }
+
     /// Between fitting and 100 %, around the finger.
     @objc private func toggleZoom(_ tap: UITapGestureRecognizer) {
         guard !tool.isEnabled || editor.grabs?(inLoupe(tap.location(in: self))) == false else { return }
-        guard zoomScale < 1.01, let map = editor.map else { return setZoomScale(1, animated: true) }
-        let long = max(fitted.width, fitted.height) * traitCollection.displayScale
-        let scale = min(maximumZoomScale, max(2, map.nativeLongEdge() / long))
+        guard zoomScale < 1.01, editor.map != nil else { return setZoomScale(1, animated: true) }
+        let scale = fullScale
         let at = tap.location(in: picture)
         let size = CGSize(width: bounds.width / scale, height: bounds.height / scale)
         zoom(to: CGRect(x: at.x - size.width / 2, y: at.y - size.height / 2, width: size.width, height: size.height), animated: true)

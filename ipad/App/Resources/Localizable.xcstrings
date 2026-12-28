@@ -1,0 +1,4251 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "" : {
+
+    },
+    "…and %lld more." : {
+
+    },
+    "“%@” is connected, but its photos were not found on it. %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "“%1$@” is connected, but its photos were not found on it. %2$@"
+          }
+        }
+      }
+    },
+    "“%@” isn't connected." : {
+
+    },
+    "“%@” isn't connected. Connect it, or choose a folder again." : {
+
+    },
+    "“%@” isn't connected. Connect it, or choose it again." : {
+
+    },
+    "“%@” was disconnected." : {
+
+    },
+    "%@" : {
+
+    },
+    "%@  %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@  %2$@"
+          }
+        }
+      }
+    },
+    "%@ (%@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ (%2$@)"
+          }
+        }
+      }
+    },
+    "%@ (%lld)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ (%2$lld)"
+          }
+        }
+      }
+    },
+    "%@ Amount" : {
+
+    },
+    "%@ of %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ of %2$@"
+          }
+        }
+      }
+    },
+    "%@ of the photo, turned by %@ degrees" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ of the photo, turned by %2$@ degrees"
+          }
+        }
+      }
+    },
+    "%@ Options" : {
+
+    },
+    "%@ The photo is shown without AI Denoise." : {
+
+    },
+    "%@ to %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ to %2$@"
+          }
+        }
+      }
+    },
+    "%@, %lld photos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, %2$lld photos"
+          }
+        }
+      }
+    },
+    "%@, %lld stars" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, %2$lld stars"
+          }
+        }
+      }
+    },
+    "%@: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@: %2$@"
+          }
+        }
+      }
+    },
+    "%@?" : {
+
+    },
+    "%@°" : {
+
+    },
+    "%lld" : {
+
+    },
+    "%lld became mask effects." : {
+
+    },
+    "%lld came as they look in Photos, not as originals: LightCraft may not read them. Allow it in Settings ▸ Apps ▸ LightCraft ▸ Photos." : {
+
+    },
+    "%lld chosen" : {
+
+    },
+    "%lld could not be exported:" : {
+
+    },
+    "%lld could not be imported:" : {
+
+    },
+    "%lld days" : {
+
+    },
+    "%lld Faces" : {
+
+    },
+    "%lld faces have no name. Look-alikes are next to each other: choose those of one person and name them together." : {
+
+    },
+    "%lld failed: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld failed: %2$@"
+          }
+        }
+      }
+    },
+    "%lld files could not be deleted. They are still in Files." : {
+
+    },
+    "%lld files could not be read:" : {
+
+    },
+    "%lld files could not be read." : {
+
+    },
+    "%lld files, %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld files, %2$@."
+          }
+        }
+      }
+    },
+    "%lld film negatives could not be measured." : {
+
+    },
+    "%lld hours" : {
+
+    },
+    "%lld imported." : {
+
+    },
+    "%lld Megapixels" : {
+
+    },
+    "%lld merged photos are in your library." : {
+
+    },
+    "%lld minutes" : {
+
+    },
+    "%lld of %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld"
+          }
+        }
+      }
+    },
+    "%lld of 4" : {
+
+    },
+    "%lld of the files were profiles; they are under Profiles." : {
+
+    },
+    "%lld originals could not be restored:" : {
+
+    },
+    "%lld photos" : {
+
+    },
+    "%lld Photos" : {
+
+    },
+    "%lld photos are backed up. %lld files were new." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld photos are backed up. %2$lld files were new."
+          }
+        }
+      }
+    },
+    "%lld photos are denoised first." : {
+
+    },
+    "%lld photos are not in the library yet and were not added." : {
+
+    },
+    "%lld photos could not be shown and are missing." : {
+
+    },
+    "%lld photos have no capture time that could be shifted. They are unchanged." : {
+
+    },
+    "%lld photos have no place." : {
+
+    },
+    "%lld photos imported." : {
+
+    },
+    "%lld photos kept their own profile, because the copied one is made for another camera." : {
+
+    },
+    "%lld photos stay in the library with their edits, but their originals can't be read until you choose the folder again." : {
+
+    },
+    "%lld photos were found, %lld are still missing." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld photos were found, %2$lld are still missing."
+          }
+        }
+      }
+    },
+    "%lld photos were not changed: they don't say how they were exposed." : {
+
+    },
+    "%lld photos were restored." : {
+
+    },
+    "%lld photos, %@, backed up on %@. It takes the place of the library you have now." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld photos, %2$@, backed up on %3$@. It takes the place of the library you have now."
+          }
+        }
+      }
+    },
+    "%lld rules" : {
+
+    },
+    "%lld running" : {
+
+    },
+    "%lld Selected" : {
+
+    },
+    "%lld stars" : {
+
+    },
+    "%lld Stars" : {
+
+    },
+    "%lld were imported, but have no second copy or are still on the source:" : {
+
+    },
+    "%lld were in the library already." : {
+
+    },
+    "%lld were there already and were left alone." : {
+
+    },
+    "%lld-bit" : {
+
+    },
+    "%lld°" : {
+
+    },
+    "★" : {
+
+    },
+    "★★" : {
+
+    },
+    "★★★" : {
+
+    },
+    "★★★★" : {
+
+    },
+    "★★★★★" : {
+
+    },
+    "32-bit float" : {
+
+    },
+    "A community app based on LightCraft by the ArtCraft team. It is not made or supported by them." : {
+
+    },
+    "A file" : {
+
+    },
+    "A library backup in the settings copies it to a drive and later only what is new." : {
+
+    },
+    "A mask edits only a part of the photo." : {
+
+    },
+    "A preset of the same name is replaced." : {
+
+    },
+    "About" : {
+
+    },
+    "About %@" : {
+
+    },
+    "About %@ left" : {
+
+    },
+    "Accept and Download" : {
+
+    },
+    "Accept and Install" : {
+
+    },
+    "Actions" : {
+
+    },
+    "Actual Size" : {
+
+    },
+    "Add" : {
+
+    },
+    "Add %@" : {
+
+    },
+    "Add a Number" : {
+
+    },
+    "Add Album" : {
+
+    },
+    "Add Group" : {
+
+    },
+    "Add Keywords" : {
+
+    },
+    "Add or Remove the Quick Keywords" : {
+
+    },
+    "Add Photos without Copying…" : {
+
+    },
+    "Add Rule" : {
+
+    },
+    "Add Server" : {
+
+    },
+    "Add Server…" : {
+
+    },
+    "Add to Album" : {
+
+    },
+    "Add to All %lld Photos" : {
+
+    },
+    "Add to Favorites" : {
+
+    },
+    "Adding photos…" : {
+
+    },
+    "Address" : {
+
+    },
+    "Adjust Light Automatically" : {
+
+    },
+    "Adobe RGB" : {
+
+    },
+    "Advance by Hand" : {
+
+    },
+    "Advanced" : {
+
+    },
+    "After" : {
+
+    },
+    "AI Defringe" : {
+
+    },
+    "AI Defringe Amount" : {
+
+    },
+    "AI Defringe needs a model file (ONNX), which this app does not come with." : {
+
+    },
+    "AI Denoise" : {
+
+    },
+    "AI Denoise works on raw photos." : {
+
+    },
+    "Album" : {
+
+    },
+    "Album (optional)" : {
+
+    },
+    "Albums" : {
+
+    },
+    "Align Photos" : {
+
+    },
+    "All" : {
+
+    },
+    "All %lld Photos into One" : {
+
+    },
+    "All but Camera Info" : {
+
+    },
+    "All faces of %@ get the name %@. You can undo it." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "All faces of %1$@ get the name %2$@. You can undo it."
+          }
+        }
+      }
+    },
+    "All Metadata" : {
+
+    },
+    "All Metadata…" : {
+
+    },
+    "All of these rules" : {
+
+    },
+    "All Photos" : {
+
+    },
+    "Allow access to cameras in Settings to import from them." : {
+
+    },
+    "Allowed" : {
+
+    },
+    "Already in the library" : {
+
+    },
+    "Also %@?" : {
+
+    },
+    "Also Only" : {
+
+    },
+    "Amount" : {
+
+    },
+    "and" : {
+
+    },
+    "Angle" : {
+
+    },
+    "Another export is still running." : {
+
+    },
+    "Another import is still going on. Try again when it has ended." : {
+
+    },
+    "Any" : {
+
+    },
+    "Any Merged Photo" : {
+
+    },
+    "Any of these rules" : {
+
+    },
+    "Aperture" : {
+
+    },
+    "API Key" : {
+
+    },
+    "App" : {
+
+    },
+    "Apple Pencil" : {
+
+    },
+    "Apple Pencil…" : {
+
+    },
+    "Applies a preset to the photos of an album, or to the selected photos. You can undo it in the app." : {
+
+    },
+    "Apply ${preset} to ${album}" : {
+
+    },
+    "Apply Edit Preset" : {
+
+    },
+    "As Shot" : {
+
+    },
+    "Ascending" : {
+
+    },
+    "Aspect" : {
+
+    },
+    "At least" : {
+
+    },
+    "At most" : {
+
+    },
+    "At Most (KB)" : {
+
+    },
+    "Auto" : {
+
+    },
+    "Auto Adjust" : {
+
+    },
+    "Auto Fix" : {
+
+    },
+    "Auto Mix" : {
+
+    },
+    "Automatic" : {
+
+    },
+    "AVIF" : {
+
+    },
+    "B&W" : {
+
+    },
+    "Back Up Now" : {
+
+    },
+    "Back Up to Another Folder…" : {
+
+    },
+    "Background" : {
+
+    },
+    "Backing up…" : {
+
+    },
+    "Backup" : {
+
+    },
+    "Balance" : {
+
+    },
+    "Before" : {
+
+    },
+    "Before and After Side by Side" : {
+
+    },
+    "Before and After Split" : {
+
+    },
+    "Before Shows" : {
+
+    },
+    "Before You Install" : {
+
+    },
+    "Bend Edges to Fill" : {
+
+    },
+    "Bit Depth" : {
+
+    },
+    "Black and White or Color" : {
+
+    },
+    "Blacks" : {
+
+    },
+    "Blue" : {
+
+    },
+    "Blue Label" : {
+
+    },
+    "Blur Amount" : {
+
+    },
+    "Blur the Outside Instead" : {
+
+    },
+    "Bottom" : {
+
+    },
+    "Bottom Left" : {
+
+    },
+    "Bottom Right" : {
+
+    },
+    "Brightest" : {
+
+    },
+    "Brightness Range" : {
+
+    },
+    "Brush" : {
+
+    },
+    "Brush Palette" : {
+
+    },
+    "Brush Size" : {
+
+    },
+    "Bubble" : {
+
+    },
+    "By Lines" : {
+
+    },
+    "Calibration" : {
+
+    },
+    "Camera" : {
+
+    },
+    "Camera and File" : {
+
+    },
+    "Camera, People and Keywords" : {
+
+    },
+    "Cancel" : {
+
+    },
+    "Caption" : {
+
+    },
+    "Capture Time" : {
+
+    },
+    "Cat's Eye" : {
+
+    },
+    "Catchlight" : {
+
+    },
+    "Center" : {
+
+    },
+    "Change" : {
+
+    },
+    "Change it with the sliders below." : {
+
+    },
+    "Change Place…" : {
+
+    },
+    "Changes when the photos were taken" : {
+
+    },
+    "Channel Mixer" : {
+
+    },
+    "Choose" : {
+
+    },
+    "Choose a Card, Drive or Folder…" : {
+
+    },
+    "Choose a Folder and Back Up…" : {
+
+    },
+    "Choose a folder to export to." : {
+
+    },
+    "Choose a Graphic…" : {
+
+    },
+    "Choose All" : {
+
+    },
+    "Choose another folder." : {
+
+    },
+    "Choose at least %lld photos" : {
+
+    },
+    "Choose Day" : {
+
+    },
+    "Choose None" : {
+
+    },
+    "Choose Place" : {
+
+    },
+    "Choose Place…" : {
+
+    },
+    "Choose…" : {
+
+    },
+    "Choosing the Best" : {
+
+    },
+    "Circle" : {
+
+    },
+    "City" : {
+
+    },
+    "Clarity" : {
+
+    },
+    "Clear" : {
+
+    },
+    "Clear All" : {
+
+    },
+    "Clear Filters" : {
+
+    },
+    "Clear History" : {
+
+    },
+    "Clear the History?" : {
+
+    },
+    "Clip" : {
+
+    },
+    "Clone" : {
+
+    },
+    "Close" : {
+
+    },
+    "Closed" : {
+
+    },
+    "Cloudy" : {
+
+    },
+    "Collapse All" : {
+
+    },
+    "Color" : {
+
+    },
+    "Color %lld" : {
+
+    },
+    "Color Grading" : {
+
+    },
+    "Color Label" : {
+
+    },
+    "Color labels" : {
+
+    },
+    "Color Mixer" : {
+
+    },
+    "Color or Black & White" : {
+
+    },
+    "Color Range" : {
+
+    },
+    "Color Space" : {
+
+    },
+    "Colors" : {
+
+    },
+    "Colors: %lld" : {
+
+    },
+    "Columns: %lld" : {
+
+    },
+    "Commercial Use" : {
+
+    },
+    "Compare" : {
+
+    },
+    "Compare All Selected" : {
+
+    },
+    "Compare Line" : {
+
+    },
+    "Compare puts two or more photos beside each other; zooming one zooms all." : {
+
+    },
+    "Compare the next photo with the one on the right" : {
+
+    },
+    "Compare two photos" : {
+
+    },
+    "Compare with This Version" : {
+
+    },
+    "Comparison" : {
+
+    },
+    "Component Actions" : {
+
+    },
+    "Composition Lines" : {
+
+    },
+    "Compression" : {
+
+    },
+    "Connect" : {
+
+    },
+    "Connect a Camera" : {
+
+    },
+    "Connect it with a USB cable and turn it on. If it asks, choose photo transfer (PTP). Cards in a reader are under “Choose a Card, Drive or Folder”." : {
+
+    },
+    "Connect the drive they are on, or choose the folder they are in now. Ratings, keywords and albums work without the originals." : {
+
+    },
+    "Connected" : {
+
+    },
+    "Contact Sheet" : {
+
+    },
+    "Contrast" : {
+
+    },
+    "Convert Negative" : {
+
+    },
+    "Copies the new photos of a folder, card or drive into your library." : {
+
+    },
+    "Copy" : {
+
+    },
+    "Copy %lld" : {
+
+    },
+    "Copy Chosen Settings…" : {
+
+    },
+    "Copy Information" : {
+
+    },
+    "Copy Metadata" : {
+
+    },
+    "Copy Settings" : {
+
+    },
+    "Copy Wheel" : {
+
+    },
+    "Copyright" : {
+
+    },
+    "Copyright Only" : {
+
+    },
+    "Copyright Web Address" : {
+
+    },
+    "Copyright Web Page" : {
+
+    },
+    "Copyrighted" : {
+
+    },
+    "Could not be read" : {
+
+    },
+    "Country" : {
+
+    },
+    "Create" : {
+
+    },
+    "Create Version" : {
+
+    },
+    "Create Virtual Copy" : {
+
+    },
+    "Creator" : {
+
+    },
+    "Creator and Copyright" : {
+
+    },
+    "Crop" : {
+
+    },
+    "Crop Empty Edges" : {
+
+    },
+    "Crop Marks" : {
+
+    },
+    "Curve" : {
+
+    },
+    "Curve Options" : {
+
+    },
+    "Custom" : {
+
+    },
+    "Custom Order" : {
+
+    },
+    "Cut Text" : {
+
+    },
+    "Cylindrical" : {
+
+    },
+    "Darkest" : {
+
+    },
+    "Date" : {
+
+    },
+    "Date Deleted" : {
+
+    },
+    "Date Edited" : {
+
+    },
+    "Date Headers" : {
+
+    },
+    "Date Imported" : {
+
+    },
+    "Date Taken" : {
+
+    },
+    "Daylight" : {
+
+    },
+    "Days" : {
+
+    },
+    "Decrease Slider" : {
+
+    },
+    "Decrease Slider by Five Steps" : {
+
+    },
+    "Default Settings" : {
+
+    },
+    "Defringe" : {
+
+    },
+    "Dehaze" : {
+
+    },
+    "Delete" : {
+
+    },
+    "Delete “%@”" : {
+
+    },
+    "Delete “%@”?" : {
+
+    },
+    "Delete Album" : {
+
+    },
+    "Delete All" : {
+
+    },
+    "Delete All Masks" : {
+
+    },
+    "Delete All Masks?" : {
+
+    },
+    "Delete Aspect" : {
+
+    },
+    "Delete Color" : {
+
+    },
+    "Delete Folder" : {
+
+    },
+    "Delete Group…" : {
+
+    },
+    "Delete Permanently?" : {
+
+    },
+    "Delete Permanently…" : {
+
+    },
+    "Delete Point" : {
+
+    },
+    "Delete Preset" : {
+
+    },
+    "Delete Saved Curve" : {
+
+    },
+    "Delete This Version?" : {
+
+    },
+    "Delete Those of Connected Photos" : {
+
+    },
+    "Delete…" : {
+
+    },
+    "Deleted files can't be brought back. Files on cards and drives are never deleted." : {
+
+    },
+    "Denoise Models" : {
+
+    },
+    "Denoise Now" : {
+
+    },
+    "Denoising…" : {
+
+    },
+    "Density" : {
+
+    },
+    "Descending" : {
+
+    },
+    "Description" : {
+
+    },
+    "Description for Screen Readers" : {
+
+    },
+    "Deselect All" : {
+
+    },
+    "Detail" : {
+
+    },
+    "Developers" : {
+
+    },
+    "Diagonals" : {
+
+    },
+    "Different Times" : {
+
+    },
+    "Direction" : {
+
+    },
+    "Display P3" : {
+
+    },
+    "DNG of the Raw Data" : {
+
+    },
+    "DNG with Edits Baked In" : {
+
+    },
+    "Does Nothing" : {
+
+    },
+    "Done" : {
+
+    },
+    "Double-Tap" : {
+
+    },
+    "Double-tap to see the full size" : {
+
+    },
+    "Download" : {
+
+    },
+    "Download Lens Data" : {
+
+    },
+    "Download Place Names?" : {
+
+    },
+    "Download…" : {
+
+    },
+    "Downloading lens data…" : {
+
+    },
+    "Downloading…" : {
+
+    },
+    "Drag anywhere on a slider's row. Move the finger away from the row to go finer. Double-tap a slider to reset it, and tap its number to type one." : {
+
+    },
+    "Drag from the middle of the area outwards." : {
+
+    },
+    "Drag from where the edit is full to where it ends." : {
+
+    },
+    "Drag on the Photo" : {
+
+    },
+    "Drag on the Photo Changes" : {
+
+    },
+    "Drag up or down on a color." : {
+
+    },
+    "Drag up or down on a tone." : {
+
+    },
+    "Draw Perspective Lines" : {
+
+    },
+    "Draw two to four lines along edges that should be level or upright." : {
+
+    },
+    "Duplicate" : {
+
+    },
+    "Duplicate and Invert" : {
+
+    },
+    "Dust spots repaired: %lld" : {
+
+    },
+    "Each Bracket (%lld)" : {
+
+    },
+    "Each photo is removed from where it is now as soon as its copy has been checked. This can't be undone." : {
+
+    },
+    "Earlier" : {
+
+    },
+    "East" : {
+
+    },
+    "Edge" : {
+
+    },
+    "Edit" : {
+
+    },
+    "Edit All Selected Photos Together" : {
+
+    },
+    "Edit Photo" : {
+
+    },
+    "Edit Preset" : {
+
+    },
+    "Edit Rules…" : {
+
+    },
+    "Edit Smart Album" : {
+
+    },
+    "Edited" : {
+
+    },
+    "Editing" : {
+
+    },
+    "Editing in Another Window" : {
+
+    },
+    "Edits appear here, the newest first." : {
+
+    },
+    "Edits change one photo again" : {
+
+    },
+    "Edits never change the original. Undo goes back as far as you like, and Versions keeps states you want to return to." : {
+
+    },
+    "Edits now change all selected photos" : {
+
+    },
+    "Effect" : {
+
+    },
+    "Effects" : {
+
+    },
+    "Empty fields keep what the photo says." : {
+
+    },
+    "Empty fields leave what the photo says." : {
+
+    },
+    "Empty Recently Deleted?" : {
+
+    },
+    "Empty…" : {
+
+    },
+    "End of the clip" : {
+
+    },
+    "Enlarge Smaller Photos" : {
+
+    },
+    "Erase" : {
+
+    },
+    "Event" : {
+
+    },
+    "Every photo gets a focus score from 0 to 100, which filters and smart albums can use. Flags can be undone." : {
+
+    },
+    "Every photo is also copied to this folder, on another drive for example, and both copies are checked." : {
+
+    },
+    "Exactly" : {
+
+    },
+    "Example: %@" : {
+
+    },
+    "Expand All" : {
+
+    },
+    "Expand or Collapse" : {
+
+    },
+    "Expand or Collapse Stack" : {
+
+    },
+    "Expand or collapse the stack" : {
+
+    },
+    "Export" : {
+
+    },
+    "Export %lld Photos" : {
+
+    },
+    "Export ${album} with ${preset}" : {
+
+    },
+    "Export Group…" : {
+
+    },
+    "Export Photo" : {
+
+    },
+    "Export Photos" : {
+
+    },
+    "Export Preset" : {
+
+    },
+    "Export To" : {
+
+    },
+    "Export with Last Settings" : {
+
+    },
+    "Export…" : {
+
+    },
+    "Exporting %lld of %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Exporting %1$lld of %2$lld"
+          }
+        }
+      }
+    },
+    "Exporting Photos" : {
+
+    },
+    "Exporting…" : {
+
+    },
+    "Exports the photos of an album, or the selected photos, with an export preset and gives the files to the next action." : {
+
+    },
+    "Exposure" : {
+
+    },
+    "Exposure Correction" : {
+
+    },
+    "Exposures" : {
+
+    },
+    "Eye %lld" : {
+
+    },
+    "Eyes: %lld" : {
+
+    },
+    "Face without a name" : {
+
+    },
+    "Face, maybe %@" : {
+
+    },
+    "Faces in your photos appear here." : {
+
+    },
+    "Fade (Seconds)" : {
+
+    },
+    "Fast" : {
+
+    },
+    "Favorites" : {
+
+    },
+    "Feather" : {
+
+    },
+    "Field" : {
+
+    },
+    "File" : {
+
+    },
+    "File Name" : {
+
+    },
+    "File Names" : {
+
+    },
+    "File names stay as they are" : {
+
+    },
+    "File Size" : {
+
+    },
+    "File, Open Photo in New Window in the menu bar puts a photo beside the grid. All windows show the same library, and a change in one is in all." : {
+
+    },
+    "Files" : {
+
+    },
+    "Fill" : {
+
+    },
+    "Fill Empty Edges" : {
+
+    },
+    "Fill In Photo Details" : {
+
+    },
+    "Fill In Place Names" : {
+
+    },
+    "Fill the Page" : {
+
+    },
+    "Filling in place names…" : {
+
+    },
+    "Film" : {
+
+    },
+    "Film Base" : {
+
+    },
+    "Film Camera" : {
+
+    },
+    "Film Lens" : {
+
+    },
+    "Film Negative" : {
+
+    },
+    "Film Negative Measurement" : {
+
+    },
+    "Film's Own" : {
+
+    },
+    "Filmstrip" : {
+
+    },
+    "Filter" : {
+
+    },
+    "Filter On or Off" : {
+
+    },
+    "Filter…" : {
+
+    },
+    "Find Blurred and Similar" : {
+
+    },
+    "Find Blurred and Similar…" : {
+
+    },
+    "Find Dust" : {
+
+    },
+    "Find People" : {
+
+    },
+    "Find Photos" : {
+
+    },
+    "Find Subject" : {
+
+    },
+    "Finding color fringes…" : {
+
+    },
+    "Finding it in the photo…" : {
+
+    },
+    "Finish Lines" : {
+
+    },
+    "Firm" : {
+
+    },
+    "First Number" : {
+
+    },
+    "Fit Inside" : {
+
+    },
+    "Five Blades" : {
+
+    },
+    "Flag" : {
+
+    },
+    "Flash" : {
+
+    },
+    "Flip Horizontal" : {
+
+    },
+    "Flip Horizontally" : {
+
+    },
+    "Flip Vertical" : {
+
+    },
+    "Flip Vertically" : {
+
+    },
+    "Flow" : {
+
+    },
+    "Fluorescent" : {
+
+    },
+    "Focal Length" : {
+
+    },
+    "Folder" : {
+
+    },
+    "Folders" : {
+
+    },
+    "Folders on Drives" : {
+
+    },
+    "Follow Edges" : {
+
+    },
+    "For %lld of them there are several files of the same name. They are unchanged." : {
+
+    },
+    "For a camera that was set to another time zone, shift by the hours between them." : {
+
+    },
+    "For photos edited in HDR. Others are exported as usual." : {
+
+    },
+    "Forget" : {
+
+    },
+    "Forget Folder" : {
+
+    },
+    "Forget Folder…" : {
+
+    },
+    "Forget This Folder?" : {
+
+    },
+    "Format" : {
+
+    },
+    "Frame time, memory and where pictures are calculated, for reports about slow or failing iPads." : {
+
+    },
+    "From" : {
+
+    },
+    "From %@" : {
+
+    },
+    "From a Camera" : {
+
+    },
+    "From a Camera…" : {
+
+    },
+    "From a Card, Drive or Folder" : {
+
+    },
+    "From Photos" : {
+
+    },
+    "From Photos…" : {
+
+    },
+    "From the File" : {
+
+    },
+    "Full" : {
+
+    },
+    "Full Size" : {
+
+    },
+    "Geometry" : {
+
+    },
+    "Gestures" : {
+
+    },
+    "Gestures and Keys" : {
+
+    },
+    "Getting %lld of %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Getting %1$lld of %2$lld"
+          }
+        }
+      }
+    },
+    "Getting Photos In" : {
+
+    },
+    "Global" : {
+
+    },
+    "Glossy Paper" : {
+
+    },
+    "Go Through Photos" : {
+
+    },
+    "Go Through Photos shows them one by one. Swipe left for the next, up to pick, down to reject. The settings change what swipes do." : {
+
+    },
+    "Go Through Your Photos" : {
+
+    },
+    "Go to Next Photo Automatically" : {
+
+    },
+    "Goes back to this version." : {
+
+    },
+    "Going Through Photos" : {
+
+    },
+    "Golden Ratio" : {
+
+    },
+    "Grain" : {
+
+    },
+    "Graphic" : {
+
+    },
+    "Gray Point" : {
+
+    },
+    "Green" : {
+
+    },
+    "Green Label" : {
+
+    },
+    "Grid" : {
+
+    },
+    "Group" : {
+
+    },
+    "Group %lld" : {
+
+    },
+    "Group into Stack" : {
+
+    },
+    "Groups of similar shots" : {
+
+    },
+    "Guided…" : {
+
+    },
+    "Harder Brush" : {
+
+    },
+    "HDR" : {
+
+    },
+    "HDR Curve" : {
+
+    },
+    "HDR Panorama" : {
+
+    },
+    "HDR Panorama…" : {
+
+    },
+    "HDR…" : {
+
+    },
+    "Heal" : {
+
+    },
+    "Height" : {
+
+    },
+    "Height (px)" : {
+
+    },
+    "Help" : {
+
+    },
+    "Help View While Dragging" : {
+
+    },
+    "Hide" : {
+
+    },
+    "Hide Filmstrip" : {
+
+    },
+    "Hide from People" : {
+
+    },
+    "Hide Mask" : {
+
+    },
+    "High" : {
+
+    },
+    "Highlight Boost" : {
+
+    },
+    "Highlights" : {
+
+    },
+    "Highlights brighter than white are kept for HDR exports. This view and SDR exports use the SDR sliders below." : {
+
+    },
+    "Histogram" : {
+
+    },
+    "History" : {
+
+    },
+    "HLG" : {
+
+    },
+    "Hours" : {
+
+    },
+    "Hover" : {
+
+    },
+    "How LightCraft Works" : {
+
+    },
+    "Hue" : {
+
+    },
+    "Hue %lld degrees, saturation %lld percent" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Hue %1$lld degrees, saturation %2$lld percent"
+          }
+        }
+      }
+    },
+    "Hue Range" : {
+
+    },
+    "Hue Shift" : {
+
+    },
+    "I accept these terms" : {
+
+    },
+    "If a File Exists" : {
+
+    },
+    "Images" : {
+
+    },
+    "Import" : {
+
+    },
+    "Import %lld" : {
+
+    },
+    "Import and Remove" : {
+
+    },
+    "Import copies photos from a memory card, a drive, a camera or your Photos library. Every copy is checked before the original may be removed." : {
+
+    },
+    "Import Curves…" : {
+
+    },
+    "Import Finished" : {
+
+    },
+    "Import Folder" : {
+
+    },
+    "Import Options" : {
+
+    },
+    "Import Photos" : {
+
+    },
+    "Import photos from ${folder}" : {
+
+    },
+    "Import photos from an Immich server of your own. Keys are kept in this iPad's Keychain, not in the library." : {
+
+    },
+    "Import Photos from Folder" : {
+
+    },
+    "Import Photos…" : {
+
+    },
+    "Import Presets…" : {
+
+    },
+    "Import Profiles…" : {
+
+    },
+    "Import some photos, tap one, and edit. Your originals are never changed." : {
+
+    },
+    "Imported %@" : {
+
+    },
+    "Importing %lld of %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Importing %1$lld of %2$lld"
+          }
+        }
+      }
+    },
+    "Importing Photos" : {
+
+    },
+    "Importing…" : {
+
+    },
+    "In a stack" : {
+
+    },
+    "In Focus" : {
+
+    },
+    "In the Library" : {
+
+    },
+    "Include" : {
+
+    },
+    "Increase Slider" : {
+
+    },
+    "Increase Slider by Five Steps" : {
+
+    },
+    "Info" : {
+
+    },
+    "Infrared Colors from the Camera" : {
+
+    },
+    "Input %lld, output %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Input %1$lld, output %2$lld"
+          }
+        }
+      }
+    },
+    "Insert" : {
+
+    },
+    "Install from Files…" : {
+
+    },
+    "Installed" : {
+
+    },
+    "Intersect" : {
+
+    },
+    "Invert" : {
+
+    },
+    "Inverted" : {
+
+    },
+    "iPadOS can't play this kind of video." : {
+
+    },
+    "It ended early: %@" : {
+
+    },
+    "It was deleted, or the library shows other photos." : {
+
+    },
+    "Its file is not here. If it is on a drive, connect it." : {
+
+    },
+    "JPEG" : {
+
+    },
+    "JPEG XL" : {
+
+    },
+    "Keep the Crop Inside the Photo" : {
+
+    },
+    "Keep the Scene's Color" : {
+
+    },
+    "Keep This One" : {
+
+    },
+    "Keep to Similar Colors" : {
+
+    },
+    "Keeps the creator, copyright and place of the active photo, to use on others. A preset of the same name is replaced." : {
+
+    },
+    "Keyboard Shortcuts" : {
+
+    },
+    "Keyword" : {
+
+    },
+    "Keywords" : {
+
+    },
+    "Keywords, separated by commas" : {
+
+    },
+    "Kind" : {
+
+    },
+    "Landscape" : {
+
+    },
+    "Larger Brush" : {
+
+    },
+    "Larger Thumbnails" : {
+
+    },
+    "Largest Result" : {
+
+    },
+    "Last Backup" : {
+
+    },
+    "Last Tool" : {
+
+    },
+    "Later" : {
+
+    },
+    "Latitude" : {
+
+    },
+    "Layout" : {
+
+    },
+    "Left" : {
+
+    },
+    "Lens" : {
+
+    },
+    "Lens Blur" : {
+
+    },
+    "Lens Corrections" : {
+
+    },
+    "Lens data by the lensfun project, licensed CC BY-SA 3.0. Photos with corrections in their file do not need it." : {
+
+    },
+    "Level" : {
+
+    },
+    "Libraries" : {
+
+    },
+    "Library" : {
+
+    },
+    "Library Backup" : {
+
+    },
+    "Licence" : {
+
+    },
+    "Licences" : {
+
+    },
+    "License" : {
+
+    },
+    "Light" : {
+
+    },
+    "LightCraft" : {
+
+    },
+    "LightCraft can find the faces in your photos and group those that look alike. All of this happens on this iPad: no photo and no face leaves it." : {
+
+    },
+    "LightCraft Help" : {
+
+    },
+    "LightCraft may not add to Photos. Allow it in Settings ▸ Apps ▸ LightCraft, or export to a folder." : {
+
+    },
+    "LightCraft May Not Use Cameras" : {
+
+    },
+    "Limit File Size" : {
+
+    },
+    "Linear Gradient" : {
+
+    },
+    "Location" : {
+
+    },
+    "Lock Aspect" : {
+
+    },
+    "Long Edge" : {
+
+    },
+    "Longitude" : {
+
+    },
+    "Look for Changes" : {
+
+    },
+    "Look for Them in a Folder…" : {
+
+    },
+    "Looking at %lld of %lld photos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Looking at %1$lld of %2$lld photos"
+          }
+        }
+      }
+    },
+    "Looking for faces. %lld photos to go. This pauses when the iPad is hot or its battery is low." : {
+
+    },
+    "Looking for photos…" : {
+
+    },
+    "Lossless" : {
+
+    },
+    "Lossless, Smaller" : {
+
+    },
+    "Lossy" : {
+
+    },
+    "Low" : {
+
+    },
+    "Lower Flag" : {
+
+    },
+    "Luminance" : {
+
+    },
+    "Luminance Range" : {
+
+    },
+    "Luminance Shift" : {
+
+    },
+    "LZW" : {
+
+    },
+    "Make for %lld Connected Photos" : {
+
+    },
+    "Make Smart Previews" : {
+
+    },
+    "Make Spots Visible" : {
+
+    },
+    "Making smart previews…" : {
+
+    },
+    "Manual" : {
+
+    },
+    "Map" : {
+
+    },
+    "Map with the photos’ places" : {
+
+    },
+    "Margin" : {
+
+    },
+    "Margins" : {
+
+    },
+    "Mask Actions" : {
+
+    },
+    "Mask Overlay" : {
+
+    },
+    "Masks" : {
+
+    },
+    "Match" : {
+
+    },
+    "Match Exposure" : {
+
+    },
+    "Matte Paper" : {
+
+    },
+    "Measure Again" : {
+
+    },
+    "Medium" : {
+
+    },
+    "Megapixels" : {
+
+    },
+    "Merge" : {
+
+    },
+    "Merge Photos" : {
+
+    },
+    "Merge These People?" : {
+
+    },
+    "Merge to HDR Panorama…" : {
+
+    },
+    "Merge to HDR…" : {
+
+    },
+    "Merge to Panorama…" : {
+
+    },
+    "Merged" : {
+
+    },
+    "Merging %lld of %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Merging %1$lld of %2$lld"
+          }
+        }
+      }
+    },
+    "Merging Photos" : {
+
+    },
+    "Metadata" : {
+
+    },
+    "Metadata Preset" : {
+
+    },
+    "Method" : {
+
+    },
+    "Midtones" : {
+
+    },
+    "Missing Originals" : {
+
+    },
+    "Mixed" : {
+
+    },
+    "Model" : {
+
+    },
+    "Models are made by others and have their own terms. Some do not allow commercial use." : {
+
+    },
+    "Models need a library on this iPad. The demo library has none." : {
+
+    },
+    "Models…" : {
+
+    },
+    "Moiré" : {
+
+    },
+    "Month" : {
+
+    },
+    "Months" : {
+
+    },
+    "More" : {
+
+    },
+    "More for Place" : {
+
+    },
+    "Move %lld Photos to Recently Deleted" : {
+
+    },
+    "Move Down" : {
+
+    },
+    "Move Earlier in Album" : {
+
+    },
+    "Move Later in Album" : {
+
+    },
+    "Move the ends of the strip first." : {
+
+    },
+    "Move this until your hand paints fully without effort." : {
+
+    },
+    "Move To" : {
+
+    },
+    "Move to Group" : {
+
+    },
+    "Move to Top" : {
+
+    },
+    "Move to Top of Stack" : {
+
+    },
+    "Move Up" : {
+
+    },
+    "My Presets" : {
+
+    },
+    "Name" : {
+
+    },
+    "Name %lld Faces" : {
+
+    },
+    "Name…" : {
+
+    },
+    "Names" : {
+
+    },
+    "Names, keywords, places, cameras" : {
+
+    },
+    "Neutral" : {
+
+    },
+    "New Album" : {
+
+    },
+    "New Album (optional)" : {
+
+    },
+    "New Album Folder…" : {
+
+    },
+    "New Album in Folder" : {
+
+    },
+    "New Album…" : {
+
+    },
+    "New Aspect" : {
+
+    },
+    "New Aspect…" : {
+
+    },
+    "New Brush Mask" : {
+
+    },
+    "New Folder" : {
+
+    },
+    "New Folder in Folder" : {
+
+    },
+    "New Key" : {
+
+    },
+    "New Key…" : {
+
+    },
+    "New Linear Gradient" : {
+
+    },
+    "New Mask" : {
+
+    },
+    "New Metadata Preset" : {
+
+    },
+    "New Metadata Preset…" : {
+
+    },
+    "New Photos and Previews" : {
+
+    },
+    "New Photos Start With" : {
+
+    },
+    "New Preset" : {
+
+    },
+    "New Preset…" : {
+
+    },
+    "New Radial Gradient" : {
+
+    },
+    "New Smart Album" : {
+
+    },
+    "New Smart Album from Filter…" : {
+
+    },
+    "New Smart Album in Folder…" : {
+
+    },
+    "New Smart Album…" : {
+
+    },
+    "Next" : {
+
+    },
+    "Next Crop Guide" : {
+
+    },
+    "Next Flag" : {
+
+    },
+    "Next Keyword Set" : {
+
+    },
+    "Next Photo" : {
+
+    },
+    "Next Slider" : {
+
+    },
+    "Next to be denoised." : {
+
+    },
+    "No" : {
+
+    },
+    "No better crop was found." : {
+
+    },
+    "No Camera" : {
+
+    },
+    "No clear subject was found in this photo." : {
+
+    },
+    "No Comparison" : {
+
+    },
+    "No Date" : {
+
+    },
+    "No dust found." : {
+
+    },
+    "No Faces Found" : {
+
+    },
+    "No Flag" : {
+
+    },
+    "No folder chosen" : {
+
+    },
+    "No Label" : {
+
+    },
+    "No Masks" : {
+
+    },
+    "No Matching Photos" : {
+
+    },
+    "No models are offered." : {
+
+    },
+    "No people were found in this photo." : {
+
+    },
+    "No Photo Selected" : {
+
+    },
+    "No Photos" : {
+
+    },
+    "No photos are selected in LightCraft." : {
+
+    },
+    "No Photos Here" : {
+
+    },
+    "No Places" : {
+
+    },
+    "No Preview" : {
+
+    },
+    "No Rating" : {
+
+    },
+    "No Second Copy" : {
+
+    },
+    "No town is near %lld of the photos. Their place names are unchanged." : {
+
+    },
+    "Noise" : {
+
+    },
+    "Noise Reduction" : {
+
+    },
+    "None" : {
+
+    },
+    "None of these photos knows where it was taken. You can choose a place in Info." : {
+
+    },
+    "None of these rules" : {
+
+    },
+    "North" : {
+
+    },
+    "Not %@" : {
+
+    },
+    "Not Allowed" : {
+
+    },
+    "Not Connected" : {
+
+    },
+    "Not denoised yet." : {
+
+    },
+    "Not Edited" : {
+
+    },
+    "Not imported:" : {
+
+    },
+    "Not Seen Yet" : {
+
+    },
+    "Not Stated" : {
+
+    },
+    "Nothing has changed in this folder." : {
+
+    },
+    "Nothing Here" : {
+
+    },
+    "Nothing is running." : {
+
+    },
+    "Nothing is sent. Share it yourself where you report the problem." : {
+
+    },
+    "Nothing New" : {
+
+    },
+    "Nothing stands out there. Tap the middle of an object, or paint it with the brush." : {
+
+    },
+    "Nothing was restored. Your library is as it was." : {
+
+    },
+    "Notice" : {
+
+    },
+    "Object" : {
+
+    },
+    "Objects can't be found on this iPad: %@" : {
+
+    },
+    "Of These with a Smart Preview" : {
+
+    },
+    "Off" : {
+
+    },
+    "OK" : {
+
+    },
+    "On" : {
+
+    },
+    "On %lld of %lld photos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "On %1$lld of %2$lld photos"
+          }
+        }
+      }
+    },
+    "On a connected display, the photo you are working on fills the screen." : {
+
+    },
+    "On This iPad" : {
+
+    },
+    "One finger moves the photo while a brush is in use. Off: one finger paints, two move the photo." : {
+
+    },
+    "One per Page" : {
+
+    },
+    "One Star Less" : {
+
+    },
+    "One Star More" : {
+
+    },
+    "Only Copies" : {
+
+    },
+    "Only Originals" : {
+
+    },
+    "Only Pencil Draws" : {
+
+    },
+    "Only photos imported from now on. The camera's settings are taken from raw files that contain them." : {
+
+    },
+    "Only photos whose copy was checked and is in the library are removed. You are asked again before the import starts." : {
+
+    },
+    "Opacity" : {
+
+    },
+    "Open" : {
+
+    },
+    "Open Album" : {
+
+    },
+    "Open Photo in New Window" : {
+
+    },
+    "Open Settings" : {
+
+    },
+    "Optics" : {
+
+    },
+    "Options" : {
+
+    },
+    "Orientation" : {
+
+    },
+    "Original and Settings" : {
+
+    },
+    "Original not connected" : {
+
+    },
+    "Original not connected, can be edited" : {
+
+    },
+    "Original not found" : {
+
+    },
+    "Originals" : {
+
+    },
+    "Originals Not Found" : {
+
+    },
+    "Other Photos" : {
+
+    },
+    "Other Source" : {
+
+    },
+    "Out of Reach" : {
+
+    },
+    "Page" : {
+
+    },
+    "Paint" : {
+
+    },
+    "Paint Blur" : {
+
+    },
+    "Paint or Erase" : {
+
+    },
+    "Paint Over" : {
+
+    },
+    "Paint Sharp" : {
+
+    },
+    "Paint what blurs." : {
+
+    },
+    "Paint what stays sharp." : {
+
+    },
+    "Panorama" : {
+
+    },
+    "Panorama…" : {
+
+    },
+    "Paper" : {
+
+    },
+    "Paste from Previous Photo" : {
+
+    },
+    "Paste Information" : {
+
+    },
+    "Paste Metadata" : {
+
+    },
+    "Paste Settings" : {
+
+    },
+    "Paste Settings from Previous Photo" : {
+
+    },
+    "Paste Wheel" : {
+
+    },
+    "Pause" : {
+
+    },
+    "People" : {
+
+    },
+    "Percent" : {
+
+    },
+    "Person" : {
+
+    },
+    "Perspective" : {
+
+    },
+    "Perspective lines" : {
+
+    },
+    "Pet Eye" : {
+
+    },
+    "Photo" : {
+
+    },
+    "Photo %lld: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Photo %1$lld: %2$@"
+          }
+        }
+      }
+    },
+    "Photo before editing" : {
+
+    },
+    "Photo Grid" : {
+
+    },
+    "Photo Servers" : {
+
+    },
+    "Photos" : {
+
+    },
+    "Photos already denoised with it stay as they are until the cache is emptied." : {
+
+    },
+    "Photos did not send it." : {
+
+    },
+    "Photos has no original of it." : {
+
+    },
+    "Photos looked at" : {
+
+    },
+    "Photos on Drives" : {
+
+    },
+    "Photos stay here until you empty it." : {
+
+    },
+    "Photos that already name a creator or a copyright keep theirs." : {
+
+    },
+    "Photos that use it are shown without AI Defringe until a model is installed again." : {
+
+    },
+    "Photos that use it keep their look." : {
+
+    },
+    "Photos you imported stay in your library, and nothing changes on the server." : {
+
+    },
+    "Pick" : {
+
+    },
+    "Pick a Color" : {
+
+    },
+    "Pick a Color in the Photo" : {
+
+    },
+    "Pick a color in the photo to change only that color." : {
+
+    },
+    "Pick a Gray Spot" : {
+
+    },
+    "Pick a Neutral Spot" : {
+
+    },
+    "Pick Colors" : {
+
+    },
+    "Pick the Best of Similar Shots" : {
+
+    },
+    "Pick the Film Base" : {
+
+    },
+    "Pick the Middle" : {
+
+    },
+    "Pick White Balance" : {
+
+    },
+    "Picked" : {
+
+    },
+    "Picks" : {
+
+    },
+    "Pink" : {
+
+    },
+    "Pixels" : {
+
+    },
+    "Pixels per Inch" : {
+
+    },
+    "Place" : {
+
+    },
+    "Place or Address" : {
+
+    },
+    "Play" : {
+
+    },
+    "Playback" : {
+
+    },
+    "PNG" : {
+
+    },
+    "Point %lld" : {
+
+    },
+    "Point Color" : {
+
+    },
+    "Portrait" : {
+
+    },
+    "Position" : {
+
+    },
+    "PQ" : {
+
+    },
+    "Preparing Pages…" : {
+
+    },
+    "Preparing Preview…" : {
+
+    },
+    "Preset" : {
+
+    },
+    "Preset Name" : {
+
+    },
+    "Presets" : {
+
+    },
+    "Presets and More" : {
+
+    },
+    "Pressure" : {
+
+    },
+    "Pressure, Tilt and Roll" : {
+
+    },
+    "Preview of the exported photo" : {
+
+    },
+    "Preview of the first page" : {
+
+    },
+    "Preview of the merged photo" : {
+
+    },
+    "Previews make the grid fast. They are made again when needed, so a smaller cache loses nothing." : {
+
+    },
+    "Previous" : {
+
+    },
+    "Previous Keyword Set" : {
+
+    },
+    "Previous Photo" : {
+
+    },
+    "Previous Slider" : {
+
+    },
+    "Print" : {
+
+    },
+    "Print %lld Photos" : {
+
+    },
+    "Print Photo" : {
+
+    },
+    "Print…" : {
+
+    },
+    "Probably %@" : {
+
+    },
+    "Profile" : {
+
+    },
+    "Profile Amount" : {
+
+    },
+    "Profiles" : {
+
+    },
+    "Projection" : {
+
+    },
+    "ProPhoto RGB" : {
+
+    },
+    "Protect Colors" : {
+
+    },
+    "Protect Highlights" : {
+
+    },
+    "PSD" : {
+
+    },
+    "Public Domain" : {
+
+    },
+    "Purple" : {
+
+    },
+    "Quality" : {
+
+    },
+    "R %lld G %lld B %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "R %1$lld G %2$lld B %3$lld"
+          }
+        }
+      }
+    },
+    "Radial Gradient" : {
+
+    },
+    "Radius in m" : {
+
+    },
+    "Raise Flag" : {
+
+    },
+    "Random" : {
+
+    },
+    "Range" : {
+
+    },
+    "Range of Colors" : {
+
+    },
+    "Rating" : {
+
+    },
+    "Rating, Flag and Label" : {
+
+    },
+    "Raw" : {
+
+    },
+    "Raw Photos" : {
+
+    },
+    "RAW+JPEG" : {
+
+    },
+    "Read the License" : {
+
+    },
+    "Read the Terms" : {
+
+    },
+    "Reading “%@”…" : {
+
+    },
+    "Reading %llu of %llu" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Reading %1$llu of %2$llu"
+          }
+        }
+      }
+    },
+    "Rec. 2020" : {
+
+    },
+    "Recent" : {
+
+    },
+    "Recently Added" : {
+
+    },
+    "Recently Deleted" : {
+
+    },
+    "Recognition Model" : {
+
+    },
+    "Red" : {
+
+    },
+    "Red Eye" : {
+
+    },
+    "Red Label" : {
+
+    },
+    "Redid %@" : {
+
+    },
+    "Redo" : {
+
+    },
+    "Redo %@" : {
+
+    },
+    "Refine with a Brush" : {
+
+    },
+    "Reject" : {
+
+    },
+    "Reject below" : {
+
+    },
+    "Reject Blurred Photos" : {
+
+    },
+    "Rejected" : {
+
+    },
+    "Remove" : {
+
+    },
+    "Remove “%@”?" : {
+
+    },
+    "Remove %@" : {
+
+    },
+    "Remove %lld Photos from the Library" : {
+
+    },
+    "Remove AI Defringe Model…" : {
+
+    },
+    "Remove Color Fringes" : {
+
+    },
+    "Remove from Album" : {
+
+    },
+    "Remove from Favorites" : {
+
+    },
+    "Remove from Library…" : {
+
+    },
+    "Remove from Source After Import" : {
+
+    },
+    "Remove from Stack" : {
+
+    },
+    "Remove Group" : {
+
+    },
+    "Remove Hot Pixels" : {
+
+    },
+    "Remove Lines" : {
+
+    },
+    "Remove Location" : {
+
+    },
+    "Remove Movement" : {
+
+    },
+    "Remove Photos and Delete Their Files" : {
+
+    },
+    "Remove Photos from the Source?" : {
+
+    },
+    "Remove Photos, Keep Files" : {
+
+    },
+    "Remove Place" : {
+
+    },
+    "Remove the AI Defringe Model?" : {
+
+    },
+    "Remove the Folder's Photos from the Library?" : {
+
+    },
+    "Remove This Server?" : {
+
+    },
+    "Remove…" : {
+
+    },
+    "Removed Spots" : {
+
+    },
+    "Rename" : {
+
+    },
+    "Rename %@" : {
+
+    },
+    "Rename Album" : {
+
+    },
+    "Rename Folder on Disk" : {
+
+    },
+    "Rename Group…" : {
+
+    },
+    "Rename on Disk…" : {
+
+    },
+    "Rename or Merge…" : {
+
+    },
+    "Rename Version" : {
+
+    },
+    "Rename…" : {
+
+    },
+    "Repair the Other %lld Selected Photos Alike" : {
+
+    },
+    "Repeat" : {
+
+    },
+    "Replace It" : {
+
+    },
+    "Replace Library" : {
+
+    },
+    "Report for Developers" : {
+
+    },
+    "Reset" : {
+
+    },
+    "Reset %@" : {
+
+    },
+    "Reset Crop" : {
+
+    },
+    "Reset Mask Adjustments" : {
+
+    },
+    "Reset Settings" : {
+
+    },
+    "Reset This Curve" : {
+
+    },
+    "Reset Wheel" : {
+
+    },
+    "Restore" : {
+
+    },
+    "Restore from a Backup…" : {
+
+    },
+    "Restore This Backup?" : {
+
+    },
+    "Restoring…" : {
+
+    },
+    "RGB" : {
+
+    },
+    "Right" : {
+
+    },
+    "Ring" : {
+
+    },
+    "Roll" : {
+
+    },
+    "Roll Turns Gradients" : {
+
+    },
+    "Rotate and Flip" : {
+
+    },
+    "Rotate Left" : {
+
+    },
+    "Rotate Right" : {
+
+    },
+    "Rotation" : {
+
+    },
+    "Rows: %lld" : {
+
+    },
+    "Saturation" : {
+
+    },
+    "Saturation Range" : {
+
+    },
+    "Saturation Shift" : {
+
+    },
+    "Save" : {
+
+    },
+    "Save a version to come back to this look later." : {
+
+    },
+    "Save as Effect…" : {
+
+    },
+    "Save as Preset…" : {
+
+    },
+    "Save Curve" : {
+
+    },
+    "Save Curve…" : {
+
+    },
+    "Save Effect" : {
+
+    },
+    "Save Frame as Photo" : {
+
+    },
+    "Save Metadata Beside the Files" : {
+
+    },
+    "Save Preset" : {
+
+    },
+    "Save This Filter" : {
+
+    },
+    "Save This Filter…" : {
+
+    },
+    "Save to Files…" : {
+
+    },
+    "Save to Library" : {
+
+    },
+    "Save Version" : {
+
+    },
+    "Saved Curves" : {
+
+    },
+    "Saved Filters" : {
+
+    },
+    "Saved to the library." : {
+
+    },
+    "Screen" : {
+
+    },
+    "Search" : {
+
+    },
+    "Search Lenses" : {
+
+    },
+    "Second Copy" : {
+
+    },
+    "Seconds per Slide" : {
+
+    },
+    "Seen since this photo was opened. Pressure needs Apple Pencil 1, 2 or Pro; hover needs Pencil 2, Pro or USB-C and an iPad that supports it; double-tap needs Pencil 2 or Pro; squeeze and roll need Pencil Pro." : {
+
+    },
+    "Select" : {
+
+    },
+    "Select %@" : {
+
+    },
+    "Select All" : {
+
+    },
+    "Select All Shown" : {
+
+    },
+    "Select None" : {
+
+    },
+    "Select Only This Photo" : {
+
+    },
+    "Select photos to see and change their information." : {
+
+    },
+    "Select the Outside" : {
+
+    },
+    "Selection Color" : {
+
+    },
+    "Sensitivity" : {
+
+    },
+    "Separate several with commas. Travel > Alps puts Alps inside Travel." : {
+
+    },
+    "Set by the System" : {
+
+    },
+    "Set Place" : {
+
+    },
+    "Set Time" : {
+
+    },
+    "Set Up…" : {
+
+    },
+    "Settings" : {
+
+    },
+    "Settings Copied" : {
+
+    },
+    "Settings Pasted" : {
+
+    },
+    "Settings…" : {
+
+    },
+    "Several Presets at Once" : {
+
+    },
+    "Several Windows" : {
+
+    },
+    "Shade" : {
+
+    },
+    "Shadow" : {
+
+    },
+    "Shadows" : {
+
+    },
+    "Shape of Lights" : {
+
+    },
+    "Share" : {
+
+    },
+    "Share as PDF" : {
+
+    },
+    "Share as Video" : {
+
+    },
+    "Share PDF" : {
+
+    },
+    "Sharpen For" : {
+
+    },
+    "Sharpening" : {
+
+    },
+    "Sharpness" : {
+
+    },
+    "Sharpness and Noise as the Camera Set Them" : {
+
+    },
+    "Shift Time" : {
+
+    },
+    "Short Edge" : {
+
+    },
+    "Show" : {
+
+    },
+    "Show Before" : {
+
+    },
+    "Show Clipping" : {
+
+    },
+    "Show Filmstrip" : {
+
+    },
+    "Show Hidden People" : {
+
+    },
+    "Show Imported" : {
+
+    },
+    "Show in Grid" : {
+
+    },
+    "Show in People" : {
+
+    },
+    "Show in Photo" : {
+
+    },
+    "Show Mask" : {
+
+    },
+    "Show Measurements" : {
+
+    },
+    "Show Photos" : {
+
+    },
+    "Show Range" : {
+
+    },
+    "Show Selection" : {
+
+    },
+    "Show Similar Photos" : {
+
+    },
+    "Show Spots" : {
+
+    },
+    "Show the Gestures Again" : {
+
+    },
+    "Show Where in the Preview" : {
+
+    },
+    "Shows the photo's tones. The Light sliders change them." : {
+
+    },
+    "Shuffle" : {
+
+    },
+    "Shuffle Again" : {
+
+    },
+    "Shutter Speed" : {
+
+    },
+    "Side by Side" : {
+
+    },
+    "Sidebar" : {
+
+    },
+    "Similar Photos" : {
+
+    },
+    "Single Photo" : {
+
+    },
+    "Size" : {
+
+    },
+    "Skip the Photo" : {
+
+    },
+    "Sky" : {
+
+    },
+    "Slideshow" : {
+
+    },
+    "Smaller Brush" : {
+
+    },
+    "Smaller Thumbnails" : {
+
+    },
+    "Smallest File" : {
+
+    },
+    "Smart Previews" : {
+
+    },
+    "Soft Above" : {
+
+    },
+    "Soft Below" : {
+
+    },
+    "Softer Brush" : {
+
+    },
+    "Some folders could not be read. There may be more photos." : {
+
+    },
+    "Something went wrong" : {
+
+    },
+    "Sort and View" : {
+
+    },
+    "Sort By" : {
+
+    },
+    "Sort by Name" : {
+
+    },
+    "Source Code" : {
+
+    },
+    "South" : {
+
+    },
+    "Space" : {
+
+    },
+    "Space for Previews" : {
+
+    },
+    "Spherical" : {
+
+    },
+    "Split" : {
+
+    },
+    "Split Here" : {
+
+    },
+    "Spot %lld" : {
+
+    },
+    "Spots: %lld" : {
+
+    },
+    "Squares" : {
+
+    },
+    "Squeeze" : {
+
+    },
+    "sRGB" : {
+
+    },
+    "Stack" : {
+
+    },
+    "Stack Photos Taken Within 10 Seconds" : {
+
+    },
+    "Stack Photos Taken Within a Minute" : {
+
+    },
+    "Stack Similar Shots" : {
+
+    },
+    "Stack with Its Photos" : {
+
+    },
+    "Stacks" : {
+
+    },
+    "Standard" : {
+
+    },
+    "Start" : {
+
+    },
+    "Start a New Library" : {
+
+    },
+    "Start a New Library?" : {
+
+    },
+    "Start a New Library…" : {
+
+    },
+    "Start of the clip" : {
+
+    },
+    "State or Province" : {
+
+    },
+    "Status" : {
+
+    },
+    "Stop" : {
+
+    },
+    "Stop All" : {
+
+    },
+    "Stopped before the end." : {
+
+    },
+    "Straighten" : {
+
+    },
+    "Style" : {
+
+    },
+    "Subfolder (optional)" : {
+
+    },
+    "Subject" : {
+
+    },
+    "Subtract" : {
+
+    },
+    "Suggest a Crop" : {
+
+    },
+    "Swap Red and Blue" : {
+
+    },
+    "Swipe Down" : {
+
+    },
+    "Swipe down: %@" : {
+
+    },
+    "Swipe left or right for the next photo" : {
+
+    },
+    "Swipe Up" : {
+
+    },
+    "Swipe up: %@" : {
+
+    },
+    "Swiping left and right always goes to the next and the previous photo." : {
+
+    },
+    "Sync" : {
+
+    },
+    "Sync Settings" : {
+
+    },
+    "Sync Settings…" : {
+
+    },
+    "Take Away" : {
+
+    },
+    "Taken" : {
+
+    },
+    "Tap a color, or drag over an area with the colors. Each adds to the selection." : {
+
+    },
+    "Tap an object in the photo." : {
+
+    },
+    "Tap here to go on with this photo." : {
+
+    },
+    "Tap or paint over what should go. It is rebuilt from a place nearby." : {
+
+    },
+    "Tap something that should be gray." : {
+
+    },
+    "Tap something that should be neutral gray." : {
+
+    },
+    "Tap something that should have no color." : {
+
+    },
+    "Tap the color to change." : {
+
+    },
+    "Tap the curve to add a point." : {
+
+    },
+    "Tap the red pupil, or drag from its middle." : {
+
+    },
+    "Tap the shining pupil, or drag from its middle." : {
+
+    },
+    "Tap the stars, or press a number" : {
+
+    },
+    "Tap the unexposed film." : {
+
+    },
+    "Temperature" : {
+
+    },
+    "Text" : {
+
+    },
+    "Texture" : {
+
+    },
+    "Texture comes from the source, color and light from around the spot." : {
+
+    },
+    "The album “%@” has no photos." : {
+
+    },
+    "The backup was stopped. The next one goes on from there." : {
+
+    },
+    "The camera is not connected." : {
+
+    },
+    "The camera no longer has it." : {
+
+    },
+    "The camera was disconnected: %lld photos are missing. Connect it and import again." : {
+
+    },
+    "The camera was disconnected." : {
+
+    },
+    "The current library is kept under a new name in the Files app, in this app's folder." : {
+
+    },
+    "The file names use {event}: type the event's name." : {
+
+    },
+    "The files stay where they are." : {
+
+    },
+    "The first photo gets this time. The others move by the same amount, so they stay in order." : {
+
+    },
+    "The folder can't be read." : {
+
+    },
+    "The iPad's Keychain refused the key: %@" : {
+
+    },
+    "The Library Can't Be Opened" : {
+
+    },
+    "The library has this already." : {
+
+    },
+    "The library is in the Files app, in the LightCraft folder. Do not rename or move anything in there by hand." : {
+
+    },
+    "The library is not open." : {
+
+    },
+    "The library you had before is in the Files app as “%@”. Delete it there when you no longer need it." : {
+
+    },
+    "The library you have now is kept in the Files app under another name." : {
+
+    },
+    "The licences are in the source code." : {
+
+    },
+    "The list of towns (3 MB, from GeoNames, CC BY 4.0) is kept on this iPad. Your photos and where they were taken are not sent anywhere." : {
+
+    },
+    "The merged photo is in your library." : {
+
+    },
+    "The method this photo was denoised with is not installed. Choose another one or install it again." : {
+
+    },
+    "The original is missing." : {
+
+    },
+    "The original stays as it is." : {
+
+    },
+    "The originals of %lld photos are missing." : {
+
+    },
+    "The originals of %lld photos are on %@. Connect it to export them in full size." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The originals of %1$lld photos are on %2$@. Connect it to export them in full size."
+          }
+        }
+      }
+    },
+    "The originals of %lld photos are on other drives or missing. The backup has only their edits." : {
+
+    },
+    "The originals stay where they are and take no space on this iPad. LightCraft only reads them. Photos with a smart preview can be edited while the drive is away." : {
+
+    },
+    "The other app did not send it." : {
+
+    },
+    "The Photo as Imported" : {
+
+    },
+    "The Photo as It Is Now" : {
+
+    },
+    "The photo can't be edited until it is back." : {
+
+    },
+    "The Photo Can't Be Shown" : {
+
+    },
+    "The photo keeps its current look. Earlier steps can no longer be returned to." : {
+
+    },
+    "The photo was edited after this preset. Apply the preset again to change its amount." : {
+
+    },
+    "The photos are not in the album “%@”: that needs full access to Photos, in Settings ▸ Apps ▸ LightCraft." : {
+
+    },
+    "The place names were not downloaded." : {
+
+    },
+    "The result is a new DNG beside the first photo. Your photos stay as they are." : {
+
+    },
+    "The second copies on “%@” were checked too." : {
+
+    },
+    "The Server Can't Be Used" : {
+
+    },
+    "The server did not accept the key. It may have expired: create a new one on the server and enter it here." : {
+
+    },
+    "The settings below are kept until you convert again." : {
+
+    },
+    "The sky was found by its light and place. Check its edge, and correct it with the brush." : {
+
+    },
+    "The source is copied as it is." : {
+
+    },
+    "The spot is rebuilt from pieces of its surroundings, without a source." : {
+
+    },
+    "The subject was estimated. Check its edge, and correct it with the brush." : {
+
+    },
+    "Their edits are lost. The files stay in Files." : {
+
+    },
+    "There are no new photos in this folder." : {
+
+    },
+    "There is no export preset “%@”." : {
+
+    },
+    "There is no LightCraft backup in “%@”." : {
+
+    },
+    "These follow Settings › Apple Pencil. Everything they do is also in the tool's panel." : {
+
+    },
+    "These Photos Can't Be Merged" : {
+
+    },
+    "Thirds" : {
+
+    },
+    "This address is not encrypted: the key and the photos can be read by others on the network." : {
+
+    },
+    "This cannot be undone. Edited photos keep their settings." : {
+
+    },
+    "This Is %@" : {
+
+    },
+    "This is not a photo." : {
+
+    },
+    "This is not the address of a server. It looks like https://photos.example.com." : {
+
+    },
+    "This needs about %@, but only %@ are free there." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "This needs about %1$@, but only %2$@ are free there."
+          }
+        }
+      }
+    },
+    "This Photo Can't Be Shown" : {
+
+    },
+    "This Photo Is Not in View" : {
+
+    },
+    "This Slide Can't Be Shown" : {
+
+    },
+    "This Video Can't Be Played" : {
+
+    },
+    "TIFF" : {
+
+    },
+    "Tilt Widens the Brush" : {
+
+    },
+    "Tint" : {
+
+    },
+    "Title" : {
+
+    },
+    "To" : {
+
+    },
+    "Tone" : {
+
+    },
+    "Tone Curve" : {
+
+    },
+    "Tone Hue" : {
+
+    },
+    "Tone Strength" : {
+
+    },
+    "Tones" : {
+
+    },
+    "Tools" : {
+
+    },
+    "Top" : {
+
+    },
+    "Top Left" : {
+
+    },
+    "Top Level" : {
+
+    },
+    "Top Right" : {
+
+    },
+    "Transition" : {
+
+    },
+    "Treatment" : {
+
+    },
+    "Triangles" : {
+
+    },
+    "Try Again" : {
+
+    },
+    "Tungsten" : {
+
+    },
+    "Turn Crop" : {
+
+    },
+    "Turn On" : {
+
+    },
+    "Turn Section Off" : {
+
+    },
+    "Turn Section On" : {
+
+    },
+    "Turn to Fit" : {
+
+    },
+    "Two fingers zoom and move the photo in every tool." : {
+
+    },
+    "Undid %@" : {
+
+    },
+    "Undo" : {
+
+    },
+    "Undo %@" : {
+
+    },
+    "Undo takes this back in steps of a few photos." : {
+
+    },
+    "Ungroup" : {
+
+    },
+    "Ungroup Stack" : {
+
+    },
+    "Unit" : {
+
+    },
+    "Unknown Date" : {
+
+    },
+    "Unlock Aspect" : {
+
+    },
+    "Until" : {
+
+    },
+    "Until %@" : {
+
+    },
+    "Update with Current Settings" : {
+
+    },
+    "Usage Terms" : {
+
+    },
+    "Use as Album Cover" : {
+
+    },
+    "Use for New Photos" : {
+
+    },
+    "Use Preset" : {
+
+    },
+    "Use Text Instead" : {
+
+    },
+    "Usual" : {
+
+    },
+    "Variance" : {
+
+    },
+    "Version" : {
+
+    },
+    "Versions" : {
+
+    },
+    "Vertical" : {
+
+    },
+    "Video" : {
+
+    },
+    "Videos" : {
+
+    },
+    "Videos are AV1. iPads with an M3, M4 or A17 Pro chip and later play them; older ones may not." : {
+
+    },
+    "View" : {
+
+    },
+    "Vignette" : {
+
+    },
+    "Vignette Style" : {
+
+    },
+    "Virtual Copies" : {
+
+    },
+    "Visibility" : {
+
+    },
+    "Waiting" : {
+
+    },
+    "Waiting to start." : {
+
+    },
+    "Watermark" : {
+
+    },
+    "WebP (lossless)" : {
+
+    },
+    "Weeks" : {
+
+    },
+    "Welcome to LightCraft" : {
+
+    },
+    "West" : {
+
+    },
+    "Wheel Options" : {
+
+    },
+    "White Balance" : {
+
+    },
+    "Whites" : {
+
+    },
+    "Who Is This?" : {
+
+    },
+    "Whole Photos" : {
+
+    },
+    "Width" : {
+
+    },
+    "Width (px)" : {
+
+    },
+    "With Shift, a flag, rating or label key also goes to the next photo." : {
+
+    },
+    "Without" : {
+
+    },
+    "Without %@" : {
+
+    },
+    "Without a model, photos are denoised with the built-in method." : {
+
+    },
+    "Works" : {
+
+    },
+    "Written into New Photos" : {
+
+    },
+    "XMP" : {
+
+    },
+    "Year and Day" : {
+
+    },
+    "Year and Month" : {
+
+    },
+    "Years" : {
+
+    },
+    "Yellow" : {
+
+    },
+    "Yellow Label" : {
+
+    },
+    "Yes" : {
+
+    },
+    "You are editing the smart preview; exports are small until it is back." : {
+
+    },
+    "You can also drop photos on the grid from another app." : {
+
+    },
+    "You stopped it before the last photo." : {
+
+    },
+    "Your Files" : {
+
+    },
+    "Your library has all of these photos already." : {
+
+    },
+    "Your library is only on this iPad. Deleting the app deletes it with all photos in it. A backup on a drive or in Files keeps your photos, edits, albums and presets. The next one copies only what is new." : {
+
+    },
+    "Your Pencil" : {
+
+    },
+    "Your photos and edits have not been changed." : {
+
+    },
+    "Your selection holds several exposure brackets. The preview shows the first." : {
+
+    },
+    "ZIP" : {
+
+    },
+    "Zoom" : {
+
+    },
+    "Zoom In" : {
+
+    },
+    "Zoom In or Out" : {
+
+    },
+    "Zoom Out" : {
+
+    },
+    "Zoom to Fit" : {
+
+    }
+  },
+  "version" : "1.0"
+}

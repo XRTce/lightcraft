@@ -16,7 +16,7 @@ struct SidebarView: View {
     }
 
     private var shown: Binding<PhotoSource?> {
-        Binding { PhotoSource(library.state) } set: {
+        Binding { router.place == .photos ? PhotoSource(library.state) : nil } set: {
             guard let source = $0 else { return }
             router.path = []
             if source != PhotoSource(library.state) { library.run(.show(source)) }
@@ -25,6 +25,7 @@ struct SidebarView: View {
 
     var body: some View {
         List(selection: shown) {
+            SidebarPlaces()
             Section {
                 row(.all, "All Photos", "photo.on.rectangle.angled")
                 row(.recentlyAdded, "Recently Added", "clock")
@@ -48,6 +49,11 @@ struct SidebarView: View {
             }
         }
         .navigationTitle("LightCraft")
+        .onChange(of: router.request, initial: true) {
+            if router.take(.newAlbum) { act(.newAlbum(nil)) }
+            if router.take(.newFolder) { act(.newFolder(nil)) }
+            if router.take(.newSmartAlbum) { smart = .init(parent: nil, rules: library.state.filter) }
+        }
         .alert(namingTitle, isPresented: Binding { naming != nil } set: { if !$0 { naming = nil } }) {
             TextField("Name", text: $name)
             Button("Cancel", role: .cancel) {}

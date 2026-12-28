@@ -14,7 +14,6 @@ struct LibraryView: View {
     @State private var isSearching = false
     @State private var isFiltering = false
     @State private var purpose: SettingsPurpose?
-    @State private var culling: CullStart?
     @State private var assists = false
     @State private var deleting: Deleting?
 
@@ -33,9 +32,6 @@ struct LibraryView: View {
             .modifier(LibrarySearch(text: $search, isPresented: $isSearching))
             .sheet(item: $purpose) { SettingsChooser(purpose: $0) }
             .sheet(isPresented: $assists) { AssistedCullingView(photos: chosenOrAll) }
-            .fullScreenCover(item: $culling) { start in
-                CullView(library: library, photos: start.photos) { router.edit($0) }
-            }
             .confirmationDialog(
                 "Delete Permanently?", isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } }, titleVisibility: .visible, presenting: deleting
             ) { photos in
@@ -43,7 +39,7 @@ struct LibraryView: View {
             } message: { _ in
                 Text("Their edits are lost. The files stay in Files.")
             }
-            .background { if usesKeys { keys } }
+            .onChange(of: router.request, initial: true) { answer() }
             .task(id: MarksChange(library)) { await readMarks() }
             // Commands work on every selected photo, so the person always sees which these are.
             .onChange(of: library.state.selection.ids.count > 1, initial: true) { _, several in if several { isSelecting = true } }
@@ -88,7 +84,7 @@ struct LibraryView: View {
                 Button("Clear Filters") { search = ""; library.run(.clearFilter) }.buttonStyle(.glass)
             }
         } else if PhotoSource(library.state) == .all {
-            ContentUnavailableView("No Photos", systemImage: "photo.on.rectangle", description: Text("Import photos from a card, a drive or Files."))
+            WelcomeView()
         } else {
             ContentUnavailableView("Nothing Here", systemImage: "photo.on.rectangle")
         }
@@ -120,11 +116,6 @@ struct LibraryView: View {
 
     // MARK: Actions
 
-    private var sections: [PhotoActionSection] {
-        guard let active = library.state.selection.active, !library.state.selection.ids.isEmpty else { return [] }
-        return PhotoActions.sections(for: library.target(nil, active: active, stacked: stacked))
-    }
-
     private var chosenOrAll: [GridPhoto] {
         guard library.state.selection.ids.count > 1 else { return library.photos }
         let chosen = Set(library.state.selection.ids)
@@ -133,9 +124,10 @@ struct LibraryView: View {
 
     private func perform(_ effect: PhotoAction.Effect) {
         switch effect {
+        case .openWindow(let photo): router.openPhoto(photo)
         case .run(let calls): library.perform(calls)
         case .edit(let photo): router.edit(photo)
-        case .compare: culling = CullStart(photos: library.photos.map(\.id).filter(Set(library.state.selection.ids).contains))
+        case .compare: router.culling = CullStart(photos: library.photos.map(\.id).filter(Set(library.state.selection.ids).contains))
         case .chooseSettings(let purpose): self.purpose = purpose
         case .deletePermanently(let ids): deleting = Deleting(ids: ids, count: ids?.count ?? library.state.selection.ids.count)
         }
@@ -148,26 +140,13 @@ struct LibraryView: View {
         }
     }
 
-    /// Letters type while a text field is in use.
-    private var usesKeys: Bool { !isSearching && !isFiltering && purpose == nil && !assists && culling == nil && router.path.isEmpty }
-
-    private var keys: some View {
-        ZStack {
-            if !library.state.selection.ids.isEmpty {
-                CullKeys()
-                PhotoActionKeys(sections: sections, perform: perform)
-            }
-            Button("Select All") { isSelecting = true; library.run(.selectAll) }.keyboardShortcut("a").invisibleKeys()
-            Button("Deselect All") { setSelecting(false) }.keyboardShortcut("a", modifiers: [.command, .shift]).invisibleKeys()
-            Button("Go Through Photos") { cull() }.keyboardShortcut("e", modifiers: []).invisibleKeys()
-            Button("Find") { isSearching = true }.keyboardShortcut("f").invisibleKeys()
-        }
-    }
-
-    private func cull() {
-        guard let photo = library.state.selection.active ?? library.photos.first?.id else { return }
-        // (the active photo may be hidden by the filter)
-        culling = CullStart(photos: [library.photos.contains { $0.id == photo } ? photo : library.photos.first?.id ?? photo])
+    /// What the menu bar asks for.
+    private func answer() {
+        if router.take(.find) { router.openSearch() }
+        if router.take(.filter) { isFiltering = true }
+        if router.take(.selecting(true)) { isSelecting = true }
+        if router.take(.selecting(false)) { setSelecting(false) }
+        if router.take(.chooseSettings) { purpose = .copy }
     }
 
     // MARK: Toolbar
@@ -175,7 +154,7 @@ struct LibraryView: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
-            Button("Go Through Photos", systemImage: "rectangle.on.rectangle.angled") { cull() }
+            Button("Go Through Photos", systemImage: "rectangle.on.rectangle.angled") { router.act(.cull, library) }
                 .disabled(library.photos.isEmpty)
                 .accessibilityIdentifier("cull")
             Button("Filter", systemImage: FilterText.chips(library.state.filter).isEmpty ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill") {
@@ -200,10 +179,8 @@ struct LibraryView: View {
             Section {
                 Button(library.history.undo.map { String(localized: "Undo \($0)") } ?? String(localized: "Undo"), systemImage: "arrow.uturn.backward") { library.run(.undo) }
                     .disabled(library.history.undo == nil)
-                    .keyboardShortcut("z")
                 Button(library.history.redo.map { String(localized: "Redo \($0)") } ?? String(localized: "Redo"), systemImage: "arrow.uturn.forward") { library.run(.redo) }
                     .disabled(library.history.redo == nil)
-                    .keyboardShortcut("z", modifiers: [.command, .shift])
             }
             Section {
                 Button("Find Blurred and Similar…", systemImage: "camera.metering.spot") { assists = true }.disabled(library.photos.isEmpty)

@@ -30,10 +30,13 @@ nonisolated final class Engine: Sendable {
     }
 
     /// The person's library, visible in Files. `nil` with `-demo` (UI tests, previews): a generated library in memory,
-    /// which photos cannot be copied into.
-    static var libraryFolder: URL? {
-        ProcessInfo.processInfo.arguments.contains("-demo") ? nil : URL.documentsDirectory.appending(path: "LightCraft Library")
-    }
+    /// which photos cannot be copied into. With `-empty` (UI tests of the first launch): a new library.
+    static let libraryFolder: URL? = {
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("-demo") { return nil }
+        if arguments.contains("-empty") { return URL.temporaryDirectory.appending(path: "Library \(UUID().uuidString)") }
+        return URL.documentsDirectory.appending(path: "LightCraft Library")
+    }()
 
     /// Where the engine keeps settings and downloaded models: its default is beside Documents, where iPadOS lets no app write.
     private static let settingsFolders: Void = {

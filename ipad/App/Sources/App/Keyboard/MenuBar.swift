@@ -1,0 +1,80 @@
+import SwiftUI
+
+/// The iPad's menu bar. Its items come from ``Shortcut``, for the window in use.
+struct AppMenus: Commands {
+    let library: LibraryModel
+    @FocusedValue(\.router) private var router
+
+    var body: some Commands {
+        CommandGroup(replacing: .newItem) { MenuItems(.file, router, library) }
+        CommandGroup(replacing: .printItem) {}
+        CommandGroup(replacing: .importExport) {}
+        CommandGroup(replacing: .saveItem) {}
+        CommandGroup(replacing: .appSettings) { MenuItems(.app, router, library) }
+        CommandGroup(replacing: .undoRedo) { MenuItems(.edit, router, library, in: 0..<2) }
+        CommandGroup(replacing: .pasteboard) {
+            Button("Cut Text") { _ = Typing.shared.take(#selector(UIResponderStandardEditActions.cut(_:))) }
+                .keyboardShortcut("x")
+                .disabled(!Typing.shared.isActive)
+            MenuItems(.edit, router, library, in: 2..<Int.max)
+        }
+        // (the system's Find has the key of ours)
+        CommandGroup(replacing: .textEditing) {}
+        CommandGroup(replacing: .sidebar) { MenuItems(.view, router, library) }
+        CommandMenu("Photo") {
+            MenuItems(.photo, router, library)
+        }
+        CommandMenu("Rating") { MenuItems(.rating, router, library) }
+        CommandMenu("Tools") { MenuItems(.tools, router, library) }
+        CommandGroup(replacing: .help) { MenuItems(.help, router, library) }
+    }
+}
+
+private struct MenuItems: View {
+    private let items: [Shortcut]
+    private let router: Router?
+    private let library: LibraryModel
+
+    init(_ place: MenuPlace, _ router: Router?, _ library: LibraryModel, in range: Range<Int> = 0..<Int.max) {
+        let all = Shortcut.items(in: place)
+        items = Array(all[range.clamped(to: 0..<all.count)])
+        self.router = router
+        self.library = library
+    }
+
+    var body: some View {
+        ForEach(items, id: \.id) { item in
+            let isOn = router?.allows(item, library) ?? false
+            if Shortcut.startsGroup.contains(item.id) { Divider() }
+            Button { router?.run(item, library) } label: { title(item) }
+                // (two commands can have one key, in different places: only the one that makes sense gets it)
+                .keyboardShortcut(isOn ? Keys(item.keys)?.shortcut : nil)
+                .disabled(!isOn)
+        }
+    }
+
+    private func title(_ item: Shortcut) -> Text {
+        switch item.id {
+        case "edit.undo": library.history.undo.map { Text("Undo \($0)") } ?? Text("Undo")
+        case "edit.redo": library.history.redo.map { Text("Redo \($0)") } ?? Text("Redo")
+        default: item.title.map { Text($0) } ?? Text(verbatim: "")
+        }
+    }
+}
+
+/// Second keys for things the menus have.
+struct SecondKeys: View {
+    let router: Router
+    @Environment(LibraryModel.self) private var library
+
+    var body: some View {
+        ZStack {
+            ForEach(Array(Shortcut.secondKeys.enumerated()), id: \.offset) { _, item in
+                if router.allows(item, library), let keys = Keys(item.keys) {
+                    Button(item.id) { router.run(item, library) }.keyboardShortcut(keys.shortcut)
+                }
+            }
+        }
+        .invisibleKeys()
+    }
+}

@@ -38,15 +38,17 @@ private struct Measurements: View {
         .onDisappear { frames.stop() }
         .task {
             while !Task.isCancelled {
-                memory = "\(Self.used.formatted(.byteCount(style: .memory))) used, \(Int64(os_proc_available_memory()).formatted(.byteCount(style: .memory))) left"
+                memory = "\(Memory.used.formatted(.byteCount(style: .memory))) used, \(Int64(os_proc_available_memory()).formatted(.byteCount(style: .memory))) left"
                 renderer = (try? await library.engine?.ask(.gpuState, as: Renderer.self))?.text ?? "no library"
                 try? await Task.sleep(for: .seconds(1))
             }
         }
     }
+}
 
+enum Memory {
     /// What the system counts against the app's limit.
-    private static var used: Int64 {
+    static var used: Int64 {
         var info = task_vm_info_data_t()
         var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
         let result = withUnsafeMutablePointer(to: &info) { pointer in
@@ -56,7 +58,7 @@ private struct Measurements: View {
     }
 }
 
-nonisolated private struct Renderer: Decodable, Sendable {
+nonisolated struct Renderer: Decodable, Sendable {
     let available: Bool?
     let adapter: String?
     let reason: String?

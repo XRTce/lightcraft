@@ -26,31 +26,6 @@ struct PhotoActionItems: View {
     }
 }
 
-/// The keys of the same items, which also work while no menu is open. Listed when the person holds Command.
-struct PhotoActionKeys: View {
-    let sections: [PhotoActionSection]
-    let perform: (PhotoAction.Effect) -> Void
-
-    var body: some View {
-        ZStack {
-            ForEach(sections.flatMap(\.actions).filter { $0.keys != nil }) { action in
-                Button(action.title) { perform(action.effect) }.keyboardShortcut(shortcut(action.keys))
-            }
-        }
-        .invisibleKeys()
-    }
-
-    private func shortcut(_ keys: PhotoAction.Keys?) -> KeyboardShortcut? {
-        keys.map {
-            var modifiers: EventModifiers = []
-            if $0.command { modifiers.insert(.command) }
-            if $0.shift { modifiers.insert(.shift) }
-            if $0.option { modifiers.insert(.option) }
-            return KeyboardShortcut($0.key == "\u{7F}" ? .delete : KeyEquivalent($0.key), modifiers: modifiers)
-        }
-    }
-}
-
 extension View {
     /// Buttons that are only there for their keyboard shortcuts.
     func invisibleKeys() -> some View { frame(width: 0, height: 0).opacity(0).allowsHitTesting(false).accessibilityHidden(true) }

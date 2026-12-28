@@ -92,12 +92,6 @@ struct PhotoActionTests {
     @Test func deletedPhotosAreOnlyRestoredOrRemoved() {
         #expect(effects(PhotoTarget(ids: nil, count: 3, active: 1, isDeleted: true)).count == 2)
     }
-
-    @Test func keysAreUnique() {
-        let keys = effects(PhotoTarget(ids: nil, count: 3, active: 1, isStacked: true, canPaste: true)).compactMap(\.keys)
-        #expect(!keys.isEmpty)
-        for (index, key) in keys.enumerated() { #expect(!keys.dropFirst(index + 1).contains(key)) }
-    }
 }
 
 struct OwnFilesTests {

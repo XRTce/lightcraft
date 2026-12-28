@@ -76,6 +76,9 @@ final class EditorModel {
     @ObservationIgnored private(set) lazy var masks = MaskTool(editor: self)
     @ObservationIgnored private(set) lazy var remover = RemoveTool(editor: self)
 
+    /// Set by the loupe: zoom as the menu bar asks.
+    @ObservationIgnored var onZoom: ((ZoomStep) -> Void)?
+
     /// The Pencil over the glass without touching, in the loupe's coordinates.
     var hover: CGPoint?
 

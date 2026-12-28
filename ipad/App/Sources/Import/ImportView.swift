@@ -11,6 +11,7 @@ extension View {
 private struct ImportModifier: ViewModifier {
     @Environment(ImportModel.self) private var importer
     @Environment(LibraryModel.self) private var library
+    @Environment(Router.self) private var router
     @State private var picking = false
     @State private var pickingPhotos = false
     @State private var pickedPhotos: [PhotosPickerItem] = []
@@ -38,8 +39,12 @@ private struct ImportModifier: ViewModifier {
                         picking = true
                     }
                     .disabled(importer.isBusy || library.engine == nil)
-                    .keyboardShortcut("i", modifiers: [.command, .shift])
                 }
+            }
+            .onChange(of: router.request, initial: true) {
+                if router.take(.importPhotos) { picking = true }
+                if router.take(.importFromPhotos) { pickingPhotos = true }
+                if router.take(.importFromCamera) { showsCamera = true }
             }
             .fileImporter(isPresented: $picking, allowedContentTypes: [.folder, .image, .rawImage, .movie], allowsMultipleSelection: true) { picked in
                 switch picked {

@@ -74,7 +74,6 @@ struct CropPanel: View {
                 }
                 .accessibilityIdentifier("crop-lock")
                 Button("Turn Crop", systemImage: "rectangle.portrait.rotate") { library.run(.turnCrop) }
-                    .keyboardShortcut("x", modifiers: [])
                 Button("New Aspect…", systemImage: "plus") { newAspect = true }
             }
             .labelStyle(.iconOnly)

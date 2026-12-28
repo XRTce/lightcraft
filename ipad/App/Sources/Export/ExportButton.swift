@@ -9,11 +9,9 @@ struct ExportButton: View {
     var body: some View {
         Menu("Export", systemImage: "square.and.arrow.up") {
             Button("Export…", systemImage: "square.and.arrow.up") { router.output = .export(photos) }
-                .keyboardShortcut("e", modifiers: [.command, .shift])
                 .accessibilityIdentifier("export-open")
             Divider()
             Button("Print…", systemImage: "printer") { router.output = .print(photos) }
-                .keyboardShortcut("p")
                 .accessibilityIdentifier("print-open")
             Button("Slideshow", systemImage: "play.rectangle") { router.slideshow = Slideshow(photos: photos) }
                 .accessibilityIdentifier("slideshow-open")

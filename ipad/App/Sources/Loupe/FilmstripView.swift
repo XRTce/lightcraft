@@ -35,15 +35,6 @@ struct FilmstripView: View {
             }
         }
         .background(Design.panel)
-        .background { if usesKeys, let photo = editor.photo { CullKeys(photo: photo) } }
-    }
-
-    /// The other tools have their own use for letters.
-    private var usesKeys: Bool {
-        switch editor.tool {
-        case .adjust, .presets, .history, .info: true
-        case .crop, .mask, .remove: false
-        }
     }
 }
 

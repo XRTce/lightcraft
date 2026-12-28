@@ -22,7 +22,6 @@ struct ColorSection: View {
                 .labelsHidden()
                 .accessibilityIdentifier("white-balance")
                 AimButton(editor: editor, aim: .whiteBalance, title: "Pick a Neutral Spot", symbol: "eyedropper")
-                    .keyboardShortcut("w", modifiers: [])
             }
             ControlList(editor: editor, develop: develop, section: .color)
         }

@@ -1,0 +1,108 @@
+import SwiftUI
+import UIKit
+
+/// Where one window is, and what its menu bar, keys and toolbars ask for. Views change it instead of holding navigation
+/// state of their own.
+@Observable
+final class Router {
+    /// What the big part of the window shows.
+    enum Place: String { case photos, people, map }
+
+    var place = Place.photos
+    /// The photo open in the editor, on top of the grid. Setting it always leads back to the photos.
+    var path: [UInt64] = [] { didSet { if place != .photos { place = .photos } } }
+    var sidebar = NavigationSplitViewVisibility.automatic
+    /// Metadata beside the grid.
+    var showsInfo = false
+    /// Export, print or merge, over the window.
+    var output: OutputSheet?
+    var slideshow: Slideshow?
+    var culling: CullStart?
+    var page: Page?
+    var toast: Toast?
+
+    enum Page: String, Identifiable { case settings, help, shortcuts; var id: Self { self } }
+
+    /// What the menu bar wants of a view that keeps the state for it. The view that does it takes it away.
+    enum Request: Equatable {
+        case find, filter, selecting(Bool), chooseSettings, newAlbum, newFolder, newSmartAlbum, importPhotos, importFromPhotos, importFromCamera
+    }
+    var request: Request?
+
+    /// Set by these views while they are on screen.
+    @ObservationIgnored weak var window: UIWindow?
+    var editor: EditorModel?
+    var cull: CullModel?
+    /// The window has the keyboard. With several windows, only this one's photo is the engine's active one.
+    var isKey = true
+    /// A window for one photo has no grid to go back to.
+    let isPhotoWindow: Bool
+    @ObservationIgnored var openPhoto: (UInt64) -> Void = { _ in }
+    @ObservationIgnored var closeWindow: () -> Void = {}
+    @ObservationIgnored var exporter: ExportModel?
+    /// The tool the next editor opens with.
+    @ObservationIgnored var wantedTool: EditTool?
+    /// The slider `.` and `,` chose.
+    @ObservationIgnored var slider: String?
+
+    init(isPhotoWindow: Bool = false) { self.isPhotoWindow = isPhotoWindow }
+
+    func edit(_ photo: UInt64) { path = [photo] }
+
+    /// Something is over the window, so its keys are not for the photos.
+    var isCovered: Bool { output != nil || slideshow != nil || page != nil }
+
+    func take(_ wanted: Request) -> Bool {
+        guard request == wanted else { return false }
+        request = nil
+        return true
+    }
+
+    // MARK: Toasts
+
+    struct Toast: Equatable, Identifiable {
+        let id = UUID()
+        var text: String
+        var canUndo = false
+    }
+
+    /// Say what a key did. Also spoken: what changed may be far from the focus.
+    func say(_ text: String, canUndo: Bool = false) {
+        toast = Toast(text: text, canUndo: canUndo)
+        AccessibilityNotification.Announcement(text).post()
+    }
+}
+
+extension FocusedValues {
+    /// The window the menu bar is for.
+    @Entry var router: Router?
+}
+
+/// Over the bottom of a window, for a moment.
+struct ToastView: View {
+    let router: Router
+    @Environment(LibraryModel.self) private var library
+
+    var body: some View {
+        ZStack {
+            if let toast = router.toast {
+                HStack(spacing: 12) {
+                    Text(toast.text).font(.callout.weight(.medium)).lineLimit(2)
+                    if toast.canUndo {
+                        Button("Undo") { router.toast = nil; library.run(.undo) }.font(.callout.bold()).frame(minHeight: Design.row)
+                    }
+                }
+                .padding(.horizontal, 20)
+                .frame(minHeight: Design.row)
+                .glassEffect(in: .capsule)
+                .padding(.bottom, 72)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .accessibilityIdentifier("toast")
+                .task(id: toast.id) {
+                    if (try? await Task.sleep(for: .seconds(toast.canUndo ? 4 : 1.6))) != nil { router.toast = nil }
+                }
+            }
+        }
+        .animation(.snappy, value: router.toast)
+    }
+}

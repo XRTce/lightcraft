@@ -6,7 +6,7 @@ struct EditorView: View {
     let photo: UInt64
     @State private var editor: EditorModel
     @Environment(LibraryModel.self) private var library
-    @Environment(\.dismiss) private var dismiss
+    @Environment(Router.self) private var router
     @AppStorage("edit.grid") private var grid = GuideGrid.none
 
     init(photo: UInt64, library: LibraryModel) {
@@ -34,6 +34,7 @@ struct EditorView: View {
                     FilmstripView(editor: editor)
                 }
                 ToolPanel(editor: editor)
+                    .overlay { if !router.isKey, library.state.selection.active != editor.photo { ElsewhereView().background(Design.panel) } }
                     .frame(width: wide ? 340 : nil, height: wide ? nil : window.size.height * 0.42)
                 ToolRail(editor: editor, vertical: wide)
             }
@@ -45,10 +46,11 @@ struct EditorView: View {
         .toolbar { EditorToolbar(editor: editor) }
         .task(id: photo) { editor.show(photo) }
         .onChange(of: look) { editor.invalidate() }
-        .onKeyPress(.leftArrow) { editor.step(-1); return .handled }
-        .onKeyPress(.rightArrow) { editor.step(1); return .handled }
-        .onKeyPress("y") { editor.compare = editor.compare == .sideBySide ? .off : .sideBySide; return .handled }
-        .onKeyPress("j") { editor.showClipping(!editor.adjust.showsClipping); return .handled }
+        .onAppear {
+            router.editor = editor
+            if let tool = router.wantedTool { (editor.tool, router.wantedTool) = (tool, nil) }
+        }
+        .onDisappear { if router.editor === editor { router.editor = nil } }
     }
 
     /// The unedited photo beside the edited one, or above it where the space is tall.

@@ -5,4 +5,5 @@ set -euo pipefail
 cd "$(dirname "$0")"
 command -v xcodegen >/dev/null || { echo "missing xcodegen: brew install xcodegen" >&2; exit 1; }
 ./build-bridge.sh "${1:-sim}"
+./licenses.py
 xcodegen generate --spec ../App/project.yml --project ../App

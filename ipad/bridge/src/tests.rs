@@ -736,3 +736,22 @@ fn spots_go_to_the_other_selected_photos() {
     run(&core, "library.select", json!({"ids": [other]}));
     assert_eq!(run(&core, "develop.get", Value::Null)["spots"].as_array().unwrap().len(), 1);
 }
+
+/// `Shortcuts.swift` says of every key of the desktop app what it does on iPad, or why it does nothing.
+#[test]
+fn every_desktop_shortcut_has_an_answer() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let app = std::fs::read_to_string(root.join("ipad/App/Sources/App/Keyboard/Shortcuts.swift")).unwrap();
+    let ui = std::fs::read_to_string(root.join("crates/ui-egui/src/menus/ui_commands.rs")).unwrap();
+    // (`("id", "Title", Some("Keys"), "Menu")`, one to a line or spread over several)
+    let mut wanted: Vec<(String, String)> = vec![];
+    for (at, start) in ui.match_indices("Some(\"") {
+        let keys = ui[at + start.len()..].split("\")").next().unwrap();
+        let entry = &ui[ui[..at].rfind("(\"").unwrap()..at];
+        wanted.push((entry.split('"').nth(1).unwrap().into(), keys.into()));
+    }
+    assert!(wanted.len() > 50, "the desktop's table is read");
+    wanted.extend(lightcraft_engine::cmd::command_specs().iter().filter_map(|c| Some((c.id.into(), c.shortcut?.replace('\\', "\\\\")))));
+    let missing: Vec<_> = wanted.iter().filter(|(id, keys)| !app.contains(&format!("(\"{id}\", \"{keys}\""))).collect();
+    assert!(missing.is_empty(), "no answer in Shortcuts.swift: {missing:?}");
+}

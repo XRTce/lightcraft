@@ -1,41 +1,5 @@
 import SwiftUI
 
-/// Rating, flag and colour label by hardware keyboard, for the selected photos.
-struct CullKeys: View {
-    @Environment(LibraryModel.self) private var library
-    /// Then go to the next photo.
-    var advance = false
-    /// `nil`: the selection.
-    var photo: UInt64?
-    /// After a key, for a view that shows what was done.
-    var onDone: () -> Void = {}
-
-    var body: some View {
-        ZStack {
-            Button("Pick") { run(.flag("pick", ids, advance: advance)) }.keyboardShortcut("p", modifiers: [])
-            Button("Reject") { run(.flag("reject", ids, advance: advance)) }.keyboardShortcut("x", modifiers: [])
-            Button("No Flag") { run(.flag("none", ids, advance: advance)) }.keyboardShortcut("u", modifiers: [])
-            ForEach(0...5, id: \.self) { stars in
-                Button("\(stars) Stars") { run(.rate(stars, ids, advance: advance)) }
-                    .keyboardShortcut(KeyEquivalent(Character("\(stars)")), modifiers: [])
-            }
-            // (purple has no key on the desktop either)
-            ForEach(Array(["red", "yellow", "green", "blue"].enumerated()), id: \.offset) { index, label in
-                Button(PhotoActions.title(ofLabel: label)) { run(.label(label, ids, advance: advance)) }
-                    .keyboardShortcut(KeyEquivalent(Character("\(index + 6)")), modifiers: [])
-            }
-        }
-        .invisibleKeys()
-    }
-
-    private var ids: [UInt64]? { photo.map { [$0] } }
-
-    private func run(_ call: Call) {
-        library.run(call)
-        onDone()
-    }
-}
-
 /// Flag, stars and colour label by touch, for one photo.
 struct CullBar: View {
     @Environment(LibraryModel.self) private var library
