@@ -130,8 +130,8 @@ fn failure(path: &Value, reason: &Value) -> ImportFailure {
     ImportFailure { path: path.as_str().unwrap_or_default().into(), reason: reason.as_str().unwrap_or_default().into() }
 }
 
-/// Run `work` while `progress` is passed on to `task`.
-fn with_progress<T>(task: &TaskGuard, progress: impl Fn() -> (usize, usize) + Send, work: impl FnOnce() -> T) -> T {
+/// Run `work` while `progress` (done, total) is passed on to `task`.
+pub(crate) fn with_progress<T>(task: &TaskGuard, progress: impl Fn() -> (usize, usize) + Send, work: impl FnOnce() -> T) -> T {
     let (stop, stopped) = std::sync::mpsc::channel::<()>();
     let handle = task.handle();
     std::thread::scope(|threads| {

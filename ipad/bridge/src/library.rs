@@ -9,13 +9,26 @@ use lightcraft_engine::{EngineError, Session, memory};
 use crate::CoreError;
 
 /// Holds the library's own path as of its last opening. In the library folder, so it travels with it.
-const LAST_PATH: &str = "last-path.txt";
+pub(crate) const LAST_PATH: &str = "last-path.txt";
+
+/// A library brought back from a backup, whole and checked, about to take the place of the one that was open.
+pub(crate) const RESTORED: &str = "restored";
+
+/// `LightCraft Library (restored)`, beside `LightCraft Library`.
+pub(crate) fn beside(dir: &Path, what: &str) -> PathBuf {
+    PathBuf::from(format!("{} ({what})", dir.to_string_lossy().trim_end_matches('/')))
+}
 
 pub(crate) fn open(dir: &str) -> Result<Session, CoreError> {
     if !Path::new(dir).is_absolute() {
         return Err(CoreError::Library(format!("the library folder must be an absolute path, not `{dir}`")));
     }
-    let mut s = Session::new().with_fs().with_system_clock();
+    let restored = beside(Path::new(dir), RESTORED);
+    if !Path::new(dir).exists() && restored.exists() {
+        // the app was killed after a restore put the old library aside
+        std::fs::rename(&restored, dir).map_err(|e| CoreError::Library(format!("can't rename {}: {e}", restored.display())))?;
+    }
+    let mut s = Session::new().with_fs().with_system_clock().with_default_face_models();
     s.open_library(dir, false).map_err(failed)?;
     if let Some(now) = s.library.as_ref().map(|l| l.dir.clone()) {
         follow_move(&mut s, &now).map_err(failed)?;
@@ -31,7 +44,8 @@ fn failed(e: EngineError) -> CoreError {
 }
 
 /// The catalog holds absolute paths, and iPadOS gives the app's container a new path when it likes. Point the
-/// photos that moved along with the library at where they are now: those in it, and those beside it in Documents.
+/// photos that moved along with the library at where they are now: those in it (its folder can have a new name, too), and
+/// those beside it in Documents.
 fn follow_move(s: &mut Session, now: &Path) -> Result<(), EngineError> {
     let record = now.join(LAST_PATH);
     let before = match std::fs::read_to_string(&record) {
@@ -42,7 +56,7 @@ fn follow_move(s: &mut Session, now: &Path) -> Result<(), EngineError> {
     if before != now
         && let (Some(from), Some(to)) = (before.parent(), now.parent())
     {
-        relink(s, from, to)?;
+        relink(s, &[(&before, now), (from, to)])?;
     }
     if before != now || !record.exists() {
         // written last: a crash before this only repeats the step
@@ -54,16 +68,17 @@ fn follow_move(s: &mut Session, now: &Path) -> Result<(), EngineError> {
     Ok(())
 }
 
-fn relink(s: &mut Session, from: &Path, to: &Path) -> Result<(), EngineError> {
+/// `moves`: folders and where they are now; the first that holds a photo counts.
+fn relink(s: &mut Session, moves: &[(&Path, &Path)]) -> Result<(), EngineError> {
     let mut ops: Vec<Op> = s
         .catalog
         .photos()
         .filter_map(|p| {
             let Source::File { path } = &p.source else { return None };
             let old = Path::new(path);
-            let new = to.join(old.strip_prefix(from).ok()?);
+            let new = moves.iter().find_map(|(from, to)| Some(to.join(old.strip_prefix(from).ok()?)))?;
             // (still at the old path only: it did not move along)
-            (new.exists() || !old.exists()).then(|| Op::Relink {
+            (new != old && (new.exists() || !old.exists())).then(|| Op::Relink {
                 id: p.id,
                 file_name: p.file_name.clone(),
                 source: Source::File { path: new.to_string_lossy().into_owned() },
@@ -72,11 +87,12 @@ fn relink(s: &mut Session, from: &Path, to: &Path) -> Result<(), EngineError> {
             })
         })
         .collect();
+    for (from, to) in moves {
+        ops.extend(s.catalog.folder_records_located(&from.to_string_lossy(), &to.to_string_lossy()));
+    }
     if ops.is_empty() {
         return Ok(());
     }
-    let (from, to) = (from.to_string_lossy(), to.to_string_lossy());
-    ops.extend(s.catalog.folder_records_located(&from, &to));
     s.commit("Follow Library", Op::Batch { ops })?;
     // nothing the person did, so nothing to undo
     s.undo.clear();

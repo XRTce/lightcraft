@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 use super::{ChangeListener, Changes, Core, CoreError, Pace};
 
-fn run(core: &Core, command: &str, params: Value) -> Value {
+pub(crate) fn run(core: &Core, command: &str, params: Value) -> Value {
     serde_json::from_str(&core.execute(command.into(), params.to_string()).unwrap()).unwrap()
 }
 
@@ -175,10 +175,10 @@ fn develop_controls_match_the_photo_and_set_what_they_show() {
     }
 }
 
-const PHOTO: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/images/ba-tetons.jpg");
+pub(crate) const PHOTO: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/images/ba-tetons.jpg");
 
 /// A documents folder with a library of two photos: one copied into it, one lying beside it.
-fn documents(at: &std::path::Path) -> Arc<Core> {
+pub(crate) fn documents(at: &std::path::Path) -> Arc<Core> {
     std::fs::create_dir_all(at.join("Card")).unwrap();
     let beside = at.join("Card/beside.png");
     std::fs::copy(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/app-icon/lightcraft-1024.png"), &beside).unwrap();
@@ -189,7 +189,7 @@ fn documents(at: &std::path::Path) -> Arc<Core> {
     core
 }
 
-fn paths(core: &Core) -> Vec<std::path::PathBuf> {
+pub(crate) fn paths(core: &Core) -> Vec<std::path::PathBuf> {
     let s = core.lock();
     let path = |p: &lightcraft_engine::catalog::Photo| match &p.source {
         lightcraft_engine::catalog::Source::File { path } => path.into(),
@@ -237,7 +237,7 @@ fn an_app_killed_in_the_background_keeps_an_edit_even_mid_drag() {
     assert!((exposure.value - 1.25).abs() < 1e-9, "{exposure:?}");
 }
 
-fn copy_all(from: &std::path::Path, to: &std::path::Path) {
+pub(crate) fn copy_all(from: &std::path::Path, to: &std::path::Path) {
     std::fs::create_dir_all(to).unwrap();
     for entry in std::fs::read_dir(from).unwrap().map(Result::unwrap) {
         let target = to.join(entry.file_name());
@@ -274,7 +274,7 @@ fn freeing_memory_keeps_the_library_usable() {
 }
 
 /// `n` different photos in a new folder, as on a card.
-fn card(at: &std::path::Path, n: usize) -> Vec<std::path::PathBuf> {
+pub(crate) fn card(at: &std::path::Path, n: usize) -> Vec<std::path::PathBuf> {
     std::fs::create_dir_all(at).unwrap();
     let mut jpeg = std::fs::read(PHOTO).unwrap();
     let end = jpeg.len();
@@ -401,14 +401,14 @@ fn copies_that_cannot_be_written_are_reported_and_add_no_photo() {
 }
 
 /// A library with `n` photos imported from a card.
-fn library_of(dir: &std::path::Path, n: usize) -> Arc<Core> {
+pub(crate) fn library_of(dir: &std::path::Path, n: usize) -> Arc<Core> {
     let core = Core::open(dir.join("Library").to_string_lossy().into_owned()).unwrap();
     card(&dir.join("card"), n);
     assert_eq!(import(&core, &dir.join("card")).imported.len(), n);
     core
 }
 
-fn ids(core: &Core) -> Vec<u64> {
+pub(crate) fn ids(core: &Core) -> Vec<u64> {
     core.grid().iter().map(|p| p.id).collect()
 }
 

@@ -10,20 +10,32 @@ use lightcraft_engine::catalog::{MediaKind, Photo, PhotoId};
 use lightcraft_engine::{Session, memory, undo_label_text};
 use serde_json::{Value, json};
 
+mod backup;
 mod changes;
 mod develop;
 mod export;
 mod import;
+mod info;
 mod library;
 mod merge;
+mod people;
+mod segment;
+mod server;
+mod storage;
 mod tasks;
 mod view;
 
+pub use backup::{BackupInfo, BackupSummary, RestoreSummary, backup_info};
 pub use changes::{ChangeListener, Changes};
 pub use develop::{Develop, DevelopControl, EditHistory, SliderTrack};
 pub use export::{ExportFailure, ExportSummary};
 pub use import::{Candidate, CandidateState, ImportFailure, ImportReview, ImportSummary};
+pub use info::{InfoField, InfoKeyword, PhotoInfo, Place};
 pub use library::set_library_aside;
+pub use people::Person;
+pub use segment::{Coverage, FoundKind};
+pub use server::{PhotoServer, ServerAlbum, ServerError, ServerPage, ServerPhoto};
+pub use storage::DrivePhoto;
 pub use tasks::{BackgroundTask, Pace, TaskUnit};
 pub use view::{Overlay, Part, PhotoMap, PhotoSpace, Position, RenderedView, ViewRequest};
 
@@ -137,6 +149,19 @@ impl Core {
             listener.changed(changes);
         }
         result
+    }
+
+    /// Tell the listener about something other than a command's changes.
+    fn tell(&self, changes: Changes) {
+        let mut session = self.lock();
+        let listener = self.watch.lock().unwrap_or_else(PoisonError::into_inner).as_mut().map(|w| {
+            w.seen = changes::Seen::of(&mut session);
+            w.listener.clone()
+        });
+        drop(session);
+        if let Some(listener) = listener {
+            listener.changed(changes);
+        }
     }
 
     fn run(&self, command: &str, params: &Value) -> Result<Value, CoreError> {
@@ -273,3 +298,5 @@ impl Core {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_data;
