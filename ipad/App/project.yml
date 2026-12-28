@@ -64,7 +64,8 @@ targets:
     platform: iOS
     sources: [UITests]
     dependencies: [{ target: LightCraftPad }]
-    settings: { base: { GENERATE_INFOPLIST_FILE: YES } }
+    # XCTestCase's initialisers are nonisolated; the test methods opt in to the main actor.
+    settings: { base: { GENERATE_INFOPLIST_FILE: YES, SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated } }
 schemes:
   LightCraftPad:
     build: { targets: { LightCraftPad: all } }

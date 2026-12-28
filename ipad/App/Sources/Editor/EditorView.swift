@@ -8,8 +8,8 @@ struct EditorView: View {
     @State private var exposure = 0.0
     @State private var dragging = false
 
-    private struct Selection: Encodable { let ids: [UInt64] }
-    private struct Setting: Encodable { let control: String; let value: Double }
+    private nonisolated struct Selection: Encodable { let ids: [UInt64] }
+    private nonisolated struct Setting: Encodable { let control: String; let value: Double }
     private struct Render: Equatable { let exposure: Double; let draft: Bool }
 
     var body: some View {
