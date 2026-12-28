@@ -33,7 +33,7 @@ struct ImportTests {
 
         importer.chosen.remove(importer.shots[0].id)
         await importer.startImport()
-        #expect(importer.result?.imported.count == 2, "only what was chosen")
+        #expect(importer.result?.hasPrefix("2 ") == true, "only what was chosen")
         #expect(library.failure == nil && !importer.isBusy)
         try await wait { library.photos.count == 2 }
 

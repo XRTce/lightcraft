@@ -2,14 +2,6 @@ import Foundation
 import LightCraftBridge
 import Observation
 
-/// The parameters of the engine's `library.import` that the app uses.
-nonisolated struct ImportOptions: Encodable, Sendable {
-    let paths: [String]
-    /// The app's library folder keeps a verified copy; the card is never written to.
-    var mode = "copy"
-    var albumName: String?
-}
-
 /// One shot on a card: a RAW and the JPEG taken with it are shown and imported as one.
 nonisolated struct Shot: Identifiable, Sendable {
     /// Of the file that gives the picture, in the review.
@@ -48,13 +40,6 @@ nonisolated struct Shot: Identifiable, Sendable {
     }
 }
 
-/// A folder photos were imported from before, one tap away while its card or drive is connected.
-nonisolated struct ImportSource: Codable, Identifiable, Sendable {
-    let name: String
-    let bookmark: Data
-    var id: Data { bookmark }
-}
-
 /// Importing, from choosing a source to the result. One at a time; it goes on when its sheet or window closes.
 @Observable
 final class ImportModel {
@@ -65,13 +50,22 @@ final class ImportModel {
     private(set) var shots: [Shot] = []
     private(set) var incomplete = false
     private(set) var importing = false
-    private(set) var sources: [ImportSource]
+    private(set) var sources: [SavedFolder]
     var chosen: Set<Int> = []
+    var choices = ImportChoices()
+    /// A new album for these photos, instead of the one in `choices`.
     var albumName = ""
-    /// Why the chosen photos do not fit, shown over the sheet.
-    var spaceProblem: String?
-    /// The last import's result, until the person has seen it.
-    var result: ImportSummary?
+    /// Why the import does not start, shown over the sheet.
+    var problem: String?
+    /// The last import's result in words, until the person has seen it.
+    var result: String?
+    /// Files on their way from another app, Photos or a camera, before they are read.
+    private(set) var gathered: (done: Int, total: Int)?
+    private var gathering: Task<Void, Never>?
+    /// Holds our own copies of the files, removed at the end.
+    private var staging: URL?
+    var isStaged: Bool { staging != nil }
+    private var sourceName = ""
 
     /// Folders and files from the picker can be read only between start and stop.
     private var opened: [URL] = []
@@ -81,10 +75,10 @@ final class ImportModel {
     init(library: LibraryModel) {
         self.library = library
         let saved = UserDefaults.standard.data(forKey: Self.sourcesKey)
-        sources = saved.flatMap { try? JSONDecoder().decode([ImportSource].self, from: $0) } ?? []
+        sources = saved.flatMap { try? JSONDecoder().decode([SavedFolder].self, from: $0) } ?? []
     }
 
-    var isChoosing: Bool { reading || review != nil }
+    var isChoosing: Bool { gathered != nil || reading || review != nil }
     var isBusy: Bool { isChoosing || importing }
     var readingTask: BackgroundTask? { library.tasks.first { $0.kind == "scan" } }
     var importTask: BackgroundTask? { library.tasks.first { $0.kind == "import" } }
@@ -92,12 +86,18 @@ final class ImportModel {
 
     /// Read what `urls` hold and offer it. The new photos are chosen already.
     func open(_ urls: [URL]) async {
-        guard !isBusy, let engine = library.engine else { return }
+        guard !urls.isEmpty else { return }
+        guard !isBusy, let engine = library.engine else {
+            library.failure = String(localized: "Another import is still going on. Try again when it has ended.")
+            return
+        }
+        if !isStaged { sourceName = urls[0].hasDirectoryPath ? urls[0].lastPathComponent : "Files" }
+        choices = .remembered(for: sourceName)
         generation += 1
         let mine = generation
         reading = true
         opened = urls.filter { $0.startAccessingSecurityScopedResource() }
-        remember(urls)
+        if !isStaged { remember(urls) }
         let paths = urls.map { $0.path(percentEncoded: false) }
         do {
             let review = try await engine.reviewImport(paths)
@@ -116,17 +116,43 @@ final class ImportModel {
         }
     }
 
-    func open(_ source: ImportSource) async {
-        var stale = false
-        guard let url = try? URL(resolvingBookmarkData: source.bookmark, bookmarkDataIsStale: &stale) else {
-            library.failure = String(localized: "“\(source.name)” isn't connected. Connect it, or choose it again.")
+    func open(_ source: SavedFolder) async {
+        do { await open([try source.url()]) } catch { library.failure = text(of: error) }
+    }
+
+    /// Let `copy` put files into a folder of ours, then offer what is in it. `copy` tells how many are there and returns
+    /// what it could not get, in words. `name`: whose options are used.
+    func gather(from name: String, total: Int, _ copy: @escaping (URL, @escaping @MainActor (Int) -> Void) async throws -> [String]) {
+        guard !isBusy else {
+            library.failure = String(localized: "Another import is still going on. Try again when it has ended.")
             return
         }
-        await open([url])
+        gathered = (0, total)
+        gathering = Task {
+            var folder: URL?
+            do {
+                let new = try Staging.make()
+                folder = new
+                let problems = try await copy(new) { done in self.gathered?.done = done }
+                try Task.checkCancellation()
+                gathered = nil
+                staging = new
+                sourceName = name
+                await open([new])
+                if !problems.isEmpty { problem = problems.prefix(5).joined(separator: "\n") }
+            } catch {
+                // (closed: another may have begun)
+                if !Task.isCancelled { gathered = nil }
+                Staging.remove(folder)
+                if !(error is CancellationError) { library.failure = text(of: error) }
+            }
+        }
     }
 
     /// Leave without importing.
     func close() {
+        gathering?.cancel()
+        gathered = nil
         guard isChoosing else { return }
         if reading { cancel(readingTask) }
         endReview()
@@ -138,20 +164,38 @@ final class ImportModel {
         let picked = shots.filter { chosen.contains($0.id) }
         let paths = picked.flatMap(\.files).filter { $0.state == .new }.map(\.path)
         guard !paths.isEmpty else { return }
-        if let free = freeSpace(), free < Int64(clamping: chosenBytes) {
-            spaceProblem = String(localized: "These photos need \(size(chosenBytes)), but only \(size(UInt64(max(free, 0)))) are free on this iPad.")
-            return
-        }
-        let name = albumName.trimmingCharacters(in: .whitespacesAndNewlines)
-        importing = true
-        endReview()
+        problem = choices.problem
+        guard problem == nil else { return }
         do {
-            result = try await engine.importPhotos(ImportOptions(paths: paths, albumName: name.isEmpty ? nil : name), from: review)
+            try URL.documentsDirectory.checkSpace(for: isStaged ? 0 : chosenBytes)
+            let backup = try choices.backup?.url()
+            if let backup, backup.startAccessingSecurityScopedResource() { opened.append(backup) }
+            try backup?.checkSpace(for: chosenBytes)
+            choices.remember(for: sourceName)
+            let parameters = choices.parameters(
+                paths: paths, newAlbum: albumName, staged: isStaged, backup: backup?.path(percentEncoded: false))
+            let backupName = choices.backup?.name
+            importing = true
+            endReview()
+            defer {
+                importing = false
+                stopAccess()
+            }
+            let summary = try await BackgroundWork.run(
+                String(localized: "Importing Photos"), progress: { [self] in importProgress }, cancel: { [self] in cancel(importTask) }
+            ) {
+                try await engine.importPhotos(.object(parameters), from: review)
+            }
+            result = summary.message(backup: backupName)
         } catch {
-            library.failure = text(of: error)
+            // (over the sheet while it is there)
+            if isChoosing { problem = text(of: error) } else { library.failure = text(of: error) }
         }
-        importing = false
-        stopAccess()
+    }
+
+    private var importProgress: (part: Double, text: String) {
+        guard let task = importTask, task.total > 0 else { return (0, "") }
+        return (Double(task.done) / Double(task.total), String(localized: "\(Int(task.done)) of \(Int(task.total))"))
     }
 
     func cancel(_ task: BackgroundTask?) {
@@ -171,23 +215,39 @@ final class ImportModel {
     private func stopAccess() {
         opened.forEach { $0.stopAccessingSecurityScopedResource() }
         opened = []
+        Staging.remove(staging)
+        staging = nil
     }
-
-    /// Room for what the person asked for, purging caches of other apps if needed.
-    private func freeSpace() -> Int64? {
-        let values = try? URL.documentsDirectory.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
-        return values?.volumeAvailableCapacityForImportantUsage
-    }
-
-    private func size(_ bytes: UInt64) -> String { Int64(clamping: bytes).formatted(.byteCount(style: .file)) }
 
     private func remember(_ urls: [URL]) {
-        let folders = urls.filter(\.hasDirectoryPath).compactMap { url in
-            (try? url.bookmarkData()).map { ImportSource(name: url.lastPathComponent, bookmark: $0) }
-        }
+        let folders = urls.filter(\.hasDirectoryPath).compactMap(SavedFolder.init)
         guard !folders.isEmpty else { return }
         let names = Set(folders.map(\.name))
         sources = Array((folders + sources.filter { !names.contains($0.name) }).prefix(5))
         UserDefaults.standard.set(try? JSONEncoder().encode(sources), forKey: Self.sourcesKey)
+    }
+}
+
+nonisolated extension ImportSummary {
+    /// The result in words. Problems name their files, the first few of them. `backup`: where the second copies went.
+    func message(backup: String? = nil) -> String {
+        let count = imported.count + restored.count
+        var lines = [String(localized: "\(count) photos imported.")]
+        if let backup, count > 0, incomplete.isEmpty { lines.append(String(localized: "The second copies on “\(backup)” were checked too.")) }
+        if cancelled { lines.append(String(localized: "Stopped before the end.")) }
+        if let stopped { lines.append(stopped) }
+        if duplicates > 0 { lines.append(String(localized: "\(Int(duplicates)) were in the library already.")) }
+        func list(_ failures: [ImportFailure]) {
+            lines += failures.prefix(5).map { "\(URL(filePath: $0.path).lastPathComponent): \($0.reason)" }
+        }
+        if !failed.isEmpty {
+            lines.append(String(localized: "\(failed.count) could not be imported:"))
+            list(failed)
+        }
+        if !incomplete.isEmpty {
+            lines.append(String(localized: "\(incomplete.count) were imported, but have no second copy or are still on the source:"))
+            list(incomplete)
+        }
+        return lines.joined(separator: "\n")
     }
 }

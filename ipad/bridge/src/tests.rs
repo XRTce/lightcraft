@@ -464,6 +464,68 @@ fn a_cancelled_export_leaves_only_whole_files() {
 }
 
 #[test]
+fn an_export_can_be_larger_than_its_photo_and_wider_than_srgb() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = library_of(dir.path(), 1);
+    let first = vec![ids(&core)[0]];
+    let folder = dir.path().to_string_lossy().into_owned();
+    let native = core.export_photos(first.clone(), "{}".into(), folder.clone()).unwrap();
+    let before = image::image_dimensions(&native.files[0]).unwrap();
+    let larger = json!({"format": "tiff", "bitDepth": 16, "colorSpace": "proPhoto", "percent": 150, "dontEnlarge": false}).to_string();
+    let summary = core.export_photos(first, larger, folder).unwrap();
+    let bytes = std::fs::read(&summary.files[0]).unwrap();
+    let info = lightcraft_codecs::decode(&bytes).unwrap();
+    assert!(info.width > before.0 as usize && info.height > before.1 as usize);
+    assert!(bytes.windows(8).any(|w| w == b"ProPhoto" || w == b"P\0r\0o\0P\0"), "the profile is in the file");
+}
+
+#[test]
+fn a_sample_tells_how_an_export_looks_and_about_how_large_it_is() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = library_of(dir.path(), 3);
+    let plain = json!({"quality": 85, "longEdge": 900});
+    let sample = core.export_sample(ids(&core), plain.to_string()).unwrap();
+    let out = core.export_photos(ids(&core), plain.to_string(), dir.path().to_string_lossy().into_owned()).unwrap();
+    assert_eq!(sample.file, std::fs::read(&out.files[0]).unwrap(), "at this size the sample is the file");
+    assert!(sample.bytes >= out.bytes / 2 && sample.bytes <= out.bytes * 2, "{} for {}", sample.bytes, out.bytes);
+
+    let marked = json!({"quality": 85, "longEdge": 900, "watermark": {"text": "Mine", "size": 0.2}}).to_string();
+    assert_ne!(core.export_sample(ids(&core), marked).unwrap().file, sample.file);
+    let limited = json!({"limitKb": 20}).to_string();
+    assert!(core.export_sample(ids(&core), limited).unwrap().bytes <= 3 * 20 * 1024);
+    let originals = core.export_sample(ids(&core), json!({"format": "original"}).to_string()).unwrap();
+    assert!(originals.file.is_empty() && originals.bytes > 0);
+    assert!(core.export_sample(vec![], "{}".into()).is_err());
+}
+
+#[test]
+fn pages_and_slides_are_made_beside_other_work() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = Core::demo();
+    let photos: Vec<_> = ids(&core).into_iter().take(5).collect();
+    let file = |name: &str| dir.path().join(name).to_string_lossy().into_owned();
+    let pages = |path: &str| {
+        let bytes = std::fs::read(path).unwrap();
+        assert!(bytes.starts_with(b"%PDF"));
+        bytes.windows(10).filter(|w| *w == b"/MediaBox ").count()
+    };
+    run(&core, "print.set", json!({"layout": {"style": "contactSheet", "grid": {"columns": 2, "rows": 2}}, "job": {"ppi": 72}}));
+    core.print_pdf(photos.clone(), file("print.pdf"), false).unwrap();
+    core.print_pdf(photos.clone(), file("preview.pdf"), true).unwrap();
+    assert!(pages(&file("print.pdf")) > pages(&file("preview.pdf")), "a preview is one page");
+    core.contact_sheet_pdf(photos.clone(), json!({"columns": 3, "rows": 2}).to_string(), file("sheet.pdf")).unwrap();
+    pages(&file("sheet.pdf"));
+    assert!(core.contact_sheet_pdf(photos.clone(), json!({"paper": "bark"}).to_string(), file("no.pdf")).is_err());
+
+    let slide = core.slide(photos[0], 640, 360).unwrap();
+    assert_eq!((slide.width, slide.height), (640, 360));
+    assert!(core.tasks().iter().all(|t| t.kind != "print"));
+
+    assert_eq!(super::name_example("{date:%Y}-{name}".into(), Some("A1.RAF".into()), Some("2026-03-04T05:06:07".into()), 1), "2026-A1");
+    assert!(super::name_example("{seq:4}".into(), None, None, 7).contains("0007"));
+}
+
+#[test]
 fn a_bracket_merges_into_a_new_photo_unless_memory_is_short() {
     let dir = tempfile::tempdir().unwrap();
     let shots = dir.path().join("card");
@@ -477,6 +539,7 @@ fn a_bracket_merges_into_a_new_photo_unless_memory_is_short() {
     let options = json!({"deghost": "low"}).to_string();
 
     assert!(core.merge_preview("merge.hdr".into(), bracket.clone(), options.clone()).unwrap().width > 0);
+    assert!(core.bracket_sets(vec![bracket[0]]).is_empty());
     let short = core.merge_photos("merge.hdr".into(), bracket.clone(), options.clone(), 1000).unwrap_err().to_string();
     assert!(short.contains("memory"), "{short}");
     assert_eq!(core.grid().len(), 3, "neither made a photo");

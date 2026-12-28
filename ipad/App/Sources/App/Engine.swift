@@ -14,6 +14,8 @@ nonisolated final class Engine: Sendable {
     private let exports = DispatchQueue(label: "engine.export", qos: .userInitiated)
     private let merges = DispatchQueue(label: "engine.merge", qos: .userInitiated)
     private let imports = DispatchQueue(label: "engine.import", qos: .userInitiated)
+    /// Previews of exports and pages, and slides.
+    private let output = DispatchQueue(label: "engine.output", qos: .userInitiated)
     /// What commands and background work change, merged while the main actor is busy. One reader: ``LibraryModel``.
     let events: AsyncStream<EngineEvent>
 
@@ -130,7 +132,8 @@ nonisolated final class Engine: Sendable {
     }
 
     /// Returns when the last file is done; photos join the grid as they arrive. Cancel it through its task.
-    func importPhotos(_ options: ImportOptions, from review: ImportReview) async throws -> ImportSummary {
+    /// `options` are `library.import`'s.
+    func importPhotos(_ options: JSON, from review: ImportReview) async throws -> ImportSummary {
         let json = String(decoding: try JSONEncoder().encode(options), as: UTF8.self)
         return try await on(imports) { [core] in try core.importPhotos(params: json, review: review) }
     }
@@ -167,6 +170,33 @@ nonisolated final class Engine: Sendable {
     func mergePreview(_ call: Call, photos: [UInt64]) async throws -> CGImage {
         let json = String(decoding: try JSONEncoder().encode(call.parameters), as: UTF8.self)
         return try await on(merges) { [core] in try core.mergePreview(command: call.id, ids: photos, params: json).cgImage() }
+    }
+
+    /// The first photo as `options` would export it, small, and how large all files will be.
+    func exportSample(_ photos: [UInt64], options: JSON) async throws -> ExportSample {
+        let json = String(decoding: try JSONEncoder().encode(options), as: UTF8.self)
+        return try await on(output) { [core] in try core.exportSample(ids: photos, params: json) }
+    }
+
+    func bracketSets(_ photos: [UInt64]) async throws -> [[UInt64]] {
+        try await on(commands) { [core] in core.bracketSets(ids: photos) }
+    }
+
+    /// A PDF of `photos` as the print settings lay them out. `preview`: the first page only, coarse.
+    func printPDF(_ photos: [UInt64], to file: URL, preview: Bool) async throws {
+        let path = file.path(percentEncoded: false)
+        try await on(output) { [core] in try core.printPdf(ids: photos, path: path, preview: preview) }
+    }
+
+    /// `options` are `export.contactSheet`'s, without photos and path.
+    func contactSheetPDF(_ photos: [UInt64], options: JSON, to file: URL) async throws {
+        let json = String(decoding: try JSONEncoder().encode(options), as: UTF8.self)
+        let path = file.path(percentEncoded: false)
+        try await on(output) { [core] in try core.contactSheetPdf(ids: photos, params: json, path: path) }
+    }
+
+    func slide(_ photo: UInt64, width: Int, height: Int) async throws -> CGImage {
+        try await on(output) { [core] in try core.slide(id: photo, width: UInt32(width), height: UInt32(height)).cgImage() }
     }
 
     private func on<T: Sendable>(_ queue: DispatchQueue, _ work: @escaping @Sendable () throws -> T) async throws -> T {

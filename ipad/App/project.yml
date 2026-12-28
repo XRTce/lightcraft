@@ -52,6 +52,23 @@ targets:
         UILaunchScreen: {}
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
+        NSPhotoLibraryUsageDescription: LightCraft imports the originals of photos you choose, and puts exports into the album you name.
+        NSPhotoLibraryAddUsageDescription: LightCraft adds the photos you export to your library.
+        NSCameraUsageDescription: LightCraft imports photos from a camera you connect with a cable. It does not use the iPad's own cameras.
+        # Long exports, merges and imports go on in the background. The first entry names them (BackgroundWork).
+        BGTaskSchedulerPermittedIdentifiers: [$(PRODUCT_BUNDLE_IDENTIFIER).work.*]
+        UIBackgroundModes: [processing]
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Photo
+            CFBundleTypeRole: Editor
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [public.camera-raw-image, com.adobe.raw-image, public.image, io.github.xrtce.lightcraft.raw]
+        # Raw formats the engine reads and iPadOS has no type for, or not on every version.
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: io.github.xrtce.lightcraft.raw
+            UTTypeDescription: Raw Photo
+            UTTypeConformsTo: [public.camera-raw-image]
+            UTTypeTagSpecification: { public.filename-extension: [x3f, iiq, mos, kdc, mef, erf, ori, rwl, nrw, 3fr, fff, srf, sr2, mrw] }
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
   LightCraftPadTests:
     type: bundle.unit-test
