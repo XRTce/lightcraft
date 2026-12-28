@@ -26,17 +26,18 @@ struct ImportSourcesView: View {
                     Text("A card or drive that does not appear here can be opened with “Choose a Folder or Files”. A camera may have to be turned on and set to photo transfer (PTP).")
                 }
             }
+            Section("Other Sources") {
+                row(Text("Choose a Folder or Files…"), "folder", .files)
+                row(Text("Photos Library…"), "photo.on.rectangle.angled", .photos)
+            }
             if !importer.sources.isEmpty {
                 Section("Recent Folders") {
                     ForEach(importer.sources) { row(Text(verbatim: $0.name), "externaldrive", .recent($0)) }
                 }
             }
-            Section("Other Sources") {
-                row(Text("Choose a Folder or Files…"), "folder", .files)
-                row(Text("Photos Library…"), "photo.on.rectangle.angled", .photos)
-            }
         }
         .listStyle(.insetGrouped)
+        .contentMargins(.top, Design.margin, for: .scrollContent)
         .frame(minWidth: 340, idealWidth: 380, minHeight: 420, idealHeight: 520)
         .task { await importer.cameras.ask() }
     }

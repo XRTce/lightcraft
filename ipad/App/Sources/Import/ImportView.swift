@@ -108,6 +108,7 @@ private struct CameraNotice: View {
     var body: some View {
         HStack(spacing: 12) {
             Label("“\(camera.name)” is connected", systemImage: camera.symbol).lineLimit(2)
+            Spacer(minLength: 0)
             Button("Import…") { importer.open(camera) }
                 .buttonStyle(.borderedProminent).frame(minHeight: Design.row).accessibilityIdentifier("camera-import")
             Button("Not Now", systemImage: "xmark") { importer.cameras.answered() }
@@ -138,6 +139,7 @@ private struct FollowingBar: View {
             } icon: {
                 if following.isWorking { ProgressView() } else { Image(systemName: following.camera.symbol) }
             }
+            Spacer(minLength: 0)
             Button("Stop") { importer.stopFollowing() }.frame(minHeight: Design.row)
         }
         .padding(.horizontal)

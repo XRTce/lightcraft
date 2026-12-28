@@ -28,9 +28,12 @@ enum TestMedia {
     static func photo(_ n: Int, in folder: URL, type: UTType = .jpeg) throws -> URL {
         let file = folder.appending(path: "IMG_\(1000 + n)").appendingPathExtension(for: type)
         guard let target = CGImageDestinationCreateWithURL(file as CFURL, type.identifier as CFString, 1, nil) else { throw CocoaError(.fileWriteUnknown) }
+        let taken = DateComponents(calendar: .init(identifier: .gregorian), year: 2026, month: 5, day: 10 + n % 2, hour: 10, minute: n % 10)
         let exif = [kCGImagePropertyExifDateTimeOriginal: "2026:05:\(10 + n % 2) 10:0\(n % 10):00"]
         CGImageDestinationAddImage(target, picture(n), [kCGImagePropertyExifDictionary: exif, kCGImageDestinationLossyCompressionQuality: 0.9] as CFDictionary)
         guard CGImageDestinationFinalize(target) else { throw CocoaError(.fileWriteUnknown) }
+        // (as a camera dates its files)
+        if let date = taken.date { try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: file.path(percentEncoded: false)) }
         return file
     }
 
