@@ -13,7 +13,7 @@ final class Router {
     var path: [UInt64] = [] {
         didSet {
             if place != .photos { place = .photos }
-            column = .detail
+            turn(to: .detail)
         }
     }
     var sidebar = NavigationSplitViewVisibility.automatic
@@ -56,6 +56,27 @@ final class Router {
     func edit(_ photo: UInt64) { path = [photo] }
 
     var isCompact: Bool { window?.traitCollection.horizontalSizeClass == .compact }
+
+    /// In a narrow window sidebar and photos take turns, on one navigation stack. SwiftUI does not go back to the sidebar when
+    /// the preferred column changes, so this does what the back button does.
+    func turn(to wanted: NavigationSplitViewColumn) {
+        if wanted == .sidebar, let stack = narrowStack, stack.viewControllers.count > 1 { stack.popToRootViewController(animated: true) }
+        column = wanted
+    }
+
+    var showsSidebarAlone: Bool { narrowStack?.viewControllers.count == 1 }
+
+    private var narrowStack: UINavigationController? {
+        guard let split, split.isCollapsed else { return nil }
+        return split.children.lazy.compactMap { $0 as? UINavigationController }.first
+    }
+
+    private var split: UISplitViewController? {
+        func find(_ controller: UIViewController?) -> UISplitViewController? {
+            (controller as? UISplitViewController) ?? controller?.children.lazy.compactMap(find).first
+        }
+        return find(window?.rootViewController)
+    }
 
     /// Something is over the window, so its keys are not for the photos.
     var isCovered: Bool { output != nil || slideshow != nil || page != nil }

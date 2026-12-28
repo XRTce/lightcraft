@@ -15,13 +15,15 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Library") {
+                Section {
                     link("New Photos and Previews", "photo.badge.plus", "preferences") { LibraryPreferencesView() }
                     link("Metadata", "tag", "metadata") { MetadataSettingsView() }
                     link("Library Upkeep", "wrench.and.screwdriver", "upkeep") { LibraryUpkeepView() }
                     link("Library Backup", "externaldrive.badge.timemachine", "backup") { BackupView() }
                     link("Photos on Drives", "externaldrive", "storage") { StorageView() }
                     link("Photo Servers", "network", "servers") { ServersView(library: library) }
+                } header: {
+                    Text("Library").foregroundStyle(Design.quiet)
                 }
                 Section {
                     Picker("Swipe Up", selection: $swipeUp) { swipes }.accessibilityIdentifier("settings-swipe-up")
@@ -29,36 +31,40 @@ struct SettingsView: View {
                     Toggle("Go to Next Photo Automatically", isOn: $advances)
                     if !showsHint { Button("Show the Gestures Again") { showsHint = true } }
                 } header: {
-                    Text("Going Through Photos")
+                    Text("Going Through Photos").foregroundStyle(Design.quiet)
                 } footer: {
-                    Text("Swiping left and right always goes to the next and the previous photo.")
+                    Text("Swiping left and right always goes to the next and the previous photo.").foregroundStyle(Design.quiet)
                 }
-                Section("Editing") {
+                Section {
                     button("Apple Pencil", "applepencil", .pencil)
                     button("Denoise Models", "brain", .models)
                     Toggle("Show Filmstrip", isOn: $filmstrip)
                     Toggle("Help View While Dragging", isOn: $showsHelp)
+                } header: {
+                    Text("Editing").foregroundStyle(Design.quiet)
                 }
-                Section("Help") {
+                Section {
                     link("LightCraft Help", "questionmark.circle", "help") { HelpView(isPushed: true) }
                     link("Keyboard Shortcuts", "keyboard", "shortcuts") { ShortcutsView(isPushed: true) }
+                } header: {
+                    Text("Help").foregroundStyle(Design.quiet)
                 }
                 Section {
                     LabeledContent("Version", value: Bundle.main.version).accessibilityIdentifier("settings-version")
                     link("Licences", "doc.text", "licences") { LicencesView() }
                     Link(destination: Links.source) { Label("Source Code", systemImage: "chevron.left.forwardslash.chevron.right") }
                 } header: {
-                    Text("About")
+                    Text("About").foregroundStyle(Design.quiet)
                 } footer: {
-                    Text("A community app based on LightCraft by the ArtCraft team. It is not made or supported by them.")
+                    Text("A community app based on LightCraft by the ArtCraft team. It is not made or supported by them.").foregroundStyle(Design.quiet)
                 }
                 Section {
                     Toggle("Show Measurements", isOn: $debugOverlay).accessibilityIdentifier("settings-measurements")
                     link("Report for Developers", "stethoscope", "report") { ReportView() }
                 } header: {
-                    Text("Developers")
+                    Text("Developers").foregroundStyle(Design.quiet)
                 } footer: {
-                    Text("Frame time, memory and where pictures are calculated, for reports about slow or failing iPads.")
+                    Text("Frame time, memory and where pictures are calculated, for reports about slow or failing iPads.").foregroundStyle(Design.quiet)
                 }
             }
             .navigationTitle("Settings")

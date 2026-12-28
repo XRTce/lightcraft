@@ -321,7 +321,7 @@ private struct CullHint: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Go Through Your Photos").font(.title2.bold())
+            Text("Go Through Your Photos").font(.title2.bold()).fixedSize(horizontal: false, vertical: true)
             row("arrow.left.and.right", "Swipe left or right for the next photo", "← →")
             if up != .nothing { row("arrow.up", "Swipe up: \(String(localized: up.title))", up == .pick ? "P" : "") }
             if down != .nothing { row("arrow.down", "Swipe down: \(String(localized: down.title))", down == .reject ? "X" : "") }
@@ -330,7 +330,7 @@ private struct CullHint: View {
             row("plus.magnifyingglass", "Double-tap to see the full size", "Z")
             row("rectangle.split.2x1", "Compare two photos", "C")
             Button("Start", action: onClose)
-                .buttonStyle(.glassProminent)
+                .buttonStyle(.glassProminent).foregroundStyle(Design.onAccent)
                 .controlSize(.large)
                 .frame(maxWidth: .infinity)
                 .keyboardShortcut(.defaultAction)
@@ -347,9 +347,9 @@ private struct CullHint: View {
     private func row(_ symbol: String, _ text: LocalizedStringKey, _ keys: String) -> some View {
         HStack {
             Image(systemName: symbol).frame(width: 32)
-            Text(text)
+            Text(text).fixedSize(horizontal: false, vertical: true)
             Spacer()
-            Text(verbatim: keys).font(.callout.monospaced()).foregroundStyle(.secondary)
+            Text(verbatim: keys).font(.callout.monospaced()).foregroundStyle(Design.quiet)
         }
     }
 }

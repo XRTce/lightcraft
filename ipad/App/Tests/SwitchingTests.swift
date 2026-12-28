@@ -23,10 +23,15 @@ struct SwitchingTests {
         let library = LibraryModel(folder: nil), editor = try await opened(library)
         let (first, second) = (library.photos[2].id, library.photos[3].id)
         editor.show(first)
-        try await wait { editor.picture != nil && editor.map != nil }
-        let settled = try #require(editor.picture)
+        try await wait { editor.map != nil }
         editor.show(second)
-        try await wait { editor.map != nil && editor.picture !== settled }
+        try await wait { editor.map != nil }
+        // (the library may still have been opening: what counts is the picture of the photo as it is now)
+        var settled: LoupePicture?
+        try await wait {
+            settled = library.rendered.picture(key(first), version: library.version(of: first))?.picture
+            return settled != nil
+        }
         editor.show(first)
         #expect(editor.picture === settled && editor.map != nil, "without waiting, and the very same picture")
     }
@@ -89,31 +94,35 @@ struct SwitchingTests {
         #expect(Ahead.plan(0, saving: false, heat: .nominal) == (0, 0))
     }
 
-    /// Prints how long switching takes, with the raw files in `TEST_RUNNER_RAWS`.
+    /// How long switching takes with the raw files in the folder `TEST_RUNNER_RAWS`; written to `times.txt` beside them.
     @Test(.enabled(if: ProcessInfo.processInfo.environment["RAWS"] != nil))
     func measure() async throws {
         let folder = try #require(ProcessInfo.processInfo.environment["RAWS"])
         let files = try FileManager.default.contentsOfDirectory(atPath: folder).filter { $0.hasSuffix(".dng") }.sorted().map { "\(folder)/\($0)" }
-        let library = LibraryModel(folder: URL.temporaryDirectory.appending(path: UUID().uuidString))
-        library.start()
-        try await wait { library.engine != nil }
-        await library.run(Call("library.import", ["paths": JSON(files), "mode": "add"])).value
-        try await wait { library.photos.count == files.count }
-        let editor = EditorModel(library: library), ids = library.photos.map(\.id)
-        editor.loupeChanged(pixels: CGSize(width: 1920, height: 1600), visible: nil)
-        func time(_ photo: UInt64) async throws -> String {
-            editor.show(photo)
-            try await wait { editor.map != nil }
-            return "\(try #require(editor.switching))"
+        var lines: [String] = []
+        for isKept in [false, true] {
+            let library = LibraryModel(folder: URL.temporaryDirectory.appending(path: UUID().uuidString))
+            library.start()
+            try await wait { library.engine != nil }
+            await library.run(Call("library.import", ["paths": JSON(files), "mode": "add"])).value
+            try await wait { library.photos.count == files.count }
+            let editor = EditorModel(library: library), ids = library.photos.map(\.id)
+            library.ahead.editing = isKept ? 2 : 0
+            func time(_ name: String, _ photo: UInt64) async throws {
+                if !isKept { library.rendered.empty() }
+                editor.show(photo)
+                try await wait { editor.map != nil }
+                lines.append("\(isKept ? "after" : "before") \(name): \(try #require(editor.switching))")
+            }
+            editor.loupeChanged(pixels: CGSize(width: 1920, height: 1600), visible: nil)
+            try await time("first visit", ids[0])
+            try await Task.sleep(for: .seconds(12))
+            try await time("neighbour after a rest", ids[1])
+            try await time("back", ids[0])
+            try await time("and forth", ids[1])
+            try await time("far away", ids[5])
         }
-        var lines = ["first visit \(try await time(ids[0]))"]
-        lines.append("neighbour at once \(try await time(ids[1]))")
-        try await Task.sleep(for: .seconds(8))
-        lines.append("neighbour after a rest \(try await time(ids[2]))")
-        lines.append("back \(try await time(ids[1]))")
-        lines.append("and forth \(try await time(ids[2]))")
-        lines.append("far away \(try await time(ids[5]))")
-        Issue.record("\(lines.joined(separator: ", "))")
+        try lines.joined(separator: "\n").write(toFile: "\(folder)/times.txt", atomically: true, encoding: .utf8)
     }
 
     private func pixels(of picture: LoupePicture) throws -> Data { try #require(picture.image?.dataProvider?.data as Data?) }

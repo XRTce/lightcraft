@@ -44,7 +44,7 @@ struct MaskPanel: View {
                 } description: {
                     Text("A mask edits only a part of the photo.")
                 } actions: {
-                    Menu("New Mask") { kinds(nil) }.buttonStyle(.borderedProminent)
+                    Menu("New Mask") { kinds(nil) }.buttonStyle(.borderedProminent).foregroundStyle(Design.onAccent)
                 }
             }
         }

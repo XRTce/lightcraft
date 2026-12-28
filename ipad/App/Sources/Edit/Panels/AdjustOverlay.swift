@@ -192,7 +192,7 @@ struct AdjustOverlay: View {
                 Text(aim.hint)
             }
             Button("Done") { editor.adjust.aim = nil }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.borderedProminent).foregroundStyle(Design.onAccent)
                 .keyboardShortcut(.cancelAction)
                 .accessibilityIdentifier("aim-done")
             if aim.isPicker {

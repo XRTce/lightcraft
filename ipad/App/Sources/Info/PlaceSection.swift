@@ -24,7 +24,7 @@ struct PlaceSection: View {
                     .frame(height: 150)
                     .clipShape(.rect(cornerRadius: 10))
                     .accessibilityLabel("Map with the photos’ places")
-                    if info.placed < info.count { Text("Without a place: ^[\(Int(info.count - info.placed)) photo](inflect: true)").font(.caption).foregroundStyle(.secondary) }
+                    if info.placed < info.count { Text("Without a place: ^[\(Int(info.count - info.placed)) photo](inflect: true)").font(.caption).foregroundStyle(Design.quiet) }
                 }
                 HStack {
                     Button(info.placed == 0 ? "Choose Place…" : "Change Place…", systemImage: "mappin.and.ellipse") { picking = true }

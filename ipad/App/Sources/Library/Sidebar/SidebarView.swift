@@ -48,7 +48,7 @@ struct SidebarView: View {
             }
             let folders = library.folders.shortened
             if !folders.isEmpty {
-                Section("Folders") { ForEach(folders) { FolderRow(folder: $0, act: act) } }
+                Section { ForEach(folders) { FolderRow(folder: $0, act: act) } } header: { Text("Folders").foregroundStyle(Design.quiet) }
             }
         }
         .navigationTitle("LightCraft")
@@ -82,7 +82,7 @@ struct SidebarView: View {
 
     private var albumsHeader: some View {
         HStack {
-            Text("Albums")
+            Text("Albums").foregroundStyle(Design.quiet)
             Spacer()
             Menu {
                 Button("New Album", systemImage: "rectangle.stack.badge.plus") { act(.newAlbum(nil)) }
@@ -181,7 +181,7 @@ private struct AlbumRow: View {
 
     private var label: some View {
         Label(album.name, systemImage: album.folder ? "folder" : album.isSmart ? "gearshape" : isTargetAlbum ? "tray.and.arrow.down" : "rectangle.stack")
-            .badge(album.count)
+            .badge(Text(album.count, format: .number).foregroundStyle(Design.quiet))
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(.rect)
             .listRowBackground(isTarget ? RoundedRectangle(cornerRadius: 10).fill(Color.accentColor.opacity(0.3)) : nil)
@@ -270,7 +270,7 @@ private struct FolderRow: View {
         } icon: {
             Image(systemName: folder.label == nil ? "folder" : "folder.fill").foregroundStyle(folder.label.map { Color(uiColor: .label($0)) } ?? .accentColor)
         }
-            .badge(folder.count)
+            .badge(Text(folder.count, format: .number).foregroundStyle(Design.quiet))
             .accessibilityValue(folder.label.map(PhotoActions.title(ofLabel:)) ?? "")
             .tag(PhotoSource.folder(folder.path))
             .contextMenu {

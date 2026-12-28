@@ -59,7 +59,7 @@ struct KeywordSetBar: View {
                     }
                 }
             } else if sets != nil {
-                Text("Keywords you add appear here, to use again.").font(.footnote).foregroundStyle(.secondary)
+                Text("Keywords you add appear here, to use again.").font(.footnote).foregroundStyle(Design.quiet)
             }
         }
         .background { keys }
@@ -143,7 +143,7 @@ struct KeywordSetsView: View {
                 if set.name == sets?.current { Image(systemName: "checkmark").foregroundStyle(.tint).accessibilityLabel("In Use") }
             }
             let words = set.keywords.filter { !$0.isEmpty }.map(Keywords.shown)
-            Text(words.isEmpty ? String(localized: "Empty") : words.formatted()).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+            Text(words.isEmpty ? String(localized: "Empty") : words.formatted()).font(.footnote).foregroundStyle(Design.quiet).lineLimit(2)
         }
     }
 
@@ -171,7 +171,7 @@ private struct KeywordSetForm: View {
             Section {
                 ForEach(0..<9, id: \.self) { slot in
                     HStack {
-                        Text(slot + 1, format: .number).foregroundStyle(.secondary).monospacedDigit().accessibilityHidden(true)
+                        Text(slot + 1, format: .number).foregroundStyle(Design.quiet).monospacedDigit().accessibilityHidden(true)
                         TextField("Keyword", text: $keywords[slot]).autocorrectionDisabled().accessibilityLabel("Keyword \(slot + 1)")
                             .accessibilityIdentifier("keyword-slot-\(slot + 1)")
                     }

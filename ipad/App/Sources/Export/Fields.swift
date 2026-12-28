@@ -79,7 +79,7 @@ struct NameTemplateField: View {
                 .labelStyle(.iconOnly)
                 .frame(minWidth: Design.row, minHeight: Design.row)
             }
-            Text("Example: \(example)").font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("name-example")
+            Text("Example: \(example)").font(.footnote).foregroundStyle(Design.quiet).accessibilityIdentifier("name-example")
         }
         .task { tokens = await library.ask(.nameTokens, as: Tokens.self)?.tokens ?? [] }
     }

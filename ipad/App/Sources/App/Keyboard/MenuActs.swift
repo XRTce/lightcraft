@@ -133,7 +133,7 @@ extension Router {
         case .newFolder: showSidebar(); request = .newFolder
         case .newSmartAlbum: showSidebar(); request = .newSmartAlbum
         case .sidebar:
-            if isCompact { column = column == .sidebar ? .detail : .sidebar } else { withAnimation { sidebar = sidebar == .detailOnly ? .all : .detailOnly } }
+            if isCompact { turn(to: showsSidebarAlone ? .detail : .sidebar) } else { withAnimation { sidebar = sidebar == .detailOnly ? .all : .detailOnly } }
         case .find: request = .find
         case .filter: request = .filter
         case .toggleFilter: library.toggleFilter()
@@ -170,7 +170,8 @@ extension Router {
         case .tool(let tool):
             if let editor { editor.tool = tool } else if let photo { wantedTool = tool; edit(photo) }
         case .filmstrip: Self.toggle("filmstrip.shown", from: true)
-        case .before, .sideBySide, .split, .clipping, .maskTint, .cropGuide, .visualizeSpots, .lockAspect, .turnCrop, .zoom, .section, .mask, .whiteBalance,
+        case .focusPoint: Self.toggle("edit.showsFocus", from: false)
+        case .before, .softProof, .sideBySide, .split, .clipping, .maskTint, .cropGuide, .visualizeSpots, .lockAspect, .turnCrop, .zoom, .section, .mask, .whiteBalance,
             .upright, .slider, .nudge, .brush:
             if let editor { self.act(act, editor, library) }
         }
@@ -181,6 +182,7 @@ extension Router {
         case .before:
             editor.showsBefore.toggle()
             say(editor.showsBefore ? String(localized: "Before") : String(localized: "After"))
+        case .softProof: editor.isProofing.toggle()
         case .sideBySide: editor.compare = editor.compare == .sideBySide ? .off : .sideBySide
         case .split: editor.compare = editor.compare == .split ? .off : .split
         case .clipping: editor.showClipping(!editor.adjust.showsClipping)
@@ -237,7 +239,7 @@ extension Router {
     }
 
     private func showGrid() { path = [] }
-    private func showSidebar() { showGrid(); sidebar = .all; column = .sidebar }
+    private func showSidebar() { showGrid(); sidebar = .all; turn(to: .sidebar) }
 
     private static func toggle(_ key: String, from initial: Bool) {
         UserDefaults.standard.set(!(UserDefaults.standard.object(forKey: key) as? Bool ?? initial), forKey: key)

@@ -9,10 +9,10 @@ struct WelcomeView: View {
             VStack(spacing: 16) {
                 Image("Mark").resizable().scaledToFit().frame(width: 96, height: 96).clipShape(.rect(cornerRadius: 22)).accessibilityHidden(true)
                 Text("Welcome to LightCraft").font(.largeTitle.bold()).multilineTextAlignment(.center)
-                Text("Import some photos, tap one, and edit. Your originals are never changed.").foregroundStyle(.secondary).multilineTextAlignment(.center)
+                Text("Import some photos, tap one, and edit. Your originals are never changed.").foregroundStyle(Design.quiet).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                 VStack(spacing: 12) {
-                    button("From Photos", "photo.on.rectangle.angled", "welcome-photos", .importFromPhotos).buttonStyle(.glassProminent)
+                    button("From Photos", "photo.on.rectangle.angled", "welcome-photos", .importFromPhotos).buttonStyle(.glassProminent).foregroundStyle(Design.onAccent)
                     button("From a Card, Drive or Folder", "folder", "welcome-files", .importPhotos).buttonStyle(.glass)
                     button("From a Camera", "camera", "welcome-camera", .importFromCamera).buttonStyle(.glass)
                 }

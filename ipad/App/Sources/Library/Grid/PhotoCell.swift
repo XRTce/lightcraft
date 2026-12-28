@@ -163,7 +163,14 @@ private final class MarksLabel: UILabel {
         layer.cornerRadius = 7
         clipsToBounds = true
         isAccessibilityElement = false
+        adjustsFontForContentSizeCategory = true
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (label: MarksLabel, _) in
+            if let (contents, width) = label.shown { label.show(contents, in: width) }
+            label.superview?.setNeedsLayout()
+        }
     }
+
+    private var shown: (PhotoCell.Contents, Double)?
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not in a storyboard") }
 
@@ -172,6 +179,7 @@ private final class MarksLabel: UILabel {
 
     /// Where a star for each does not fit, as in the filmstrip, one star and a number say the rating.
     func show(_ contents: PhotoCell.Contents, in width: Double) {
+        shown = (contents, width)
         gap = 6
         show(contents, isShort: false)
         guard !isHidden, sizeThatFits(.zero).width > width - 2 * gap else { return }
@@ -192,16 +200,18 @@ private final class MarksLabel: UILabel {
         if contents.isMissing { symbols.append(contents.hasStandIn ? ("externaldrive.badge.xmark", .white) : ("questionmark.folder.fill", .systemYellow)) }
         isHidden = symbols.isEmpty
         guard !symbols.isEmpty else { return }
-        let key = symbols.map(\.0).joined() + (photo.label ?? "") + (isShort ? "\(stars)" : "")
+        let key = symbols.map(\.0).joined() + (photo.label ?? "") + (isShort ? "\(stars)" : "") + traitCollection.preferredContentSizeCategory.rawValue
         attributedText = Self.made[key] ?? {
             let text = NSMutableAttributedString()
-            let size = UIImage.SymbolConfiguration(pointSize: 10, weight: .semibold)
+            // (as large as the person reads, up to where it would hide the photo)
+            let font = UIFontMetrics(forTextStyle: .caption2).scaledFont(for: .systemFont(ofSize: 10, weight: .bold), maximumPointSize: 20, compatibleWith: traitCollection)
+            let size = UIImage.SymbolConfiguration(font: font)
             for (name, color) in symbols {
                 guard let image = UIImage(systemName: name, withConfiguration: size)?.withTintColor(color, renderingMode: .alwaysOriginal) else { continue }
-                if text.length > 0 { text.append(NSAttributedString(string: "\u{2009}")) }
+                if text.length > 0 { text.append(NSAttributedString(string: "\u{2009}", attributes: [.font: font])) }
                 text.append(NSAttributedString(attachment: NSTextAttachment(image: image)))
                 if isShort, stars > 1, name == "star.fill" {
-                    text.append(NSAttributedString(string: "\(stars)", attributes: [.font: UIFont.systemFont(ofSize: 11, weight: .bold), .foregroundColor: UIColor.white]))
+                    text.append(NSAttributedString(string: "\(stars)", attributes: [.font: font, .foregroundColor: UIColor.white]))
                 }
             }
             Self.made[key] = text
@@ -241,7 +251,6 @@ final class PhotoHeader: UICollectionReusableView {
         glass.cornerConfiguration = .capsule()
         title.font = .preferredFont(forTextStyle: .headline)
         title.adjustsFontForContentSizeCategory = true
-        title.maximumContentSizeCategory = .accessibilityMedium
         title.accessibilityTraits = .header
         all.configuration?.title = String(localized: "Select")
         all.configuration?.buttonSize = .small

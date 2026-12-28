@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import LightCraftBridge
 import Observation
 
 /// How many of the next photos are made ready before the person gets there, and the work of it while editing.
@@ -8,7 +9,7 @@ import Observation
 final class Ahead {
     /// Fewer than on the desktop until the person chooses: each is a picture as large as the screen.
     private(set) var culling = 2
-    private(set) var editing = 2
+    var editing = 2
 
     /// `prefs.backgroundPrep`, the part that does something here.
     private nonisolated struct Answer: Decodable, Sendable {

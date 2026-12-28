@@ -175,6 +175,7 @@ struct FilterPanel: View {
                 .padding(.horizontal, 10)
                 .frame(minHeight: 36)
                 .foregroundStyle(isOn ? Color.white : Color.primary)
+                .foregroundStyle(isOn ? Design.onAccent : .primary)
                 .background(isOn ? Color.accentColor : Color(uiColor: .tertiarySystemFill), in: .capsule)
                 .frame(minHeight: Design.row)
                 .contentShape(.rect)

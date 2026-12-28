@@ -223,7 +223,7 @@ struct InfoTextField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.caption).foregroundStyle(.secondary).accessibilityHidden(true)
+            Text(title).font(.caption).foregroundStyle(Design.quiet).accessibilityHidden(true)
             TextField(title, text: $draft.text, prompt: Text(field.mixed ? "Mixed" : ""), axis: .vertical)
                 .lineLimit(1...6)
                 .focused($focused)

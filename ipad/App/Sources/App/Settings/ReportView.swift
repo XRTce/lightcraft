@@ -13,7 +13,7 @@ struct ReportView: View {
         }
         .overlay { if report.isEmpty { ProgressView() } }
         .safeAreaInset(edge: .bottom) {
-            Text("Nothing is sent. Share it yourself where you report the problem.").font(.footnote).foregroundStyle(.secondary).padding()
+            Text("Nothing is sent. Share it yourself where you report the problem.").font(.footnote).foregroundStyle(Design.quiet).padding()
         }
         .navigationTitle("Report for Developers")
         .navigationBarTitleDisplayMode(.inline)

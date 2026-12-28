@@ -48,23 +48,23 @@ struct ActivityList: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            if library.tasks.isEmpty { Text("Nothing is running.").foregroundStyle(.secondary) }
+            if library.tasks.isEmpty { Text("Nothing is running.").foregroundStyle(Design.quiet) }
             ForEach(library.tasks, id: \.id) { task in
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(translated(task.label)).font(.headline)
                         if task.waiting {
-                            Text("Waiting").font(.footnote).foregroundStyle(.secondary)
+                            Text("Waiting").font(.footnote).foregroundStyle(Design.quiet)
                         } else if task.total > 0 {
                             ProgressView(value: Double(min(task.done, task.total)), total: Double(task.total))
                         } else {
                             ProgressView().progressViewStyle(.linear)
                         }
-                        if !task.detail.isEmpty { Text(verbatim: task.detail).font(.footnote).foregroundStyle(.secondary).lineLimit(1) }
+                        if !task.detail.isEmpty { Text(verbatim: task.detail).font(.footnote).foregroundStyle(Design.quiet).lineLimit(1) }
                     }
                     if task.cancellable {
                         Button("Stop", systemImage: "xmark.circle.fill") { library.run(.stopTask(task.id)) }
-                            .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary)
+                            .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(Design.quiet)
                             .frame(width: Design.row, height: Design.row).contentShape(.rect)
                             .disabled(task.cancelling)
                     }

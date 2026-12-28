@@ -37,9 +37,7 @@ struct RemovePanel: View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 90), spacing: 8)], spacing: 8) {
             ForEach(RemoveMode.allCases) { mode in
                 Button { tool.setMode(mode) } label: {
-                    Label(mode.title, systemImage: mode.symbol).font(.subheadline).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 6)
-                        .frame(maxWidth: .infinity, minHeight: Design.row)
-                        .background(tool.mode == mode ? Color.accentColor : Design.raised, in: .rect(cornerRadius: 10))
+                    Label(mode.title, systemImage: mode.symbol).choiceText().choice(tool.mode == mode)
                 }
                 .buttonStyle(.plain)
                 .hoverEffect()

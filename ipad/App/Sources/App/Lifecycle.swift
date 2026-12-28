@@ -102,13 +102,13 @@ struct LibraryUnavailableView: View {
                 Text(text(of: error))
             } else {
                 Text("The file that lists your photos and edits can't be read. The photos themselves have not been changed.")
-                Text(text(of: error)).font(.footnote).foregroundStyle(.secondary).padding(.top, 4).textSelection(.enabled)
+                Text(text(of: error)).font(.footnote).foregroundStyle(Design.quiet).padding(.top, 4).textSelection(.enabled)
             }
         } actions: {
             if backup.isRunning {
                 if let task = backup.task { BackupProgress(task: task).frame(maxWidth: 420) } else { ProgressView() }
             } else {
-                Button("Try Again") { model.start() }.buttonStyle(.borderedProminent).accessibilityIdentifier("library-retry")
+                Button("Try Again") { model.start() }.buttonStyle(.borderedProminent).foregroundStyle(Design.onAccent).accessibilityIdentifier("library-retry")
                 if !inUse {
                     Button("Restore from a Backup…") { picking = true }.accessibilityIdentifier("library-restore")
                     Button("Start a New Library…") { confirming = true }.accessibilityIdentifier("library-new")

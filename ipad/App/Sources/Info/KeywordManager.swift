@@ -114,10 +114,10 @@ struct KeywordManagerView: View {
         Button { editing = node } label: {
             HStack {
                 Text(title).lineLimit(2)
-                if marks.parent == node.path { Image(systemName: "tray.and.arrow.down").foregroundStyle(.secondary).accessibilityLabel("New keywords go inside") }
-                if marks.shortcut.contains(node.path) { Image(systemName: "star.fill").foregroundStyle(.secondary).accessibilityLabel("Favorite") }
+                if marks.parent == node.path { Image(systemName: "tray.and.arrow.down").foregroundStyle(Design.quiet).accessibilityLabel("New keywords go inside") }
+                if marks.shortcut.contains(node.path) { Image(systemName: "star.fill").foregroundStyle(Design.quiet).accessibilityLabel("Favorite") }
                 Spacer()
-                Text(node.count, format: .number).foregroundStyle(.secondary).monospacedDigit().accessibilityLabel(counted("^[\(node.count) photo](inflect: true)"))
+                Text(node.count, format: .number).foregroundStyle(Design.quiet).monospacedDigit().accessibilityLabel(counted("^[\(node.count) photo](inflect: true)"))
             }
             .contentShape(.rect)
         }

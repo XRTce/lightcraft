@@ -6,10 +6,26 @@ enum Design {
     static let surround = Color(white: 0.09)
     static let panel = Color(white: 0.13)
     static let raised = Color(white: 0.22)
+    /// On something filled with the accent colour: that is dark by day and bright on dark, so white is not always readable.
+    static let onAccent = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? .black : .white })
+    /// Text that matters less. The system's secondary is too pale for small text (WCAG asks for 4.5 to 1).
+    static let quiet = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 1, alpha: 0.72) : UIColor(white: 0, alpha: 0.64) })
     /// Between a panel's edge and its contents.
     static let margin = 16.0
     /// Rows and targets are never lower than a finger needs.
     static let row = 44.0
+}
+
+extension View {
+    /// The background of a button that is one of several to choose from.
+    func choice(_ isOn: Bool) -> some View {
+        frame(maxWidth: .infinity, minHeight: Design.row)
+            .foregroundStyle(isOn ? Design.onAccent : .primary)
+            .background(isOn ? Color.accentColor : Design.raised, in: .rect(cornerRadius: 10))
+    }
+
+    /// The label of a button that is one of several beside each other: two lines before anything is cut off.
+    func choiceText() -> some View { font(.subheadline).lineLimit(2).multilineTextAlignment(.center).padding(.horizontal, 6).padding(.vertical, 4) }
 }
 
 extension Text {

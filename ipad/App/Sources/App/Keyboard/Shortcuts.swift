@@ -10,6 +10,7 @@ nonisolated enum MenuAct: Hashable, Sendable {
     case newAlbum, newFolder, newSmartAlbum, find, filter, toggleFilter, autoSync, target, rename, newLibraryWindow, source(PhotoSource)
     case grid, editPhoto, cull, compare, survey, step(Int), newWindow, sidebar, filmstrip, info, keywords
     case place(Router.Place), tool(EditTool), section(String), mask(MaskKind), whiteBalance, upright
+    case softProof, focusPoint
     case before, sideBySide, split, clipping, maskTint, cropGuide, visualizeSpots, lockAspect, turnCrop
     case zoom(ZoomStep), thumbnails(Int), slider(Int), nudge(Double), brush(size: Double, feather: Double)
     case settings, help, shortcuts
@@ -201,6 +202,8 @@ nonisolated extension Shortcut {
         .item("library.toggleFilters", "Cmd+L", .view, "Filter On or Off", .browsing, .toggleFilter),
         .item("panel.info", "I", .view, "Info", .always, .info),
         .item("view.leftPanel", "Cmd+Shift+L", .view, "Sidebar", .browsing, .sidebar),
+        .item("view.softProof", "S", .view, "Soft Proof", .editor, .softProof),
+        .item("view.focusPoint", "Alt+F", .view, "Focus Point", .editor, .focusPoint),
         .item("view.filmstrip", "/", .view, "Filmstrip", .editor, .filmstrip),
         .item("view.showOriginal", "\\", .view, "Show Before", .editor, .before),
         .item("view.beforeAfter", "Y", .view, "Before and After Side by Side", .editor, .sideBySide),
@@ -316,9 +319,7 @@ nonisolated extension Shortcut {
         Shortcut("grid.extend", "Shift+Right", .none("Select chooses several photos with Return.")),
         Shortcut("view.beforeAfterTopBottom", "Alt+Y", .none("Side by side puts one above the other by itself where the window is tall.")),
         Shortcut("view.beforeAfterSplitTopBottom", "Alt+Shift+Y", .none("The split is always left and right.")),
-        Shortcut("view.focusPoint", "Alt+F", .none("The app does not draw the camera's focus point.")),
         Shortcut("view.reference", "Shift+R", .none("Two windows show two photos beside each other.")),
-        Shortcut("view.softProof", "S", .none("The app has no soft proof.")),
         Shortcut("view.histogram", "Cmd+Shift+H", .none("The histogram is always above the sliders.")),
         Shortcut("view.maskOverlayAll", "Cmd+Shift+O", .none("Only the mask in use is tinted.")),
         Shortcut("view.toolOverlay", "Shift+H", .none("Handles hide by themselves while a finger or Pencil works.")),
@@ -326,7 +327,7 @@ nonisolated extension Shortcut {
         Shortcut("view.viewOptions", "Cmd+J", .none("The grid's options are in the sort menu.")),
         Shortcut("view.layoutImage", "Cmd+Alt+O", .none("The app has no layout image.")),
         Shortcut("tool.enablePainting", "Cmd+Alt+K", .none("Keywords go to all selected photos at once in Info.")),
-        Shortcut("dialog.keywordShortcut", "Cmd+Alt+Shift+K", .none("The app cannot set the quick keywords yet.")),
+        Shortcut("dialog.keywordShortcut", "Cmd+Alt+Shift+K", .none("Favorite in the keyword list makes a quick keyword.")),
         Shortcut("dialog.createPreset", "Cmd+Shift+P", .none("New Preset is in the Presets panel.")),
         Shortcut("dialog.pasteSettings", "Cmd+Shift+V", .none("Copy Chosen Settings asks which ones to take.")),
         Shortcut("merge.hdrLast", "Ctrl+Shift+H", .none("The merge sheet opens with the last settings.")),

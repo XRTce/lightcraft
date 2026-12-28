@@ -94,7 +94,7 @@ struct PeopleView: View {
             Spacer()
             Text("\(chosen.count) chosen").monospacedDigit()
             Spacer()
-            Button("Name…") { naming = true }.buttonStyle(.borderedProminent).accessibilityIdentifier("name-faces")
+            Button("Name…") { naming = true }.buttonStyle(.borderedProminent).foregroundStyle(Design.onAccent).accessibilityIdentifier("name-faces")
         }
         .padding()
         .frame(maxWidth: 480)
@@ -220,7 +220,7 @@ struct PersonView: View {
             Button("Cancel") { chosen = [] }
             Spacer()
             if !wrong.isEmpty { Button("Not \(name)", role: .destructive) { apply(Array(wrong), nil) } }
-            if !new.isEmpty { Button("This Is \(name)") { apply(Array(new), name) }.buttonStyle(.borderedProminent) }
+            if !new.isEmpty { Button("This Is \(name)") { apply(Array(new), name) }.buttonStyle(.borderedProminent).foregroundStyle(Design.onAccent) }
         }
         .padding()
         .frame(maxWidth: 480)
