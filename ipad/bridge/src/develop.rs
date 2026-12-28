@@ -197,3 +197,25 @@ pub fn slider_value(id: &str, position: f64) -> f64 {
         None => position.clamp(0.0, 1.0) * 200.0 - 100.0,
     }
 }
+
+/// The names a film negative's settings can take, in menu order. `develop.negative` takes them.
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct FilmChoices {
+    pub films: Vec<String>,
+    pub tones: Vec<String>,
+    pub looks: Vec<String>,
+    pub white_balances: Vec<String>,
+}
+
+#[uniffi::export]
+pub fn film_choices() -> FilmChoices {
+    fn names<T>(all: &[(T, &str)]) -> Vec<String> {
+        all.iter().map(|(_, name)| (*name).to_owned()).collect()
+    }
+    FilmChoices {
+        films: lightcraft_film::PRESETS.iter().map(|p| p.name.to_owned()).collect(),
+        tones: names(&lightcraft_film::Tone::ALL),
+        looks: names(&lightcraft_film::Look::ALL),
+        white_balances: names(&lightcraft_film::WbPreset::ALL),
+    }
+}

@@ -12,11 +12,13 @@ use serde_json::{Value, json};
 
 mod backup;
 mod changes;
+mod curve;
 mod develop;
 mod export;
 mod import;
 mod info;
 mod library;
+mod look;
 mod merge;
 mod people;
 mod segment;
@@ -27,7 +29,8 @@ mod view;
 
 pub use backup::{BackupInfo, BackupSummary, RestoreSummary, backup_info};
 pub use changes::{ChangeListener, Changes};
-pub use develop::{Develop, DevelopControl, EditHistory, SliderTrack};
+pub use curve::point_curve;
+pub use develop::{Develop, DevelopControl, EditHistory, FilmChoices, SliderTrack, film_choices};
 pub use export::{ExportFailure, ExportSummary};
 pub use import::{Candidate, CandidateState, ImportFailure, ImportReview, ImportSummary};
 pub use info::{InfoField, InfoKeyword, PhotoInfo, Place};
@@ -36,6 +39,7 @@ pub use people::Person;
 pub use segment::{Coverage, FoundKind};
 pub use server::{PhotoServer, ServerAlbum, ServerError, ServerPage, ServerPhoto};
 pub use storage::DrivePhoto;
+pub use look::Look;
 pub use tasks::{BackgroundTask, Pace, TaskUnit};
 pub use view::{Overlay, Part, PhotoMap, PhotoSpace, Position, RenderedView, ViewRequest};
 

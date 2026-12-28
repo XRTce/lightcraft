@@ -98,7 +98,7 @@ pub enum PhotoSpace {
 }
 
 /// Our id for the iPad's screen in the engine's render keys.
-const DISPLAY_P3: u64 = 0x7061_6433;
+pub(crate) const DISPLAY_P3: u64 = 0x7061_6433;
 
 pub const HISTOGRAM_BINS: usize = 128;
 

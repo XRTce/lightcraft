@@ -175,6 +175,23 @@ nonisolated final class Engine: Sendable {
         }
     }
 
+    /// A photo with a preset, profile or version it does not have, in Display P3. `small`: a thumbnail, which waits its turn.
+    func tryLook(_ look: Look, on photo: UInt64, width: Int, height: Int, small: Bool) async throws -> CGImage {
+        try await withCheckedThrowingContinuation { done in
+            let work: @Sendable () -> Void = { [core] in
+                done.resume(with: Result {
+                    try core.tryLook(photo: photo, look: look, maxWidth: UInt32(width), maxHeight: UInt32(height)).cgImage(space: CGColorSpace.displayP3)
+                })
+            }
+            if small { thumbnails.addOperation(work) } else { loupes.async(execute: work) }
+        }
+    }
+
+    /// Heights of the curve the region sliders make, at `count` places from 0 to 1.
+    func parametricCurve(_ count: Int) async throws -> [Double] {
+        try await on(commands) { [core] in core.parametricCurve(count: UInt32(count)) }
+    }
+
     /// Where points of a photo's picture are on the photo, as its crop and geometry are now.
     func photoMap(_ photo: UInt64, cropped: Bool) async throws -> PhotoMap {
         try await on(commands) { [core] in try core.photoMap(photo: photo, cropped: cropped) }

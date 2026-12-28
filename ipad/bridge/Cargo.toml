@@ -20,6 +20,8 @@ crate-type = ["staticlib", "cdylib", "lib"]
 
 [dependencies]
 lightcraft-engine = { path = "../../crates/engine", features = ["denoise"] }
+lightcraft-color = { path = "../../crates/color" }
+lightcraft-film = { path = "../../crates/film" }
 lightcraft-geom = { path = "../../crates/geom" }
 # the engine's content hash
 lightcraft-preview = { path = "../../crates/preview" }

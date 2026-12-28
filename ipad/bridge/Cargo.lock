@@ -2972,7 +2972,9 @@ version = "0.1.0"
 dependencies = [
  "image",
  "lightcraft-codecs",
+ "lightcraft-color",
  "lightcraft-engine",
+ "lightcraft-film",
  "lightcraft-geom",
  "lightcraft-immich",
  "lightcraft-merge",
