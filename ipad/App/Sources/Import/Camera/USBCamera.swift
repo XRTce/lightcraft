@@ -1,6 +1,7 @@
 import ImageCaptureCore
 import ImageIO
 import LightCraftBridge
+import os
 
 /// What the system finds on the USB port: cameras, phones, and cards and drives with photos.
 final class USBCameraFinder: NSObject, CameraFinder {
@@ -123,14 +124,25 @@ final class USBCamera: NSObject, Camera {
 
     func download(_ file: CameraFile, to: URL) async throws {
         guard items.indices.contains(file.id) else { throw Problem(String(localized: "The camera no longer has it.")) }
+        // (a video of some gigabytes takes minutes; its end is told by the completion, also when it was cancelled)
+        let running = Running()
+        try await withTaskCancellationHandler {
+            try await request(items[file.id], to: to) { progress in running.set(progress) }
+        } onCancel: {
+            running.cancel()
+        }
+    }
+
+    private func request(_ item: ICCameraFile, to: URL, _ started: (Progress?) -> Void) async throws {
         try await withCheckedThrowingContinuation { done in
             downloading = done
             let options: [ICDownloadOption: Any] = [
                 .downloadsDirectoryURL: to.deletingLastPathComponent(), .saveAsFilename: to.lastPathComponent, .overwrite: true,
             ]
-            _ = items[file.id].requestDownload(options: options) { @Sendable [weak self] _, error in
-                onMain { self?.downloaded(error) }
-            }
+            started(
+                item.requestDownload(options: options) { @Sendable [weak self] _, error in
+                    onMain { self?.downloaded(error) }
+                })
         }
     }
 
@@ -156,6 +168,28 @@ final class USBCamera: NSObject, Camera {
         added = nil
         opened(CancellationError())
         device.requestCloseSession()
+    }
+}
+
+/// A download that can be cancelled from anywhere, also before it has begun.
+private nonisolated final class Running: Sendable {
+    private struct State { var progress: Progress?, isCancelled = false }
+    private let state = OSAllocatedUnfairLock(uncheckedState: State())
+
+    func set(_ progress: Progress?) {
+        let isCancelled = state.withLockUnchecked { state in
+            state.progress = progress
+            return state.isCancelled
+        }
+        if isCancelled { progress?.cancel() }
+    }
+
+    func cancel() {
+        let progress = state.withLockUnchecked { state in
+            state.isCancelled = true
+            return state.progress
+        }
+        progress?.cancel()
     }
 }
 

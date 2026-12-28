@@ -68,6 +68,8 @@ nonisolated final class CameraDelivery: ImportSupply {
         return result.withLock { $0 }
     }
 
+    /// Give up the file on its way. Stop the import first, or the file counts as failed.
+    @MainActor func stop() { courier.stop() }
     @MainActor func finish() { courier.finish() }
 }
 
@@ -78,6 +80,8 @@ private final class Courier {
     private let isConnected: () -> Bool
     /// Those the import may still be reading.
     private var opened: [URL] = []
+    private var download: Task<Void, any Error>?
+    private var isStopped = false
     /// More than one batch of the import; the system lends only so many at a time.
     private static let openAtOnce = 32
 
@@ -88,6 +92,7 @@ private final class Courier {
 
     func bring(_ path: String) async -> String? {
         guard isConnected() else { return CameraDelivery.gone }
+        guard !isStopped else { return CancellationError().localizedDescription }
         guard let (file, place) = jobs[path] else { return String(localized: "The camera no longer has it.") }
         guard isStaged else {
             if place.startAccessingSecurityScopedResource() { opened.append(place) }
@@ -96,7 +101,10 @@ private final class Courier {
         }
         do {
             try FileManager.default.createDirectory(at: place.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try await camera.download(file, to: place)
+            let download = Task { try await camera.download(file, to: place) }
+            self.download = download
+            defer { self.download = nil }
+            try await download.value
             let bytes = try place.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
             guard bytes > 0, file.bytes == 0 || UInt64(bytes) == file.bytes else { throw Problem(String(localized: "It did not arrive whole.")) }
             if let taken = file.taken { try? FileManager.default.setAttributes([.modificationDate: taken], ofItemAtPath: path) }
@@ -106,6 +114,11 @@ private final class Courier {
             try? FileManager.default.removeItem(at: place)
             return isConnected() ? error.localizedDescription : CameraDelivery.gone
         }
+    }
+
+    func stop() {
+        isStopped = true
+        download?.cancel()
     }
 
     func finish() {

@@ -86,6 +86,8 @@ final class ImportModel {
     private(set) var cameraProblem: String?
     /// New shots of a camera join the library by themselves.
     private(set) var following: Following?
+    /// Brings a camera's files to the import that is running.
+    @ObservationIgnored private var delivery: CameraDelivery?
     @ObservationIgnored private var pictures = NSCache<NSNumber, CGImage>()
     @ObservationIgnored private var turns = Turns(3)
     /// Whether what is listed from now on is chosen.
@@ -356,7 +358,11 @@ final class ImportModel {
         // (a preset may ask for it; nothing is ever removed from a camera or its card)
         choices.removesOriginals = false
         let delivery = await CameraDelivery(files, from: camera, staging: staging) { [cameras] in cameras.has(camera) }
-        defer { delivery.finish() }
+        self.delivery = delivery
+        defer {
+            self.delivery = nil
+            delivery.finish()
+        }
         let parameters = choices.parameters(paths: delivery.paths, newAlbum: albumName, staged: delivery.isStaged, backup: backup)
         let summary = try await engine.importPhotos(.object(parameters), from: delivery)
         let missing = summary.failed.count { $0.reason == CameraDelivery.gone }
@@ -471,7 +477,10 @@ final class ImportModel {
 
     func cancel(_ task: BackgroundTask?) {
         guard let task, let engine = library.engine else { return }
-        Task { await library.report { try await engine.cancelTask(task.id) } }
+        Task {
+            await library.report { try await engine.cancelTask(task.id) }
+            delivery?.stop()
+        }
     }
 
     private func endReview() {

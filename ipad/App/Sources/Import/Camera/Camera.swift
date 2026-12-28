@@ -34,7 +34,7 @@ protocol Camera: AnyObject {
     func thumbnail(_ file: CameraFile) async -> CGImage?
     /// Where the file can be read without copying it first; `nil`: it has to be downloaded.
     func url(of file: CameraFile) async -> URL?
-    /// Throws when the camera is unplugged meanwhile.
+    /// Throws when the camera is unplugged meanwhile, and gives up when its task is cancelled.
     func download(_ file: CameraFile, to: URL) async throws
     func close()
 }

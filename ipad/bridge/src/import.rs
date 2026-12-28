@@ -330,6 +330,8 @@ fn bring(source: Option<&dyn ImportSupply>, batch: &[String], cancel: &AtomicBoo
         }
         match source.bring(path.clone()) {
             None => there.push(path.clone()),
+            // (given up because the person stopped the import: not a failure)
+            Some(_) if cancel.load(Ordering::Relaxed) => break,
             Some(reason) => summary.failed.push(ImportFailure { path: path.clone(), reason }),
         }
     }

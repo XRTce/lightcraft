@@ -17,6 +17,9 @@ struct CameraTests {
         /// The files can be read where they are, in this folder.
         var folder: URL?
         var onDownload: ((CameraFile) throws -> Void)?
+        /// The file of this number never arrives.
+        var stallsAt: Int?
+        private(set) var isStalled = false
         /// As long as it is set, thumbnails wait for ``release()``.
         var holdsThumbnails = false
         private(set) var asked: [Int] = []
@@ -61,6 +64,10 @@ struct CameraTests {
         func url(of file: CameraFile) async -> URL? { folder?.appending(path: file.name) }
 
         func download(_ file: CameraFile, to: URL) async throws {
+            if file.id == stallsAt {
+                isStalled = true
+                try await Task.sleep(for: .seconds(600))
+            }
             try contents[file.name]?.write(to: to)
             try onDownload?(file)
         }
@@ -256,6 +263,20 @@ struct CameraTests {
         #expect(result.hasPrefix("5 ") && result.contains("4 items are missing"), "\(result)")
         try await wait { library.photos.count == 5 }
         #expect(!importer.isBusy)
+    }
+
+    @Test func stoppingDoesNotWaitForTheFileOnItsWay() async throws {
+        defer { try? FileManager.default.removeItem(at: home) }
+        let (importer, library) = try await offered(9)
+        camera.stallsAt = 5
+        let work = Task { await importer.startImport() }
+        try await wait { camera.isStalled && library.photos.count == 4 && importer.importTask != nil }
+        importer.cancel(importer.importTask)
+        try await wait { importer.result != nil }
+        await work.value
+        let result = try #require(importer.result)
+        #expect(result.hasPrefix("4 ") && !result.contains("IMG_"), "\(result)")
+        #expect(!importer.isBusy && library.failure == nil)
     }
 
     @Test func unpluggingWhileChoosingSaysSoAndConnectingAgainGoesOn() async throws {
