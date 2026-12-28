@@ -61,6 +61,7 @@ nonisolated extension Album {
 nonisolated extension [Album] {
     /// Every album and folder with all in them.
     var flattened: [Album] { flatMap { [$0] + $0.children.flattened } }
+    var hasSmart: Bool { contains { $0.isSmart || $0.children.hasSmart } }
     func find(_ id: UInt64) -> Album? { flattened.first { $0.id == id } }
     /// The folder `id` is in; `nil` at the top level.
     func parent(of id: UInt64) -> UInt64? { flattened.first { $0.children.contains { $0.id == id } }?.id }

@@ -12,6 +12,9 @@ final class EnergyTests {
     private var window: UIWindow?
 
     init() async throws {
+        // (`-photos`: the demo library many times over, for the test that asks for it)
+        if Test.current?.name.contains("LargeLibrary") == true { UserDefaults.standard.set(10_000, forKey: "photos") }
+        defer { UserDefaults.standard.removeObject(forKey: "photos") }
         editor = EditorModel(library: library)
         library.start()
         for _ in 0..<1500 where library.photos.isEmpty { try await Task.sleep(for: .milliseconds(20)) }
@@ -37,6 +40,19 @@ final class EnergyTests {
         }
     }
 
+    /// Until the app has done what it does after its start: kernels for the GPU, thumbnails, looking for faces and focus.
+    private func warmUp() async throws {
+        for _ in 0..<60 {
+            let start = cpu
+            try await Task.sleep(for: .seconds(1))
+            if cpu - start < 0.1 { return }
+        }
+    }
+
+    /// Seconds the main thread worked: what SwiftUI and following the engine cost.
+    private var mainCPU: Double { Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)) / 1e9 }
+
+    /// Of all threads.
     private var cpu: Double {
         var usage = rusage()
         getrusage(RUSAGE_SELF, &usage)
@@ -47,11 +63,14 @@ final class EnergyTests {
     /// Keeps what `work` costs with the results, for comparing by hand, and returns how many pictures it took.
     @discardableResult
     private func cost(_ name: String, of work: () async throws -> Void) async throws -> Int {
-        let (before, start) = (editor.work, cpu)
+        let (before, start, mainStart) = (editor.work, cpu, mainCPU)
         try await work()
         let made = editor.work.renders - before.renders
-        let time = (cpu - start).formatted(.number.precision(.fractionLength(2)))
-        Attachment.record("\(name): \(made) pictures, \((editor.work.pixels - before.pixels) / 1000) kpx, \(time) s CPU", named: "energy \(name).txt")
+        let digits = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(2))
+        let time = "\((cpu - start).formatted(digits)) s CPU, \((mainCPU - mainStart).formatted(digits)) s of it on the main thread"
+        let text = "\(name): \(made) pictures, \((editor.work.pixels - before.pixels) / 1000) kpx, \(time)"
+        print("ENERGY", text)
+        Attachment.record(text, named: "energy \(name).txt")
         return made
     }
 
@@ -65,7 +84,26 @@ final class EnergyTests {
         try await rest()
     }
 
+    /// One edit must not cost more the more photos there are.
+    @Test func anEditInALargeLibrary() async throws {
+        #expect(library.photos.count == 10_000)
+        try await warmUp()
+        try await cost("large library, idle 10 s") { try await Task.sleep(for: .seconds(10)) }
+        try await cost("large library, exposure") { try await drag("light.exposure", from: 0, by: 0.01) }
+        try await cost("large library, 10 short drags") {
+            for i in 1...10 {
+                library.beginDrag()
+                library.set("light.contrast", to: Double(i))
+                await library.endDrag().value
+                try await Task.sleep(for: .milliseconds(300))
+            }
+            try await rest()
+        }
+        #expect(library.photos.first { $0.id == editor.photo }?.edited == true)
+    }
+
     @Test func nothingIsDrawnWhileNothingChanges() async throws {
+        try await warmUp()
         #expect(try await cost("idle 10 s") { try await Task.sleep(for: .seconds(10)) } == 0)
         let rated = try await cost("rating") {
             await library.run(.rate(4, [library.photos[0].id])).value

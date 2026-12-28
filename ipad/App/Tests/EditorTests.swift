@@ -44,6 +44,26 @@ struct EditorTests {
         try await wait("and nothing is left to undo") { library.history.undo == nil }
     }
 
+    /// After a slider only the edited photo is read again, not the library. All that shows the edit still follows.
+    @Test func anEditReachesTheGridAndSmartAlbums() async throws {
+        let (library, editor) = try await editing()
+        let rules: JSON = ["edited": true]
+        await library.run(.createSmartAlbum("Edited", rules: rules)).value
+        func count() -> Int? { library.albums.flattened.first { $0.name == "Edited" }?.count }
+        try await wait("the album is there") { count() != nil }
+        let (edited, others) = (count() ?? 0, library.photos.map(\.id))
+        #expect(library.photos[0].edited == false)
+        library.beginDrag()
+        library.set("light.contrast", to: 20)
+        await library.endDrag().value
+        try await wait("the photo is marked as edited") { library.photos[0].edited }
+        try await wait("the smart album counts it") { count() == edited + 1 }
+        #expect(library.photos.map(\.id) == others && library.photos[0].id == editor.photo)
+        await library.run(.undo).value
+        try await wait("undo takes the mark back") { !library.photos[0].edited }
+        try await wait { count() == edited }
+    }
+
     @Test func aDragRightAfterAnotherIsAStepOfItsOwn() async throws {
         let (library, _) = try await editing()
         for value in [1.0, 2.0] {

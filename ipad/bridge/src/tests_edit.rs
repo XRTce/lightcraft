@@ -180,3 +180,46 @@ fn reused_stages_give_the_same_picture_as_fresh_ones() {
     assert_eq!(core.view_key(whole.clone(), false).unwrap(), last, "stars are not in the picture");
     assert_ne!(core.view_key(ViewRequest { draft: true, ..whole }, false).unwrap(), last);
 }
+
+/// After an edit the app reads only the edited photos' rows. They are what the whole grid would say, and an edit is told apart
+/// from a change of the grid.
+#[test]
+fn an_edit_changes_one_row() {
+    let (core, id) = editing();
+    let before = core.grid();
+    core.set_control("light.contrast".into(), 30.0).unwrap();
+    let (rows, after) = (core.grid_photos(vec![id, u64::MAX]), core.grid());
+    assert_eq!(rows.len(), 1);
+    let changed: Vec<_> = before.iter().zip(&after).filter(|(a, b)| format!("{a:?}") != format!("{b:?}")).map(|(_, b)| format!("{b:?}")).collect();
+    assert_eq!(changed, [format!("{:?}", rows[0])]);
+}
+
+/// What makes sliders fast is kept only as long as somebody edits, and within the memory there is.
+#[test]
+fn stages_go_when_nobody_needs_them() {
+    use std::time::{Duration, Instant};
+    let (core, photo) = editing();
+    core.set_control("effects.clarity".into(), 40.0).unwrap();
+    let request = crate::view::ViewRequest {
+        photo,
+        max_width: 600,
+        max_height: 600,
+        draft: false,
+        cropped: true,
+        before: false,
+        overlay: crate::view::Overlay::None,
+        part: None,
+        proof: None,
+    };
+    core.view(request.clone()).unwrap();
+    let kept = core.stages.bytes();
+    assert!(kept > 0);
+    core.stages.rest(Instant::now() + Duration::from_secs(20));
+    assert_eq!(core.stages.bytes(), kept, "a pause between two sliders");
+    core.stages.rest(Instant::now() + Duration::from_secs(600));
+    assert_eq!(core.stages.bytes(), 0);
+    core.view(request).unwrap();
+    assert!(core.stages.bytes() > 0, "and they come back");
+    core.free_stages();
+    assert_eq!(core.stages.bytes(), 0);
+}

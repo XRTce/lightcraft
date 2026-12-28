@@ -55,8 +55,9 @@ nonisolated final class Engine: Sendable {
         try await withCheckedThrowingContinuation { done in
             DispatchQueue.global(qos: .userInitiated).async {
                 done.resume(with: Result {
-                    guard let folder else { return Engine(core: Core.demo()) }
-                    return Engine(core: try Core.open(dir: folder.path(percentEncoded: false)))
+                    let core = try folder.map { try Core.open(dir: $0.path(percentEncoded: false)) } ?? Core.demo()
+                    core.limitMemory(physical: ProcessInfo.processInfo.physicalMemory, available: availableMemory())
+                    return Engine(core: core)
                 })
             }
         }
@@ -121,8 +122,18 @@ nonisolated final class Engine: Sendable {
         try await on(commands) { [core] in try core.tick(pace: pace) }
     }
 
+    /// Forget what makes the editor's next slider step fast.
+    func freeStages() async throws {
+        try await on(loupes) { [core] in core.freeStages() }
+    }
+
     func grid() async throws -> [GridPhoto] {
         try await on(commands) { [core] in core.grid() }
+    }
+
+    /// These photos as ``grid()`` has them.
+    func gridPhotos(_ ids: [UInt64]) async throws -> [GridPhoto] {
+        try await on(commands) { [core] in core.gridPhotos(ids: ids) }
     }
 
     /// The metadata of all these photos together.
