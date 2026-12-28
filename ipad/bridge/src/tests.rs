@@ -533,11 +533,11 @@ fn the_editor_can_ask_for_a_part_the_uncropped_photo_and_the_unedited_one() {
     assert_eq!(view.histogram.len(), 3 * super::view::HISTOGRAM_BINS);
     assert!(view.histogram.iter().all(|v| (0.0..=1.0).contains(v)));
 
-    let aspect = |v: &super::View| f64::from(v.pixels.width) / f64::from(v.pixels.height);
+    let aspect = |v: &super::RenderedView| f64::from(v.pixels.width) / f64::from(v.pixels.height);
     let uncropped = core.view(super::ViewRequest { cropped: false, ..all.clone() }).unwrap();
     assert!(aspect(&uncropped) > 1.5 * aspect(&view));
 
-    let mean = |v: &super::View| v.pixels.rgba.iter().map(|b| f64::from(*b)).sum::<f64>() / v.pixels.rgba.len() as f64;
+    let mean = |v: &super::RenderedView| v.pixels.rgba.iter().map(|b| f64::from(*b)).sum::<f64>() / v.pixels.rgba.len() as f64;
     let before = core.view(super::ViewRequest { before: true, ..all.clone() }).unwrap();
     assert!(mean(&before) < mean(&view) && (aspect(&before) - aspect(&view)).abs() < 0.02);
 

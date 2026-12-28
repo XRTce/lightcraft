@@ -8,7 +8,7 @@ out=build/typecheck
 rm -rf "$out" && mkdir -p "$out"
 flags=(-sdk "$sdk" -target "$(uname -m)-apple-ios26.0-simulator" -I "$out" -I build/bindings
   -F "$platform/Developer/Library/Frameworks" -I "$platform/Developer/usr/lib" -Xcc "-fmodule-map-file=$PWD/build/bindings/module.modulemap")
-swiftc() { xcrun swiftc "${flags[@]}" "$@" 2>&1 | grep -E '(error|warning): |^Error' | sort -u | sed "s|$PWD/||" | tee -a "$out/log"; }
+swiftc() { xcrun swiftc "${flags[@]}" "$@" 2>&1 | grep -E "^[^ ]*:[0-9]+:[0-9]+: (error|warning): |^error: " | sort -u | sed "s|$PWD/||" | tee -a "$out/log"; }
 all() { find "$1" -name '*.swift'; }
 swiftc -swift-version 5 -parse-as-library -emit-module -module-name LightCraftBridge -emit-module-path "$out/LightCraftBridge.swiftmodule" build/bindings/LightCraftBridge.swift || true
 # shellcheck disable=SC2046 # (no spaces in our file names)

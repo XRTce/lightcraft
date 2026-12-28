@@ -75,7 +75,7 @@ pub struct Part {
 }
 
 #[derive(Debug, Clone, uniffi::Record)]
-pub struct View {
+pub struct RenderedView {
     pub pixels: Pixels,
     /// 3 × [`HISTOGRAM_BINS`] heights from 0 to 1: red, green, blue. Empty for a part.
     pub histogram: Vec<f32>,
@@ -121,7 +121,7 @@ fn heights(channel: &[u32], scale: f32) -> impl Iterator<Item = f32> + '_ {
 #[uniffi::export]
 impl Core {
     /// Render a photo for the editor, in Display P3.
-    pub fn view(&self, request: ViewRequest) -> Result<View, CoreError> {
+    pub fn view(&self, request: ViewRequest) -> Result<RenderedView, CoreError> {
         let id = PhotoId(request.photo);
         let missing = || CoreError::NoPhoto(request.photo);
         let (w, h) = (request.max_width.max(1) as usize, request.max_height.max(1) as usize);
@@ -161,7 +161,7 @@ impl Core {
             heights(&h.r, scale).chain(heights(&h.g, scale)).chain(heights(&h.b, scale)).collect()
         };
         let image = rendered.image;
-        Ok(View { pixels: Pixels { width: image.width as u32, height: image.height as u32, rgba: image.data.into_flattened() }, histogram })
+        Ok(RenderedView { pixels: Pixels { width: image.width as u32, height: image.height as u32, rgba: image.data.into_flattened() }, histogram })
     }
 
     /// How the picture of a photo lies on it, as its edits are now.

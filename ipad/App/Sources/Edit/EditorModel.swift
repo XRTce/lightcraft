@@ -145,22 +145,21 @@ final class EditorModel {
     private func render() async {
         guard let engine = library.engine, let photo, pixels.width > 0 else { return }
         let draft = library.isDragging
-        var request = ViewRequest(
-            photo: photo, maxWidth: UInt32(pixels.width), maxHeight: UInt32(pixels.height), draft: draft, cropped: !isCropping,
-            before: showsBefore, overlay: overlay, part: nil)
+        func request(scale: Double = 1, _ part: Part? = nil) -> ViewRequest {
+            ViewRequest(
+                photo: photo, maxWidth: UInt32(pixels.width * scale), maxHeight: UInt32(pixels.height * scale), draft: draft,
+                cropped: !isCropping, before: showsBefore, overlay: overlay, part: part)
+        }
         do {
             // The map belongs to the picture it comes with.
             let map = try await engine.photoMap(photo, cropped: !isCropping)
-            let whole = try await engine.view(request)
+            let whole = try await engine.view(request())
             guard photo == self.photo else { return }
             (self.map, picture, histogram, failure) = (map, whole.image, whole.histogram, nil)
             guard let part = visible, !stale || draft else { return }
             // Never more pixels than the photo has.
-            let scale = min(zoom, max(1, map.nativeLongEdge() / Double(max(pixels.width, pixels.height)) * 1.0))
-            request.maxWidth = UInt32(pixels.width * scale)
-            request.maxHeight = UInt32(pixels.height * scale)
-            request.part = part
-            let sharp = try await engine.view(request)
+            let scale = min(zoom, max(1, map.nativeLongEdge() / max(pixels.width, pixels.height)))
+            let sharp = try await engine.view(request(scale: scale, part))
             if photo == self.photo, part == visible { detail = (sharp.image, part) }
         } catch {
             if photo == self.photo { failure = text(of: error) }
