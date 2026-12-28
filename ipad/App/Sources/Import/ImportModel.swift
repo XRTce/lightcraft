@@ -69,6 +69,7 @@ final class ImportModel {
 
     /// Folders and files from the picker can be read only between start and stop.
     private var opened: [URL] = []
+    private var arrived: [URL] = []
     private var generation = 0
     private static let sourcesKey = "importSources"
 
@@ -113,6 +114,20 @@ final class ImportModel {
             guard mine == generation else { return }
             close()
             library.failure = text(of: error)
+        }
+    }
+
+    /// Files opened together in another app arrive one by one.
+    func received(_ url: URL) {
+        arrived.append(url)
+        guard arrived.count == 1 else { return }
+        Task {
+            try? await Task.sleep(for: .milliseconds(400))
+            // (opening a photo may have started the app)
+            while library.engine == nil, library.openFailure == nil { try? await Task.sleep(for: .milliseconds(100)) }
+            let urls = arrived
+            arrived = []
+            await open(urls)
         }
     }
 
