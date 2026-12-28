@@ -3,6 +3,31 @@ import XCTest
 /// The tools that work on the photo itself, each through its main path.
 final class ToolsTests: XCTestCase {
     @MainActor
+    func testZoomToActualSizeAndBack() {
+        let app = openAPhoto()
+        let loupe = app.descendants(matching: .any)["loupe"]
+        var percent: Int? { (loupe.value as? String).flatMap { Int($0.filter(\.isNumber)) } }
+        func wait(_ what: String, until holds: @escaping @MainActor () -> Bool) {
+            let done = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in MainActor.assumeIsolated(holds) }, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [done], timeout: 30), .completed, "\(what), not \(loupe.value ?? "nothing")")
+        }
+        wait("the size is told") { percent != nil }
+        let fitted = percent
+        loupe.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).doubleTap()
+        wait("actual size") { percent == 100 }
+        keep("loupe-100")
+        // One finger pans, two zoom; the photo is still there afterwards.
+        drag(loupe, from: (0.7, 0.6), to: (0.4, 0.4))
+        // (its fingers begin 16 points apart, and a scroll view zooms only once they are a dozen further)
+        loupe.pinch(withScale: 6, velocity: 2)
+        wait("closer") { (percent ?? 0) > 100 }
+        keep("loupe-closer")
+        loupe.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).doubleTap()
+        wait("all of it again, \(fitted ?? 0) %") { percent == fitted }
+        keep("loupe-fitted")
+    }
+
+    @MainActor
     func testCropTurnAndCancel() {
         let app = openAPhoto()
         app.buttons["tool-crop"].tap()
@@ -33,7 +58,7 @@ final class ToolsTests: XCTestCase {
         XCTAssertTrue(amount.waitForExistence(timeout: 30), "a mask was made and shows its sliders")
         keep("mask-gradient")
         amount.dragThumb(by: -0.3)
-        app.buttons["mask-subtract"].tap()
+        app.buttons["mask-op-subtract"].tap()
         app.buttons["mask-add-brush"].tap()
         drag(loupe, from: (0.3, 0.45), to: (0.7, 0.45))
         XCTAssertFalse(app.collectionViews["photo-grid"].waitForExistence(timeout: 2), "a stroke to the right does not go back to the grid")

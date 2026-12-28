@@ -24,7 +24,7 @@ struct AlbumEntity: IndexedEntity {
 }
 
 struct AlbumQuery: EntityStringQuery {
-    @Dependency private var library: LibraryModel
+    @Dependency var library: LibraryModel
 
     private func all() async throws -> [AlbumEntity] {
         func flat(_ albums: [Album]) -> [Album] { albums.flatMap { $0.folder ? flat($0.children) : [$0] } }
@@ -46,7 +46,7 @@ struct EditPresetEntity: AppEntity {
 }
 
 struct EditPresetQuery: EntityStringQuery {
-    @Dependency private var library: LibraryModel
+    @Dependency var library: LibraryModel
 
     private nonisolated struct Preset: Decodable, Sendable { let id: String; let name: String; let group: String }
 
@@ -68,7 +68,7 @@ struct ExportPresetEntity: AppEntity {
 }
 
 struct ExportPresetQuery: EntityStringQuery {
-    @Dependency private var library: LibraryModel
+    @Dependency var library: LibraryModel
 
     private func all() async throws -> [ExportPresetEntity] {
         try await library.opened().ask(.exportPresets, as: [ExportPreset].self).map { ExportPresetEntity(id: $0.name) }

@@ -11,6 +11,14 @@ nonisolated extension Call {
         return Call("album.orderPhotos", p)
     }
 
+    /// One place, in the album on screen.
+    static func moveInAlbum(earlier: Bool, _ ids: [UInt64]?) -> Call { on(ids, earlier ? "album.moveEarlier" : "album.moveLater") }
+    static func setOrder(_ ids: [UInt64], ofAlbum album: UInt64) -> Call { Call("album.setPhotoOrder", ["album": JSON(album), "ids": JSON(ids)]) }
+    /// `nil`: the Quick Collection.
+    static func setTarget(_ album: UInt64?) -> Call { Call("album.setTarget", ["id": album.map { JSON($0) } ?? .null]) }
+    static func toggleTarget(_ ids: [UInt64]?) -> Call { on(ids, "album.toggleTarget") }
+    static let clearQuickCollection = Call("album.clearQuick")
+
     static func createAlbum(_ name: String, folder: Bool = false, in parent: UInt64? = nil, photos: [UInt64]? = nil) -> Call {
         var p: [String: JSON] = ["name": JSON(name), "folder": JSON(folder)]
         if let parent { p["parent"] = JSON(parent) }

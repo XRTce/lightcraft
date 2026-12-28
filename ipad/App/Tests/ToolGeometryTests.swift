@@ -28,6 +28,17 @@ struct ToolGeometryTests {
         #expect(near(p.x, 0.31) && near(p.y, 0.77))
     }
 
+    /// To draw a new crop anywhere, all of the turned photo must be on the stage.
+    @Test(arguments: [-45.0, -10, 0, 30]) func allOfTheTurnedPhotoIsSeenToDrawACrop(angle: Double) {
+        let frame = CropFrame(wholeOf: crop((0.4, 0.4, 0.5, 0.5), angle: angle, flipH: true), photo: photo, in: stage)
+        let a = angle * .pi / 180
+        for (x, y) in [(-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5)] {
+            let (w, h) = (x * photo.width, y * photo.height)
+            let corner = frame.point(((w * cos(a) - h * sin(a)) / photo.width + 0.5, (w * sin(a) + h * cos(a)) / photo.height + 0.5))
+            #expect(stage.insetBy(dx: -1e-6, dy: -1e-6).contains(corner))
+        }
+    }
+
     /// The photo is drawn turned about its middle and mirrored; the crop's corners must lie where the engine cuts it.
     @Test(arguments: [(false, false), (true, false), (false, true), (true, true)])
     func theTurnedPhotoLiesUnderTheCropAsTheEngineCutsIt(flips: (Bool, Bool)) {

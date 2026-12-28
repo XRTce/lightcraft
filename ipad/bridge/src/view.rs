@@ -4,7 +4,9 @@ use std::sync::Arc;
 
 use lightcraft_engine::Session;
 use lightcraft_engine::catalog::PhotoId;
-use lightcraft_engine::pipeline::{self, DisplaySpace, OutputSpace, PixelWindow, geometry::Frame};
+use lightcraft_engine::develop::Hdr;
+use lightcraft_engine::media::ScreenFrame;
+use lightcraft_engine::pipeline::{self, DeepSamples, DisplaySpace, OutputDepth, OutputSpace, PixelWindow, geometry::Frame};
 use lightcraft_geom::Point;
 
 use crate::{Core, CoreError, Pixels, SoftProof};
@@ -35,11 +37,16 @@ pub struct ViewRequest {
 #[derive(Debug, Clone, uniffi::Enum)]
 pub enum Overlay {
     None,
-    /// Where mask `id` works, in the colour `tint` (`0xRRGGBB`).
+    /// Where mask `id` works, or with `None` every visible one; `tint` (`0xRRGGBB`) and `opacity` (0 to 100) count for the
+    /// views in colour.
     Mask {
-        id: u16,
+        id: Option<u16>,
+        view: MaskView,
         tint: u32,
+        opacity: u8,
     },
+    /// The global edits alone.
+    WithoutMasks,
     /// Clipped highlights red, clipped shadows blue.
     Clipping,
     /// What a slider looks at while it is dragged with this help on: clipping for Whites, edges for Sharpening Masking…
@@ -56,13 +63,39 @@ pub enum Overlay {
     },
 }
 
+/// How a mask is shown.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum MaskView {
+    Color,
+    ColorOnGray,
+    PhotoOnBlack,
+    PhotoOnWhite,
+    WhiteOnBlack,
+}
+
+impl MaskView {
+    fn for_engine(self) -> pipeline::MaskView {
+        match self {
+            Self::Color => pipeline::MaskView::Color,
+            Self::ColorOnGray => pipeline::MaskView::ColorOnBw,
+            Self::PhotoOnBlack => pipeline::MaskView::ImageOnBlack,
+            Self::PhotoOnWhite => pipeline::MaskView::ImageOnWhite,
+            Self::WhiteOnBlack => pipeline::MaskView::WhiteOnBlack,
+        }
+    }
+}
+
 impl Overlay {
     fn for_engine(&self) -> pipeline::Overlay {
         match self {
-            Self::None => pipeline::Overlay::None,
-            Self::Mask { id, tint } => {
+            Self::None | Self::WithoutMasks => pipeline::Overlay::None,
+            Self::Mask { id, view, tint, opacity } => {
                 let [_, r, g, b] = tint.to_be_bytes();
-                pipeline::Overlay::Mask { id: *id, view: Default::default(), color: [r, g, b], opacity: 50 }
+                let (color, opacity, view) = ([r, g, b], (*opacity).min(100), view.for_engine());
+                match id {
+                    Some(id) => pipeline::Overlay::Mask { id: *id, view, color, opacity },
+                    None => pipeline::Overlay::AllMasks { view, color, opacity },
+                }
             }
             Self::Clipping => pipeline::Overlay::ClipWarnings { shadows: true, highlights: true },
             Self::Control { id } => pipeline::Overlay::for_control(id).unwrap_or_default(),
@@ -127,17 +160,31 @@ fn heights(channel: &[u32], scale: f32) -> impl Iterator<Item = f32> + '_ {
     channel.chunks(per_bin).map(move |bins| (bins.iter().sum::<u32>() as f32 / scale).min(1.0))
 }
 
-#[uniffi::export]
+/// What a render made: pixels, or a texture with only the size in `rendered`.
+pub(crate) struct Render {
+    pub rendered: pipeline::Rendered,
+    pub frame: Option<ScreenFrame>,
+    pub histogram: Vec<f32>,
+    /// The part of the picture this really is: whole pixels of the one asked for.
+    pub part: Option<Part>,
+}
+
 impl Core {
-    /// Render a photo for the editor, in Display P3.
-    pub fn view(&self, request: ViewRequest) -> Result<RenderedView, CoreError> {
+    /// `on_screen`: leave the result on the GPU if it is there. `hdr`: linear floats for an HDR edit.
+    pub(crate) fn render(&self, request: &ViewRequest, on_screen: bool, hdr: bool) -> Result<Render, CoreError> {
         let id = PhotoId(request.photo);
         let proof = request.proof.as_ref().map(SoftProof::for_engine).transpose()?;
         let missing = || CoreError::NoPhoto(request.photo);
         let (w, h) = (request.max_width.max(1) as usize, request.max_height.max(1) as usize);
-        let job = {
+        let mut real = None;
+        let (job, hdr) = {
             let mut s = self.lock();
-            if request.before || request.part.is_some() {
+            let hdr = hdr
+                && proof.is_none()
+                && !request.before
+                && matches!(request.overlay, Overlay::None)
+                && s.catalog.photo(id).is_some_and(|p| p.develop.hdr.enabled);
+            let job = if request.before || request.part.is_some() {
                 let (w, h) = frame(&s, id, request.cropped, PhotoSpace::Image).ok_or_else(missing)?.fit(w, h);
                 let window = match request.part {
                     None => PixelWindow { x: 0, y: 0, w, h },
@@ -145,24 +192,44 @@ impl Core {
                         let at = |v: f64, size: usize| ((v.clamp(0.0, 1.0) * size as f64) as usize).min(size - 1);
                         let (x, y) = (at(p.x, w), at(p.y, h));
                         let length = |v: f64, size: usize, from: usize| ((v.max(0.0) * size as f64).ceil() as usize).clamp(1, size - from);
-                        PixelWindow { x, y, w: length(p.width, w, x), h: length(p.height, h, y) }
+                        let window = PixelWindow { x, y, w: length(p.width, w, x), h: length(p.height, h, y) };
+                        let of = |a: usize, b: usize| a as f64 / b as f64;
+                        real = Some(Part { x: of(x, w), y: of(y, h), width: of(window.w, w), height: of(window.h, h) });
+                        window
                     }
                 };
                 if request.before { s.region_job_before(id, w, h, window, request.cropped) } else { s.region_job(id, w, h, window, request.cropped) }
             } else {
                 s.loupe_job(id, w, h, request.cropped)
             }
-            .ok_or_else(missing)?
+            .ok_or_else(missing)?;
+            (job, hdr)
         };
         let mut job = if request.draft { job.draft() } else { job }.with_overlay(request.overlay.for_engine()).with_proof(proof);
-        job.request.display = DisplaySpace::of(OutputSpace::DisplayP3, DISPLAY_P3);
-        job.key ^= DISPLAY_P3;
+        if matches!(request.overlay, Overlay::WithoutMasks) {
+            job = job.without_masks();
+        }
+        if hdr {
+            job = job.with_space(OutputSpace::DisplayP3);
+            job.request.depth = OutputDepth::F32Hdr;
+        } else {
+            job.request.display = DisplaySpace::of(OutputSpace::DisplayP3, DISPLAY_P3);
+            job.key ^= DISPLAY_P3;
+            if on_screen {
+                job = job.on_screen();
+            }
+        }
         // (kept views are sRGB)
         job.view_cache = None;
         let result = job.run();
         self.lock().accept(&result);
         let rendered = result.rendered.map_err(CoreError::Render)?;
-        let h = &rendered.histogram;
+        // (as the engine shows an HDR edit's: SDR on the left half, what is above white on the right)
+        let of_hdr = match rendered.deep.as_ref().map(|d| &d.samples) {
+            Some(DeepSamples::F32(v)) if hdr => Some(lightcraft_raster::Histogram::of_hdr(v.as_chunks::<3>().0, Hdr::MAX_EV_LIMIT as f32)),
+            _ => None,
+        };
+        let h = of_hdr.as_ref().unwrap_or(&rendered.histogram);
         let histogram = if request.part.is_some() || h.total == 0 {
             Vec::new()
         } else {
@@ -170,6 +237,15 @@ impl Core {
             let scale = (peak as f32) * h.r.len().div_ceil(HISTOGRAM_BINS).max(1) as f32;
             heights(&h.r, scale).chain(heights(&h.g, scale)).chain(heights(&h.b, scale)).collect()
         };
+        Ok(Render { rendered, frame: result.frame, histogram, part: real })
+    }
+}
+
+#[uniffi::export]
+impl Core {
+    /// Render a photo for the editor, in Display P3.
+    pub fn view(&self, request: ViewRequest) -> Result<RenderedView, CoreError> {
+        let Render { rendered, histogram, .. } = self.render(&request, false, false)?;
         let image = rendered.image;
         Ok(RenderedView { pixels: Pixels { width: image.width as u32, height: image.height as u32, rgba: image.data.into_flattened() }, histogram })
     }

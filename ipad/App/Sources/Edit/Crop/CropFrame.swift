@@ -48,6 +48,15 @@ nonisolated struct CropFrame: Equatable, Sendable {
         middle = CGPoint(x: stage.midX - at.x, y: stage.midY - at.y)
     }
 
+    /// The whole turned photo as large as `stage` allows, for drawing a new crop on it.
+    init(wholeOf crop: Edits.Crop, photo: CGSize, in stage: CGRect) {
+        let a = abs(crop.geometry.angle) * .pi / 180
+        let width = max(photo.width * cos(a) + photo.height * sin(a), 1e-6), height = max(photo.width * sin(a) + photo.height * cos(a), 1e-6)
+        (self.photo, flipH, flipV) = (photo, crop.flip_h, crop.flip_v)
+        middle = CGPoint(x: stage.midX, y: stage.midY)
+        scale = max(1e-6, min(stage.width / width, stage.height / height))
+    }
+
     /// A point of the turned photo on screen, and back.
     func point(_ p: (x: Double, y: Double)) -> CGPoint {
         CGPoint(x: middle.x + (p.x - 0.5) * photo.width * scale * (flipH ? -1 : 1), y: middle.y + (p.y - 0.5) * photo.height * scale * (flipV ? -1 : 1))

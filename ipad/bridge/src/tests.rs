@@ -517,7 +517,7 @@ fn pages_and_slides_are_made_beside_other_work() {
     pages(&file("sheet.pdf"));
     assert!(core.contact_sheet_pdf(photos.clone(), json!({"paper": "bark"}).to_string(), file("no.pdf")).is_err());
 
-    let slide = core.slide(photos[0], 640, 360).unwrap();
+    let slide = core.slide(photos[0], 640, 360, None).unwrap().pixels;
     assert_eq!((slide.width, slide.height), (640, 360));
     assert!(core.tasks().iter().all(|t| t.kind != "print"));
 
@@ -737,4 +737,65 @@ fn spots_go_to_the_other_selected_photos() {
     run(&core, "develop.sync", json!({"groups": ["spots"]}));
     run(&core, "library.select", json!({"ids": [other]}));
     assert_eq!(run(&core, "develop.get", Value::Null)["spots"].as_array().unwrap().len(), 1);
+}
+
+#[test]
+fn choosing_a_listed_value_finds_as_many_photos_as_the_list_says() {
+    let core = Core::demo();
+    for field in ["camera", "lens"] {
+        let values = core.facet_values(field.into()).unwrap();
+        assert!(values.len() > 1 && values.is_sorted_by(|a, b| a.photos >= b.photos), "{field}: {values:?}");
+        for value in values {
+            run(&core, "library.filter", json!({field: value.value}));
+            assert_eq!(core.grid().len(), value.photos as usize, "{field} {}", value.value);
+        }
+        run(&core, "library.clearFilter", json!({}));
+    }
+    assert!(core.facet_values("iso".into()).is_err());
+}
+
+#[test]
+fn the_grid_knows_which_photos_are_stacked() {
+    let core = Core::demo();
+    let ids: Vec<u64> = core.grid().iter().take(3).map(|p| p.id).collect();
+    run(&core, "stack.group", json!({"ids": ids}));
+    run(&core, "stack.expandAll", json!({}));
+    let stacked: std::collections::BTreeSet<u64> = core.grid().iter().filter(|p| p.stacked).map(|p| p.id).collect();
+    assert_eq!(stacked, ids.into_iter().collect());
+}
+
+/// "Paste to 200 photos": one step for the person, one Undo.
+#[test]
+fn pasting_to_many_photos_is_one_undo_step() {
+    let core = Core::demo();
+    while core.grid().len() < 201 {
+        let ids: Vec<u64> = core.grid().iter().map(|p| p.id).collect();
+        run(&core, "photo.virtualCopy", json!({"ids": ids}));
+    }
+    let ids: Vec<u64> = core.grid().iter().map(|p| p.id).collect();
+    let exposure = |id: u64| run(&core, "photo.inspect", json!({"id": id}))["develop"]["light"]["exposure"].as_f64();
+    run(&core, "library.select", json!({"ids": [ids[0]]}));
+    run(&core, "develop.set", json!({"control": "light.exposure", "value": 1.25}));
+    run(&core, "develop.copy", json!({}));
+    let (targets, before) = (&ids[1..201], exposure(ids[200]));
+    run(&core, "develop.paste", json!({"ids": targets}));
+    assert!(targets.iter().all(|id| exposure(*id) == Some(1.25)));
+    run(&core, "edit.undo", json!({}));
+    assert_eq!(exposure(ids[200]), before);
+    assert!(targets.iter().all(|id| exposure(*id) != Some(1.25)));
+}
+
+/// The menu of a photo works while nothing is chosen, and does not choose it.
+#[test]
+fn commands_that_name_photos_need_no_selection() {
+    let core = Core::demo();
+    let id = core.grid()[0].id;
+    run(&core, "library.select", json!({"ids": []}));
+    run(&core, "photo.rate", json!({"ids": [id], "rating": 2}));
+    assert_eq!(core.grid().iter().find(|p| p.id == id).unwrap().rating, 2);
+    assert_eq!(run(&core, "library.state", json!({}))["selection"]["ids"], json!([]));
+    run(&core, "photo.delete", json!({"ids": [id]}));
+    assert!(core.grid().iter().all(|p| p.id != id));
+    run(&core, "edit.undo", json!({}));
+    assert!(core.grid().iter().any(|p| p.id == id));
 }

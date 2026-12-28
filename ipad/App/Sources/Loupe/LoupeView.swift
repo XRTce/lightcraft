@@ -2,30 +2,53 @@ import LightCraftBridge
 import SwiftUI
 import UIKit
 
-/// The photo, zoomed and panned by the system's scroll view. Tools draw over it in SwiftUI, in the same coordinates, and
-/// get their touches from ``EditorModel/onTouch``.
+/// The photo, zoomed and panned by the system's scroll view and drawn by Metal under it. Tools draw over it in SwiftUI, in the
+/// same coordinates, and get their touches from ``EditorModel/onTouch``.
 struct LoupeView: UIViewRepresentable {
     let editor: EditorModel
 
-    func makeUIView(context: Context) -> LoupeUIView { LoupeUIView(editor: editor) }
+    func makeUIView(context: Context) -> LoupeStage { LoupeStage(editor: editor) }
 
-    func updateUIView(_ view: LoupeUIView, context: Context) {
-        view.show(editor.picture, detail: editor.detail, photo: editor.photo)
-        view.setToolInUse(editor.onTouch != nil)
-        view.accessibilityValue = editor.failure
+    func updateUIView(_ view: LoupeStage, context: Context) {
+        view.loupe.show(editor.picture, detail: editor.detail, photo: editor.photo)
+        view.loupe.setToolInUse(editor.onTouch != nil)
+        view.loupe.failure = editor.failure
     }
 }
 
-final class LoupeUIView: UIScrollView, UIScrollViewDelegate, UIGestureRecognizerDelegate {
+/// The picture's layer with the scroll view that moves it on top.
+final class LoupeStage: UIView {
+    let loupe: LoupeUIView
+
+    init(editor: EditorModel) {
+        loupe = LoupeUIView(editor: editor)
+        super.init(frame: .zero)
+        clipsToBounds = true
+        for view in [loupe.canvas, loupe] {
+            view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            addSubview(view)
+        }
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not in a storyboard") }
+}
+
+final class LoupeUIView: UIScrollView, UIScrollViewDelegate {
     private let editor: EditorModel
-    private let picture = UIImageView()
-    private let detail = UIImageView()
-    private var aspect: CGFloat = 0
+    let canvas = PictureLayerView()
+    /// Stands for the picture in the scroll view, which zooms it; ``canvas`` draws the picture where this is.
+    private let picture = UIView()
+    private let percent = ZoomBadge()
+    private var geometry = LoupeGeometry(bounds: .zero, aspect: 0)
     private var photo: UInt64?
-    private var fitted = CGSize.zero
+    var failure: String? { didSet { if failure != oldValue { describe() } } }
+    /// Runs while the system animates the zoom, which it does not report.
+    private var link: CADisplayLink?
+    private var isAnimating = false
     private var settle: Task<Void, Never>?
     private var pencil: PencilGestures?
     private lazy var tool = ToolTouchRecognizer { [weak self] in self?.pass($0, $1, $2) }
+    private lazy var toolRules = ToolRules { [weak self] in self?.takes($0) ?? false }
 
     init(editor: EditorModel) {
         self.editor = editor
@@ -36,20 +59,16 @@ final class LoupeUIView: UIScrollView, UIScrollViewDelegate, UIGestureRecognizer
         showsVerticalScrollIndicator = false
         showsHorizontalScrollIndicator = false
         contentInsetAdjustmentBehavior = .never
-        maximumZoomScale = 16
+        maximumZoomScale = LoupeGeometry.maximumZoom
         bouncesZoom = true
-        for view in [picture, detail] {
-            view.contentMode = .scaleToFill
-            view.layer.magnificationFilter = .linear
-        }
         addSubview(picture)
-        picture.addSubview(detail)
+        addSubview(percent)
 
         let doubleTap = UITapGestureRecognizer(target: self, action: #selector(toggleZoom))
         doubleTap.numberOfTapsRequired = 2
         addGestureRecognizer(doubleTap)
         addGestureRecognizer(UIHoverGestureRecognizer(target: self, action: #selector(hovered)))
-        tool.delegate = self
+        tool.delegate = toolRules
         tool.isEnabled = false
         tool.cancelsTouchesInView = false
         addGestureRecognizer(tool)
@@ -58,26 +77,40 @@ final class LoupeUIView: UIScrollView, UIScrollViewDelegate, UIGestureRecognizer
         isAccessibilityElement = true
         accessibilityIdentifier = "loupe"
         accessibilityLabel = String(localized: "Photo")
-        accessibilityTraits = .image
+        accessibilityTraits = [.image, .supportsZoom]
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not in a storyboard") }
 
-    func show(_ image: CGImage?, detail part: (image: CGImage, part: Part)?, photo: UInt64?) {
+    func show(_ image: LoupePicture?, detail: (image: LoupePicture, part: Part)?, photo: UInt64?) {
         if photo != self.photo {
             self.photo = photo
             zoomScale = 1
         }
-        picture.image = image.map(UIImage.init(cgImage:))
-        let newAspect = image.map { CGFloat($0.width) / CGFloat($0.height) } ?? aspect
-        if abs(newAspect - aspect) > 0.002 {
-            aspect = newAspect
-            fitted = .zero
-            setNeedsLayout()
+        if let size = image?.size {
+            let aspect = size.width / size.height
+            if abs(aspect - geometry.aspect) > 0.002 {
+                // (cropped or turned: another picture, seen whole)
+                geometry = LoupeGeometry(bounds: bounds.size, aspect: aspect)
+                fit(zoom: 1, middle: CGPoint(x: 0.5, y: 0.5))
+            }
         }
-        detail.image = part.map { UIImage(cgImage: $0.image) }
-        detail.isHidden = part == nil
-        if let p = part?.part { place(p) }
+        canvas.show(image, detail: detail)
+        describe()
+    }
+
+    /// Lay the picture out anew.
+    private func fit(zoom: Double, middle: CGPoint) {
+        zoomScale = 1
+        picture.frame = CGRect(origin: .zero, size: geometry.fitted)
+        contentSize = geometry.fitted
+        centre()
+        if zoom > 1 {
+            zoomScale = zoom
+            let frame = geometry.frame(zoom: zoom, middle: middle)
+            contentOffset = CGPoint(x: -frame.minX, y: -frame.minY)
+        }
+        report()
     }
 
     /// A swipe to the right anywhere on the screen goes back since iPadOS 26. Here it paints, pans or moves a slider; the edge
@@ -90,6 +123,8 @@ final class LoupeUIView: UIScrollView, UIScrollViewDelegate, UIGestureRecognizer
             navigation = next as? UINavigationController
         }
         navigation?.interactiveContentPopGestureRecognizer?.isEnabled = window == nil
+        if window == nil { follow(false) }
+        editor.showsHDR = (window?.screen.potentialEDRHeadroom ?? 1) > 1
     }
     private weak var navigation: UINavigationController?
 
@@ -102,8 +137,8 @@ final class LoupeUIView: UIScrollView, UIScrollViewDelegate, UIGestureRecognizer
     private func inLoupe(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x - contentOffset.x, y: p.y - contentOffset.y) }
 
     /// Decides at each touch whether it is the tool's or pans.
-    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-        guard gesture === tool, !tool.isTracking else { return true }
+    private func takes(_ touch: UITouch) -> Bool {
+        guard !tool.isTracking else { return true }
         let isPencil = touch.type == .pencil
         // (the second finger of a pan)
         if !isPencil, panGestureRecognizer.numberOfTouches > 0, panGestureRecognizer.minimumNumberOfTouches == 1 { return false }
@@ -114,35 +149,38 @@ final class LoupeUIView: UIScrollView, UIScrollViewDelegate, UIGestureRecognizer
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        if aspect > 0, bounds.width > 0 {
-            var size = CGSize(width: bounds.width, height: bounds.width / aspect)
-            if size.height > bounds.height { size = CGSize(width: bounds.height * aspect, height: bounds.height) }
-            if size != fitted {
-                fitted = size
-                zoomScale = 1
-                picture.frame = CGRect(origin: .zero, size: size)
-                contentSize = size
-            }
+        if geometry.bounds != bounds.size, geometry.aspect > 0, bounds.width > 0 {
+            // The iPad was turned or the window resized: the same place of the photo stays in the middle.
+            let old = geometry, middle = old.middle(of: editor.frame)
+            geometry = LoupeGeometry(bounds: bounds.size, aspect: old.aspect)
+            fit(zoom: geometry.zoom(keeping: zoomScale, from: old), middle: middle)
         }
         centre()
         report()
-    }
-
-    /// `detail` lies in the picture's own coordinates, so it zooms along until the next one comes.
-    private func place(_ p: Part) {
-        detail.frame = CGRect(x: p.x * fitted.width, y: p.y * fitted.height, width: p.width * fitted.width, height: p.height * fitted.height)
+        percent.center = CGPoint(x: bounds.midX, y: bounds.minY + 28)
     }
 
     private func centre() {
-        contentInset = UIEdgeInsets(
+        let inset = UIEdgeInsets(
             top: max(0, (bounds.height - contentSize.height) / 2), left: max(0, (bounds.width - contentSize.width) / 2), bottom: 0, right: 0)
+        if contentInset != inset { contentInset = inset }
+    }
+
+    /// Where the picture is seen. While the system animates, that is not where it will be.
+    private var shown: CGRect {
+        if isAnimating || isZoomBouncing, let now = picture.layer.presentation(), let view = layer.presentation() {
+            return now.frame.offsetBy(dx: -view.bounds.minX, dy: -view.bounds.minY)
+        }
+        return picture.frame.offsetBy(dx: -contentOffset.x, dy: -contentOffset.y)
     }
 
     private func report() {
-        let shown = picture.frame.offsetBy(dx: -contentOffset.x, dy: -contentOffset.y)
+        let shown = shown
+        canvas.move(to: shown)
         if editor.frame != shown { editor.frame = shown }
         if editor.zoom != zoomScale { editor.zoom = zoomScale }
-        let pixels = CGSize(width: (bounds.width * traitCollection.displayScale).rounded(), height: (bounds.height * traitCollection.displayScale).rounded())
+        let scale = traitCollection.displayScale
+        let pixels = CGSize(width: (bounds.width * scale).rounded(), height: (bounds.height * scale).rounded())
         settle?.cancel()
         guard zoomScale > 1.01, shown.width > 0 else {
             editor.loupeChanged(pixels: pixels, visible: nil)
@@ -151,26 +189,62 @@ final class LoupeUIView: UIScrollView, UIScrollViewDelegate, UIGestureRecognizer
         // Only when the photo rests: while it moves, the last picture is drawn.
         settle = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(80))
-            guard let self, !Task.isCancelled else { return }
-            let seen = CGRect(origin: .zero, size: self.bounds.size).intersection(shown)
-            guard !seen.isNull else { return }
-            let part = Part(
-                x: (seen.minX - shown.minX) / shown.width, y: (seen.minY - shown.minY) / shown.height,
-                width: seen.width / shown.width, height: seen.height / shown.height)
-            self.editor.loupeChanged(pixels: pixels, visible: part)
+            guard let self, !Task.isCancelled, let part = geometry.part(of: self.shown) else { return }
+            editor.loupeChanged(pixels: pixels, visible: part)
         }
     }
 
+    /// `true`: draw every frame of an animation of the system's.
+    private func follow(_ on: Bool) {
+        isAnimating = on && isAnimating
+        guard on != (link != nil) else { return }
+        link?.invalidate()
+        link = on ? CADisplayLink(target: self, selector: #selector(tick)) : nil
+        link?.add(to: .main, forMode: .common)
+    }
+    @objc private func tick() { report() }
+
+    /// Of the photo's own pixels, 1 is actual size.
+    private var magnification: Double? {
+        guard let map = editor.map, geometry.fitted.width > 0 else { return nil }
+        return zoomScale / geometry.actualSize(native: map.nativeLongEdge(), displayScale: traitCollection.displayScale)
+    }
+
+    private func describe() {
+        accessibilityValue = failure ?? magnification.map { $0.formatted(.percent.precision(.fractionLength(0))) }
+    }
+
     func viewForZooming(in scrollView: UIScrollView) -> UIView? { picture }
-    func scrollViewDidZoom(_ scrollView: UIScrollView) { centre(); report() }
+    func scrollViewWillBeginZooming(_ scrollView: UIScrollView, with view: UIView?) { follow(true) }
+    func scrollViewDidZoom(_ scrollView: UIScrollView) {
+        centre()
+        report()
+        describe()
+        if let magnification, isZooming || isAnimating { percent.show(magnification) }
+    }
     func scrollViewDidScroll(_ scrollView: UIScrollView) { report() }
+    func scrollViewDidEndZooming(_ scrollView: UIScrollView, with view: UIView?, atScale scale: CGFloat) {
+        isAnimating = false
+        follow(false)
+        report()
+    }
+
+    override func accessibilityZoomIn(at point: CGPoint) -> Bool { accessibilityZoom(by: 2) }
+    override func accessibilityZoomOut(at point: CGPoint) -> Bool { accessibilityZoom(by: 0.5) }
+    private func accessibilityZoom(by factor: Double) -> Bool {
+        let zoom = (zoomScale * factor).clamped(to: 1...LoupeGeometry.maximumZoom)
+        guard zoom != zoomScale else { return false }
+        setZoomScale(zoom, animated: false)
+        return true
+    }
 
     /// Between fitting and 100 %, around the finger.
     @objc private func toggleZoom(_ tap: UITapGestureRecognizer) {
         guard !tool.isEnabled || editor.grabs?(inLoupe(tap.location(in: self))) == false else { return }
+        follow(true)
+        isAnimating = true
         guard zoomScale < 1.01, let map = editor.map else { return setZoomScale(1, animated: true) }
-        let long = max(fitted.width, fitted.height) * traitCollection.displayScale
-        let scale = min(maximumZoomScale, max(2, map.nativeLongEdge() / long))
+        let scale = geometry.closeUp(native: map.nativeLongEdge(), displayScale: traitCollection.displayScale)
         let at = tap.location(in: picture)
         let size = CGSize(width: bounds.width / scale, height: bounds.height / scale)
         zoom(to: CGRect(x: at.x - size.width / 2, y: at.y - size.height / 2, width: size.width, height: size.height), animated: true)
@@ -208,9 +282,48 @@ final class LoupeUIView: UIScrollView, UIScrollViewDelegate, UIGestureRecognizer
             pressure: pencil && touch.maximumPossibleForce > 0 ? Double(touch.force / touch.maximumPossibleForce) : nil,
             altitude: touch.altitudeAngle, azimuth: touch.azimuthAngle(in: self), roll: pencil ? touch.rollAngle : 0)
     }
+}
 
-    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
-        gesture === tool || other === tool
+/// The delegate of the tool's recognizer. Not the scroll view itself, which is the delegate of its own pan and pinch and has its
+/// own answers for those.
+private final class ToolRules: NSObject, UIGestureRecognizerDelegate {
+    private let takes: (UITouch) -> Bool
+    init(takes: @escaping (UITouch) -> Bool) { self.takes = takes }
+
+    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool { takes(touch) }
+    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+}
+
+/// Says how large the photo is while it is zoomed, for a moment.
+private final class ZoomBadge: UIVisualEffectView {
+    private let label = UILabel()
+    private var hiding: Task<Void, Never>?
+
+    init() {
+        super.init(effect: UIBlurEffect(style: .systemThinMaterialDark))
+        label.font = .monospacedDigitSystemFont(ofSize: UIFont.preferredFont(forTextStyle: .footnote).pointSize, weight: .semibold)
+        label.textColor = .white
+        label.textAlignment = .center
+        contentView.addSubview(label)
+        clipsToBounds = true
+        isUserInteractionEnabled = false
+        alpha = 0
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not in a storyboard") }
+
+    func show(_ magnification: Double) {
+        label.text = magnification.formatted(.percent.precision(.fractionLength(0)))
+        label.sizeToFit()
+        bounds.size = CGSize(width: label.bounds.width + 20, height: label.bounds.height + 10)
+        label.center = CGPoint(x: bounds.midX, y: bounds.midY)
+        layer.cornerRadius = bounds.height / 2
+        alpha = 1
+        hiding?.cancel()
+        hiding = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            if !Task.isCancelled { UIView.animate(withDuration: 0.25) { self?.alpha = 0 } }
+        }
     }
 }
 

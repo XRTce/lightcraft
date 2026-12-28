@@ -18,8 +18,6 @@ nonisolated extension Call {
     static func resetSection(_ name: String) -> Call { Call("develop.resetSection", ["section": JSON(name)]) }
     static func section(_ name: String, on: Bool) -> Call { Call("develop.sectionEnabled", ["section": JSON(name), "enabled": JSON(on)]) }
     static let autoFix = Call("develop.autoFix")
-    /// Edits of the active photo also change the other selected ones.
-    static func autoSync(_ on: Bool) -> Call { Call("develop.autoSync", ["on": JSON(on)]) }
     static func updateProcess(_ photos: [UInt64]) -> Call { Call("develop.updateProcess", ["ids": JSON(photos)]) }
 
     static func hdr(_ on: Bool) -> Call { Call("develop.hdr", ["enabled": JSON(on)]) }

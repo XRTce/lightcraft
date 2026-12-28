@@ -6,7 +6,7 @@
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use lightcraft_engine::catalog::{MediaKind, Photo, PhotoId};
+use lightcraft_engine::catalog::{Catalog, MediaKind, Photo, PhotoId};
 use lightcraft_engine::{Session, memory, undo_label_text};
 use serde_json::{Value, json};
 
@@ -15,6 +15,7 @@ mod changes;
 mod curve;
 mod develop;
 mod export;
+mod facets;
 mod import;
 mod info;
 mod library;
@@ -26,7 +27,9 @@ mod proof;
 mod segment;
 mod server;
 mod storage;
+mod surface;
 mod tasks;
+mod videos;
 mod view;
 
 pub use backup::{BackupInfo, BackupSummary, RestoreSummary, backup_info};
@@ -34,18 +37,20 @@ pub use changes::{ChangeListener, Changes};
 pub use curve::point_curve;
 pub use develop::{Develop, DevelopControl, EditHistory, FilmChoices, SliderTrack, film_choices};
 pub use export::{ExportFailure, ExportSample, ExportSummary};
+pub use facets::FacetValue;
 pub use import::{Candidate, CandidateState, ImportFailure, ImportReview, ImportSummary};
 pub use info::{InfoField, InfoKeyword, PhotoInfo, Place};
 pub use library::set_library_aside;
 pub use look::{Look, PresetGroups};
-pub use output::name_example;
+pub use output::{Slide, SlideMotion, name_example, slide_motion};
 pub use people::Person;
 pub use proof::{ProofProfile, SoftProof};
 pub use segment::{Coverage, FoundKind};
 pub use server::{PhotoServer, ServerAlbum, ServerError, ServerPage, ServerPhoto};
 pub use storage::DrivePhoto;
+pub use surface::{Frame, FrameSource, ViewFrame};
 pub use tasks::{BackgroundTask, Pace, TaskUnit};
-pub use view::{Overlay, Part, PhotoMap, PhotoSpace, Position, RenderedView, ViewRequest};
+pub use view::{MaskView, Overlay, Part, PhotoMap, PhotoSpace, Position, RenderedView, ViewRequest};
 
 uniffi::setup_scaffolding!();
 
@@ -90,6 +95,10 @@ pub struct GridPhoto {
     pub label: Option<String>,
     /// `YYYY-MM-DDThh:mm:ss`, local time of the camera.
     pub captured: Option<String>,
+    /// In a stack, open or closed.
+    pub stacked: bool,
+    /// The burst of look-alike shots culling found it in.
+    pub burst: Option<u32>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
@@ -100,7 +109,7 @@ pub enum Flag {
 }
 
 impl GridPhoto {
-    fn of(p: &Photo) -> Self {
+    fn of(p: &Photo, catalog: &Catalog) -> Self {
         Self {
             id: p.id.0,
             name: p.copy_name.clone().unwrap_or_else(|| p.file_name.clone()),
@@ -117,6 +126,8 @@ impl GridPhoto {
             },
             label: p.label.map(develop::id_of),
             captured: p.captured.clone(),
+            stacked: catalog.stack_of(p.id).is_some(),
+            burst: p.analysis.and_then(|a| a.group),
         }
     }
 }
@@ -137,6 +148,7 @@ struct Watch {
 
 impl Core {
     fn new(session: Session) -> Arc<Self> {
+        surface::offer_device();
         Arc::new(Self { session: Mutex::new(session), watch: Mutex::new(None) })
     }
 
@@ -174,7 +186,16 @@ impl Core {
 
     fn run(&self, command: &str, params: &Value) -> Result<Value, CoreError> {
         // (a failed command can have changed something before it failed)
-        self.change(|s| (s.execute(command, params), None)).map_err(|e| CoreError::Command(e.to_string()))
+        self.change(|s| {
+            let done = library::execute(s, command, params);
+            let kept = if command.starts_with("crop.customAspect.") || command.starts_with("crop.builtinAspect.") {
+                library::save_aspects(s)
+            } else {
+                Ok(())
+            };
+            (done.and_then(|v| kept.map(|()| v)), None)
+        })
+        .map_err(|e| CoreError::Command(e.to_string()))
     }
 
     fn lock(&self) -> MutexGuard<'_, Session> {
@@ -277,7 +298,7 @@ impl Core {
     pub fn grid(&self) -> Vec<GridPhoto> {
         let mut s = self.lock();
         let (_, ids) = s.visible_shared();
-        ids.iter().filter_map(|id| s.catalog.photo(*id)).map(|p| GridPhoto::of(p)).collect()
+        ids.iter().filter_map(|id| s.catalog.photo(*id)).map(|p| GridPhoto::of(p, &s.catalog)).collect()
     }
 
     /// A photo's thumbnail with its current edits, from the thumbnail cache when it has one.
@@ -310,3 +331,5 @@ mod tests;
 mod tests_data;
 #[cfg(test)]
 mod tests_edit;
+#[cfg(test)]
+mod tests_inout;

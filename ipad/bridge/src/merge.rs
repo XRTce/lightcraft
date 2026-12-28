@@ -11,8 +11,11 @@ use serde_json::Value;
 
 use crate::{Core, CoreError, Pixels};
 
-/// What one decoded frame takes, per pixel: 3 channels of 32-bit float, and working space.
-const BYTES_PER_PIXEL: u64 = 13;
+/// What one decoded frame takes, per pixel: 3 channels of 32-bit float, and working space. Measured with
+/// `tests/merge_memory.rs` at 12, 24 and 45 megapixels.
+const BYTES_PER_PIXEL: u64 = 14;
+/// What a merge takes at any size.
+const WORKING_SPACE: u64 = 200_000_000;
 
 fn failed(e: EngineError) -> CoreError {
     CoreError::Command(e.to_string())
@@ -23,7 +26,7 @@ fn check_memory(job: &MergeJob, available: u64) -> Result<(), CoreError> {
     let pixels: u64 = job.sizes.iter().flatten().map(|s| s.width as u64 * s.height as u64).sum();
     let largest = job.sizes.iter().flatten().map(|s| s.width as u64 * s.height as u64).max().unwrap_or(0);
     // (the sources, and the result being put together)
-    let needs = (pixels + largest) * BYTES_PER_PIXEL;
+    let needs = (pixels + largest) * BYTES_PER_PIXEL + WORKING_SPACE;
     if available > 0 && needs > available {
         let gb = |b: u64| b as f64 / 1e9;
         return Err(CoreError::Command(format!(

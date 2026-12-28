@@ -12,7 +12,7 @@ final class StrokeCanvas: StrokeDrawing {
 
     func begin(radius: Double, feather: Double, erases: Bool, frame: CGRect) {
         clear()
-        view.begin(radius: radius, core: 1 - feather / 100, color: erases ? .white : UIColor(hex: MaskTint.current), frame: frame)
+        view.begin(radius: radius, core: 1 - feather / 100, color: erases ? .white : UIColor(hex: SelectionDisplay.kept.color), frame: frame)
     }
 
     func draw(_ dabs: ArraySlice<StrokeRecorder.Dab>, predicted: [StrokeRecorder.Dab]) { view.draw(dabs, predicted: predicted) }
@@ -114,6 +114,13 @@ final class StrokeUIView: UIView {
         }
         if inPiece > 48 { newPiece() }
     }
+
+    /// What the next frame has to draw anew.
+    var pointsInChangingPieces: Int { [piece, corePiece].reduce(0) { sum, path in
+        var count = 0
+        path.cgPath.applyWithBlock { _ in count += 1 }
+        return sum + count
+    } }
 
     private func newPiece() {
         (piece, corePiece, inPiece) = (UIBezierPath(), UIBezierPath(), 0)

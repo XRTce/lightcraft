@@ -19,14 +19,15 @@ final class Router {
 struct ShellView: View {
     @Environment(LibraryModel.self) private var library
     @State private var router = Router()
+    @Namespace private var zoom
 
     var body: some View {
         NavigationSplitView(columnVisibility: $router.sidebar) {
             SidebarView()
         } detail: {
             NavigationStack(path: $router.path) {
-                LibraryView()
-                    .navigationDestination(for: UInt64.self) { EditorView(photo: $0, library: library) }
+                LibraryView(zoom: zoom)
+                    .navigationDestination(for: UInt64.self) { EditorView(photo: $0, library: library).zoomsFromGrid(in: zoom) }
             }
         }
         .outputsPhotos(router)

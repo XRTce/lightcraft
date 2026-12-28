@@ -69,9 +69,9 @@ struct EditorTests {
         try await wait("both sharp parts arrive") { editor.beforeDetail != nil && editor.detail != nil }
         let before = try #require(editor.beforeDetail), after = try #require(editor.detail)
         #expect(before.part == after.part)
-        #expect(before.image.width == after.image.width && before.image.height == after.image.height)
+        #expect(CGSize(width: before.image.width, height: before.image.height) == after.image.size)
         // (both fill the same frame on screen; rounding may differ by a pixel)
-        #expect(abs((editor.before?.width ?? 0) - (editor.picture?.width ?? 0)) <= 1)
+        #expect(abs(Double(editor.before?.width ?? 0) - Double(editor.picture?.size.width ?? 0)) <= 1)
     }
 
     /// What the engine writes for an edit must be what the app reads, or the whole panel stops following.

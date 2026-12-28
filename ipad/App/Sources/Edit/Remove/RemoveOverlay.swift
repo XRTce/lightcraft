@@ -57,12 +57,10 @@ struct RemoveOverlay: View {
                     }
                     .stroke(.white.opacity(0.7), style: StrokeStyle(lineWidth: 1, dash: [3, 4]))
                 }
-                SpotMark(points: source, radius: places.radius).stroke(.white, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])).shadow(color: .black, radius: 1)
+                SpotMark(points: source, radius: places.radius, color: .white, dashed: true)
                 if let b = source.first { Image(systemName: "arrow.up.and.down.and.arrow.left.and.right").font(.caption.bold()).foregroundStyle(.white).shadow(radius: 2).position(b) }
             }
-            SpotMark(points: places.target, radius: places.radius)
-                .stroke(isOn ? Color.accentColor : .white.opacity(0.85), lineWidth: isOn ? 2 : 1.2)
-                .shadow(color: .black, radius: 1)
+            SpotMark(points: places.target, radius: places.radius, color: isOn ? .accentColor : .white.opacity(0.85), width: isOn ? 2 : 1.2)
                 .accessibilityElement()
                 .accessibilityLabel("Spot \(index + 1)")
                 .accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
@@ -73,8 +71,7 @@ struct RemoveOverlay: View {
     private var eyes: some View {
         ForEach(tool.eyes.indices, id: \.self) { index in
             if let place = tool.place(ofEye: index) {
-                SpotMark(points: [place.at], radius: place.radius).stroke(index == tool.eye ? Color.accentColor : .white, lineWidth: 1.5)
-                    .shadow(color: .black, radius: 1)
+                SpotMark(points: [place.at], radius: place.radius, color: index == tool.eye ? .accentColor : .white)
                     .accessibilityElement()
                     .accessibilityLabel("Eye \(index + 1)")
                     .accessibilityAction { tool.eye = index }
@@ -83,17 +80,33 @@ struct RemoveOverlay: View {
     }
 }
 
-/// The outline of a round or painted spot.
-private nonisolated struct SpotMark: Shape {
+/// The outline of a round or painted spot. A painted one is a wide line with a narrower one taken out of it, so a stroke that
+/// crosses itself still has one outline.
+private struct SpotMark: View {
     let points: [CGPoint]
     let radius: Double
+    let color: Color
+    var width = 1.5
+    var dashed = false
 
-    func path(in rect: CGRect) -> Path {
-        guard let first = points.first else { return Path() }
+    var body: some View {
         let radius = max(radius, 5)
-        guard points.count > 1 else { return Path(ellipseIn: CGRect(x: first.x - radius, y: first.y - radius, width: radius * 2, height: radius * 2)) }
-        var line = Path()
-        line.addLines(points)
-        return line.strokedPath(StrokeStyle(lineWidth: radius * 2, lineCap: .round, lineJoin: .round)).union(Path())
+        if points.count > 1 {
+            ZStack {
+                line(radius * 2 + width).foregroundStyle(color)
+                line(max(radius * 2 - width, 1)).blendMode(.destinationOut)
+            }
+            .compositingGroup()
+            // (a line of its own has no dashes: the source is fainter instead)
+            .opacity(dashed ? 0.6 : 1)
+            .shadow(color: .black, radius: 1)
+        } else if let p = points.first {
+            Circle().stroke(color, style: StrokeStyle(lineWidth: width, dash: dashed ? [5, 4] : []))
+                .frame(width: radius * 2, height: radius * 2).position(p).shadow(color: .black, radius: 1)
+        }
+    }
+
+    private func line(_ width: Double) -> some View {
+        Path { $0.addLines(points) }.stroke(style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
     }
 }

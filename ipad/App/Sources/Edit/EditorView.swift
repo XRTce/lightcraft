@@ -25,25 +25,39 @@ struct EditorView: View {
             dragging: library.isDragging)
     }
 
+    /// The engine edits photos only: a video is played, and cut into new files.
+    private var video: GridPhoto? {
+        let shown = editor.photo ?? photo
+        return library.photos.first { $0.id == shown && $0.video }
+    }
+
     var body: some View {
         GeometryReader { window in
-            let wide = window.size.width > 700
-            let layout = wide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
-            layout {
+            // (beside each other only where the photo and its marks keep enough room: not on an iPad mini held upright)
+            let wide = window.size.width > 800
+            if let video {
                 VStack(spacing: 0) {
-                    comparison
+                    VideoStage(photo: video).frame(maxWidth: .infinity, maxHeight: .infinity)
                     FilmstripView(editor: editor)
                 }
-                ToolPanel(editor: editor)
-                    .frame(width: wide ? 340 : nil, height: wide ? nil : window.size.height * 0.46)
-                ToolRail(editor: editor, vertical: wide)
+            } else {
+                let layout = wide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+                layout {
+                    VStack(spacing: 0) {
+                        comparison
+                        FilmstripView(editor: editor)
+                    }
+                    ToolPanel(editor: editor)
+                        .frame(width: wide ? 340 : nil, height: wide ? nil : window.size.height * 0.46)
+                    ToolRail(editor: editor, vertical: wide)
+                }
             }
         }
         .background(Design.surround)
         .environment(\.colorScheme, .dark)
         .environment(editor)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { EditorToolbar(editor: editor) }
+        .toolbar { EditorToolbar(editor: editor, isVideo: video != nil) }
         // (the bar lies on the dark editor, whatever the rest of the app is)
         .toolbarColorScheme(.dark, for: .navigationBar)
         .task(id: photo) { editor.show(photo) }
@@ -153,18 +167,22 @@ private struct ToolRail: View {
 
 private struct EditorToolbar: ToolbarContent {
     let editor: EditorModel
+    /// Videos have no edits to undo, compare or proof.
+    let isVideo: Bool
     private var library: LibraryModel { editor.library }
 
     var body: some ToolbarContent {
-        ToolbarItemGroup(placement: .primaryAction) {
-            Button("Undo", systemImage: "arrow.uturn.backward") { library.run(.undo) }
-                .disabled(library.history.undo == nil)
-            Button("Redo", systemImage: "arrow.uturn.forward") { library.run(.redo) }
-                .disabled(library.history.redo == nil)
+        if !isVideo {
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button("Undo", systemImage: "arrow.uturn.backward") { library.run(.undo) }
+                    .disabled(library.history.undo == nil)
+                Button("Redo", systemImage: "arrow.uturn.forward") { library.run(.redo) }
+                    .disabled(library.history.redo == nil)
+            }
+            ToolbarSpacer(.fixed, placement: .primaryAction)
+            ToolbarItem(placement: .primaryAction) { BeforeButton(editor: editor) }
+            ToolbarItem(placement: .primaryAction) { ViewMenu(editor: editor) }
         }
-        ToolbarSpacer(.fixed, placement: .primaryAction)
-        ToolbarItem(placement: .primaryAction) { BeforeButton(editor: editor) }
-        ToolbarItem(placement: .primaryAction) { ViewMenu(editor: editor) }
         ToolbarItem(placement: .primaryAction) { ExportButton(photos: editor.photo.map { [$0] } ?? []) }
     }
 }

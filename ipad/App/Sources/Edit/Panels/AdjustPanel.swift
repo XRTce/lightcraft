@@ -71,7 +71,7 @@ private struct AdjustActions: View {
                 }
                 if library.state.selection.ids.count > 1 {
                     Section {
-                        Toggle("Auto Sync Selected Photos", systemImage: "arrow.triangle.2.circlepath", isOn: Binding { develop.autoSync } set: { library.run(.autoSync($0)) })
+                        Toggle("Edit Together", systemImage: "slider.horizontal.2.square.on.square", isOn: Binding { develop.autoSync } set: { library.run(.autoSync($0)) })
                     }
                 }
                 Section {
@@ -105,7 +105,7 @@ private struct AdjustNotices: View {
         let others = library.state.selection.ids.count - 1
         VStack(spacing: 8) {
             if develop.autoSync, others > 0 {
-                notice("Edits also change \(others) other selected photos.", "arrow.triangle.2.circlepath", action: "Stop") { library.run(.autoSync(false)) }
+                notice("Edits also change \(others) other selected photos.", "slider.horizontal.2.square.on.square", action: "Stop") { library.run(.autoSync(false)) }
                     .accessibilityIdentifier("auto-sync-notice")
             }
             if develop.outdatedProcess {

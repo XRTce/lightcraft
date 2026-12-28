@@ -32,6 +32,12 @@ struct SortMenu: View {
                 Label("Descending", systemImage: "arrow.down").tag(false)
             }
             .pickerStyle(.inline)
+            if let album = library.ordinaryAlbum, sort.key != "custom" {
+                Button("Use This Order as Custom Order", systemImage: "list.number") {
+                    library.run(.setOrder(library.photos.map(\.id), ofAlbum: album))
+                    library.run(.sort(key: "custom"))
+                }
+            }
             if sort.key == "random" { Button("Shuffle Again", systemImage: "shuffle") { library.run(.shuffle) } }
             Picker("Date Headers", selection: Binding { sort.group } set: { library.run(.sort(group: $0)) }) {
                 Text("Automatic").tag("auto")
