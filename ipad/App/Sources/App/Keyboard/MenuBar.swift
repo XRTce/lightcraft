@@ -19,11 +19,17 @@ struct AppMenus: Commands {
             MenuItems(.edit, router, library, in: 2..<Int.max)
         }
         CommandGroup(replacing: .textEditing) {}
-        CommandGroup(replacing: .sidebar) { MenuItems(.view, router, library) }
         CommandMenu("Photo") {
             MenuItems(.photo, router, library)
+            Divider()
+            MenuItems(.rating, router, library)
         }
-        CommandMenu("Rating") { MenuItems(.rating, router, library) }
+        CommandGroup(replacing: .sidebar) { MenuItems(.view, router, library) }
+        CommandMenu("Go") {
+            MenuItems(.go, router, library)
+            Divider()
+            AlbumItems(albums: library.albums) { id in router?.act(.source(.album(id)), library) }.disabled(router?.canLeave != true)
+        }
         CommandMenu("Tools") { MenuItems(.tools, router, library) }
         CommandGroup(replacing: .help) { MenuItems(.help, router, library) }
     }
@@ -41,15 +47,36 @@ private struct MenuItems: View {
         self.library = library
     }
 
-    var body: some View {
-        ForEach(items, id: \.id) { item in
-            let isOn = router?.allows(item, library) ?? false
-            if Shortcut.startsGroup.contains(item.id) { Divider() }
-            Button { router?.run(item, library) } label: { title(item) }
-                // (two commands can have one key, in different places: only the one that makes sense gets it)
-                .keyboardShortcut(isOn && item.id != Shortcut.find ? Keys(item.keys)?.shortcut : nil)
-                .disabled(!isOn)
+    /// Items one after another that belong in the same menu within this one.
+    private struct Block: Identifiable { let id: String; let menu: Int?; var items: [Shortcut] }
+    private var blocks: [Block] {
+        items.reduce(into: []) { blocks, item in
+            let menu = Shortcut.submenus.firstIndex { $0.ids.contains(item.id) }
+            if menu != nil, let at = blocks.indices.last, blocks[at].menu == menu { blocks[at].items.append(item) } else {
+                blocks.append(Block(id: item.id, menu: menu, items: [item]))
+            }
         }
+    }
+
+    var body: some View {
+        ForEach(blocks) { block in
+            if Shortcut.startsGroup.contains(block.id) { Divider() }
+            if let menu = block.menu {
+                Menu(Shortcut.submenus[menu].title, systemImage: Shortcut.submenus[menu].symbol) { ForEach(block.items, id: \.id, content: button) }
+            } else if let item = block.items.first {
+                button(item)
+            }
+        }
+    }
+
+    private func button(_ item: Shortcut) -> some View {
+        let isOn = router?.allows(item, library) ?? false
+        // (going through photos has the arrows itself)
+        let hasKey = isOn && item.id != Shortcut.find && !(router?.cull != nil && item.scope == .photo)
+        return Button { router?.run(item, library) } label: { title(item) }
+            // (two commands can have one key, in different places: only the one that makes sense gets it)
+            .keyboardShortcut(hasKey ? Keys(item.keys)?.shortcut : nil)
+            .disabled(!isOn)
     }
 
     private func title(_ item: Shortcut) -> Text {
@@ -57,6 +84,22 @@ private struct MenuItems: View {
         case "edit.undo": library.history.undo.map { Text("Undo \($0)") } ?? Text("Undo")
         case "edit.redo": library.history.redo.map { Text("Redo \($0)") } ?? Text("Redo")
         default: item.title.map { Text($0) } ?? Text(verbatim: "")
+        }
+    }
+}
+
+/// The albums as in the sidebar, folders as menus of their own.
+private struct AlbumItems: View {
+    let albums: [Album]
+    let show: (UInt64) -> Void
+
+    var body: some View {
+        ForEach(albums) { album in
+            if album.folder {
+                Menu(album.name, systemImage: "folder") { AnyView(AlbumItems(albums: album.children, show: show)) }
+            } else {
+                Button(album.name, systemImage: album.smart == true ? "gearshape" : "rectangle.stack") { show(album.id) }
+            }
         }
     }
 }

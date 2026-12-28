@@ -1,13 +1,13 @@
 import SwiftUI
 
 /// The menus of the menu bar that hold our own commands.
-nonisolated enum MenuPlace: String, CaseIterable, Sendable { case app, file, edit, photo, rating, view, tools, help }
+nonisolated enum MenuPlace: String, CaseIterable, Sendable { case app, file, edit, photo, rating, view, go, tools, help }
 
 /// What a key or menu item does in a window (``Router/act(_:library:)``). Everything that is a plain engine command is a ``Call``.
 nonisolated enum MenuAct: Hashable, Sendable {
     case undo, redo, copy, paste, selectAll, deselectAll, selectOnlyActive, chooseSettings
-    case importPhotos, export, exportAgain, print, slideshow, merge(MergeKind)
-    case newAlbum, newFolder, newSmartAlbum, find, filter, toggleFilter, autoSync, target, rename
+    case importPhotos, importFromPhotos, importFromCamera, export, exportAgain, print, slideshow, merge(MergeKind)
+    case newAlbum, newFolder, newSmartAlbum, find, filter, toggleFilter, autoSync, target, rename, newLibraryWindow, source(PhotoSource)
     case grid, editPhoto, cull, compare, survey, step(Int), newWindow, sidebar, filmstrip, info, keywords
     case place(Router.Place), tool(EditTool), section(String), mask(MaskKind), whiteBalance, upright
     case before, sideBySide, split, clipping, maskTint, cropGuide, visualizeSpots, lockAspect, turnCrop
@@ -19,7 +19,9 @@ nonisolated enum ZoomStep: Hashable, Sendable { case fit, full, toggle, closer, 
 
 /// Where a command makes sense. Outside, its menu item is grey and its key free for another.
 nonisolated enum MenuScope: Sendable {
-    case always, photos, selection, several, editor, grid, album, undo, redo, clipboard
+    /// `photo`: one is shown large, in the editor or while going through photos. `browsing`: the window can show other photos.
+    /// `elsewhere`: it shows something else than the grid.
+    case always, browsing, elsewhere, photos, selection, several, editor, photo, grid, album, undo, redo, clipboard
     /// In the editor, but not in the tool that has the key for itself.
     case selectionOutside(EditTool), gridSelection, inTool(EditTool), brushing
 }
@@ -67,7 +69,7 @@ nonisolated struct Shortcut: Sendable {
 }
 
 nonisolated extension Shortcut {
-    static let all: [Shortcut] = app + file + edit + photo + rating + view + tools + help + secondKeys + elsewhere
+    static let all: [Shortcut] = app + file + edit + photo + rating + view + go + tools + help + secondKeys + elsewhere
 
     static let find = "view.focusSearch"
 
@@ -77,20 +79,42 @@ nonisolated extension Shortcut {
 
     /// Items with a line above them.
     static let startsGroup: Set<String> = [
-        "view.secondWindow", "file.addPhotos", "dialog.print", "photo.saveMetadataToFile", "library.selectAll", "view.focusSearch", "photo.copyMetadata",
+        "file.addPhotos", "dialog.export", "source.all", "view.people", "dialog.print", "photo.saveMetadataToFile", "library.selectAll", "view.focusSearch", "photo.copyMetadata",
         "version.create", "photo.rotateLeft", "stack.group", "album.moveEarlier", "dialog.mergeHdr", "photo.delete", "photo.rate0", "photo.decreaseRating",
         "photo.labelRed", "panel.keywords", "view.slideshow", "view.filterBar", "panel.info", "view.showOriginal", "view.zoomFit", "view.thumbSizeUp",
         "tool.brush", "section.light", "develop.focusNextControl", "view.maskOverlay",
     ]
 
+    /// Menus within a menu, by the commands in them.
+    static let submenus: [(title: LocalizedStringResource, symbol: String, ids: Set<String>)] = [
+        ("Flag", "flag", ["photo.pick", "photo.reject", "photo.unflag", "photo.cycleFlag", "photo.increaseFlag", "photo.decreaseFlag"]),
+        ("Rating", "star", Set((0...5).map { "photo.rate\($0)" } + ["photo.decreaseRating", "photo.increaseRating"])),
+        ("Color Label", "circle.hexagongrid", ["photo.labelRed", "photo.labelYellow", "photo.labelGreen", "photo.labelBlue", "photo.labelPurple", "photo.labelNone"]),
+        ("Keywords", "tag", ["panel.keywords", "keyword.toggleShortcut", "keyword.nextSet", "keyword.previousSet"]),
+        ("Stack", "square.stack.3d.up", ["stack.group", "stack.ungroup", "stack.toggle", "stack.setTop"]),
+        ("Merge", "square.3.layers.3d.down.forward", ["dialog.mergeHdr", "dialog.mergePanorama", "dialog.mergeHdrPanorama"]),
+        ("Thumbnail Size", "photo.on.rectangle", ["view.thumbSizeUp", "view.thumbSizeDown"]),
+        ("Zoom", "plus.magnifyingglass", ["view.zoomFit", "view.zoom100", "view.zoomToggle", "view.zoomIn", "view.zoomOut"]),
+        ("Before and After", "square.split.2x1", ["view.showOriginal", "view.beforeAfter", "view.beforeAfterSplit"]),
+        ("Panel Sections", "slider.horizontal.3", ["section.light", "section.color", "section.effects", "section.detail", "section.optics", "section.lensBlur"]),
+        ("Sliders", "slider.horizontal.below.rectangle", [
+            "develop.focusNextControl", "develop.focusPreviousControl", "develop.nudgeFocused", "develop.decreaseFocused", "develop.increaseFocusedLarge",
+            "develop.decreaseFocusedLarge",
+        ]),
+        ("Brush", "paintbrush.pointed", ["brush.smaller", "brush.larger", "brush.featherLess", "brush.featherMore"]),
+    ]
+
     static let app: [Shortcut] = [.item("app.settings", "", .app, "Settings…", .always, .settings)]
 
     static let file: [Shortcut] = [
-        .item("dialog.newAlbum", "Cmd+N", .file, "New Album…", .always, .newAlbum),
-        .item("dialog.newFolder", "Cmd+Shift+N", .file, "New Album Folder…", .always, .newFolder),
-        .item("dialog.newSmartAlbum", "Cmd+Alt+N", .file, "New Smart Album from Filter…", .always, .newSmartAlbum),
+        .item("dialog.newAlbum", "Cmd+N", .file, "New Album…", .browsing, .newAlbum),
+        .item("dialog.newFolder", "Cmd+Shift+N", .file, "New Album Folder…", .browsing, .newFolder),
+        .item("dialog.newSmartAlbum", "Cmd+Alt+N", .file, "New Smart Album from Filter…", .browsing, .newSmartAlbum),
         .item("view.secondWindow", "Cmd+F11", .file, "Open Photo in New Window", .selection, .newWindow),
-        .item("file.addPhotos", "Cmd+Shift+I", .file, "Import Photos…", .always, .importPhotos),
+        .item("window.new", "", .file, "New Window", .always, .newLibraryWindow),
+        .item("file.addPhotos", "Cmd+Shift+I", .file, "Import Photos…", .browsing, .importPhotos),
+        .item("import.photos", "", .file, "Import from the Photos App…", .browsing, .importFromPhotos),
+        .item("import.camera", "", .file, "Import from a Camera…", .browsing, .importFromCamera),
         .item("dialog.export", "", .file, "Export…", .selection, .export),
         .item("app.exportPrevious", "Cmd+Alt+Shift+E", .file, "Export with Last Settings", .selection, .exportAgain),
         .item("dialog.print", "Cmd+P", .file, "Print…", .selection, .print),
@@ -165,18 +189,16 @@ nonisolated extension Shortcut {
     ]
 
     static let view: [Shortcut] = [
-        .item("view.gridToggle", "G", .view, "Photo Grid", .always, .grid),
-        .item("view.people", "", .view, "People", .always, .place(.people)),
-        .item("view.map", "Cmd+Alt+3", .view, "Map", .always, .place(.map)),
+        .item("view.gridToggle", "G", .view, "Photo Grid", .elsewhere, .grid),
         .item("view.detail", "D", .view, "Edit Photo", .selection, .editPhoto),
         .item("view.fullScreenPreview", "F", .view, "Go Through Photos", .photos, .cull),
         .item("view.compare", "Shift+C", .view, "Compare", .photos, .compare),
         .item("view.survey", "N", .view, "Compare All Selected", .several, .survey),
         .item("view.slideshow", "Cmd+Alt+Enter", .view, "Slideshow", .photos, .slideshow),
         .item("view.filterBar", "Shift+F", .view, "Filter…", .grid, .filter),
-        .item("library.toggleFilters", "Cmd+L", .view, "Filter On or Off", .always, .toggleFilter),
+        .item("library.toggleFilters", "Cmd+L", .view, "Filter On or Off", .browsing, .toggleFilter),
         .item("panel.info", "I", .view, "Info", .always, .info),
-        .item("view.leftPanel", "Cmd+Shift+L", .view, "Sidebar", .always, .sidebar),
+        .item("view.leftPanel", "Cmd+Shift+L", .view, "Sidebar", .browsing, .sidebar),
         .item("view.filmstrip", "/", .view, "Filmstrip", .editor, .filmstrip),
         .item("view.showOriginal", "\\", .view, "Show Before", .editor, .before),
         .item("view.beforeAfter", "Y", .view, "Before and After Side by Side", .editor, .sideBySide),
@@ -189,6 +211,19 @@ nonisolated extension Shortcut {
         .item("view.zoomOut", "Cmd+-", .view, "Zoom Out", .editor, .zoom(.wider)),
         .item("view.thumbSizeUp", "=", .view, "Larger Thumbnails", .grid, .thumbnails(1)),
         .item("view.thumbSizeDown", "-", .view, "Smaller Thumbnails", .grid, .thumbnails(-1)),
+    ]
+
+    /// The albums follow these.
+    static let go: [Shortcut] = [
+        .item("library.previous", "Left", .go, "Previous Photo", .photo, .step(-1)),
+        .item("library.next", "Right", .go, "Next Photo", .photo, .step(1)),
+        .item("source.all", "", .go, "All Photos", .browsing, .source(.all)),
+        .item("source.recentlyAdded", "", .go, "Recently Added", .browsing, .source(.recentlyAdded)),
+        .item("source.picks", "", .go, "Picks", .browsing, .source(.picks)),
+        .item("source.missing", "", .go, "Originals Not Found", .browsing, .source(.missing)),
+        .item("source.recentlyDeleted", "", .go, "Recently Deleted", .browsing, .source(.recentlyDeleted)),
+        .item("view.people", "", .go, "People", .browsing, .place(.people)),
+        .item("view.map", "Cmd+Alt+3", .go, "Map", .browsing, .place(.map)),
     ]
 
     static let tools: [Shortcut] = [
@@ -249,8 +284,6 @@ nonisolated extension Shortcut {
         Shortcut("view.thumbSizeUp", "Plus", .key(.grid, .act(.thumbnails(1)))),
         // (where = needs Shift, as on a German keyboard)
         Shortcut("develop.nudgeFocused", "Plus", .key(.editor, .act(.nudge(1)))),
-        Shortcut("library.previous", "Left", .key(.editor, .act(.step(-1)))),
-        Shortcut("library.next", "Right", .key(.editor, .act(.step(1)))),
         Shortcut("photo.flag", "Shift+X", .key(.selection, .call(.flag("reject", advance: true)))),
         Shortcut("photo.flag", "Shift+Z", .key(.selection, .call(.flag("pick", advance: true)))),
         Shortcut("photo.flag", "Shift+U", .key(.selection, .call(.flag("none", advance: true)))),

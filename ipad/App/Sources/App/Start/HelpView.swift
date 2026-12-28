@@ -108,6 +108,7 @@ private extension MenuPlace {
         case .edit: "Edit"
         case .photo: "Photo"
         case .rating: "Rating"
+        case .go: "Go"
         case .view: "View"
         case .tools: "Tools"
         case .help: "Help"

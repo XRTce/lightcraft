@@ -22,7 +22,7 @@ extension Router {
     private func allowsWhileCulling(_ item: Shortcut) -> Bool {
         switch item.work {
         case .call: true
-        case .act(let act): [.undo, .redo, .copy, .paste, .target].contains(act)
+        case .act(let act): [.undo, .redo, .copy, .paste, .target, .grid, .step(1), .step(-1), .newLibraryWindow].contains(act)
         case nil: false
         }
     }
@@ -32,10 +32,13 @@ extension Router {
         let isGrid = editor == nil && place == .photos && !isPhotoWindow
         switch scope {
         case .always: return true
+        case .browsing: return !isPhotoWindow
+        case .elsewhere: return !isGrid || culling != nil
         case .photos: return !library.photos.isEmpty
         case .selection: return place == .photos && !selection.ids.isEmpty
         case .several: return place == .photos && selection.ids.count > 1
         case .editor: return editor != nil
+        case .photo: return editor != nil || cull != nil
         case .grid: return isGrid
         case .gridSelection: return isGrid && !selection.ids.isEmpty
         case .album: return isGrid && library.ordinaryAlbum != nil && !selection.ids.isEmpty
@@ -117,6 +120,8 @@ extension Router {
         case .chooseSettings: request = .chooseSettings
 
         case .importPhotos: showGrid(); request = .importPhotos
+        case .importFromPhotos: showGrid(); request = .importFromPhotos
+        case .importFromCamera: showGrid(); request = .importFromCamera
         case .export: if !chosen.isEmpty { output = .export(chosen) }
         case .exportAgain: exportAgain(chosen)
         case .print: if !chosen.isEmpty { output = .print(chosen) }
@@ -137,9 +142,12 @@ extension Router {
             say(library.isAutoSyncing ? String(localized: "Edits now change all selected photos") : String(localized: "Edits change one photo again"))
         case .target: library.toggleTarget(cull.map { [$0.current] })
         case .rename: request = .rename
-        case .grid: if isPhotoWindow { closeWindow() } else { showGrid() }
+        case .grid: 
+            if culling != nil { culling = nil } else if isPhotoWindow { closeWindow() } else { showGrid() }
         case .place(let wanted): if !isPhotoWindow { path = []; place = wanted }
         case .editPhoto: if editor == nil, let photo { edit(photo) }
+        case .source(let source): showGrid(); library.run(.show(source))
+        case .newLibraryWindow: UIApplication.shared.activateSceneSession(for: UISceneSessionActivationRequest())
         case .newWindow: if let photo { openPhoto(photo) }
         case .cull: if let photo { culling = CullStart(photos: [library.photos.contains { $0.id == photo } ? photo : library.photos.first?.id ?? photo]) }
         case .compare:
@@ -149,7 +157,7 @@ extension Router {
             guard library.photos.indices.contains(other) else { return }
             culling = CullStart(photos: chosen.count > 1 ? Array(chosen.prefix(2)) : [photo, library.photos[other].id])
         case .survey: culling = CullStart(photos: chosen)
-        case .step(let by): editor?.step(by)
+        case .step(let by): if let cull { cull.step(by) } else { editor?.step(by) }
         case .thumbnails(let by):
             let size = UserDefaults.standard.object(forKey: "grid.size") as? Double ?? 200
             UserDefaults.standard.set((size + Double(by) * 30).clamped(to: 90...480), forKey: "grid.size")

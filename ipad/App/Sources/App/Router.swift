@@ -60,6 +60,9 @@ final class Router {
     /// Something is over the window, so its keys are not for the photos.
     var isCovered: Bool { output != nil || slideshow != nil || page != nil }
 
+    /// The window can show other photos.
+    var canLeave: Bool { !isCovered && !isPhotoWindow && culling == nil }
+
     func take(_ wanted: Request) -> Bool {
         guard request == wanted else { return false }
         request = nil

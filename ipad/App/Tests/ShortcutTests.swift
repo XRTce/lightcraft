@@ -21,6 +21,11 @@ struct ShortcutTests {
         }
     }
 
+    @Test func everyCommandInAMenuWithinAMenuExists() {
+        let ids = Set(MenuPlace.allCases.flatMap(Shortcut.items).map(\.id))
+        for menu in Shortcut.submenus { #expect(menu.ids.isSubset(of: ids), "\(menu.ids.subtracting(ids))") }
+    }
+
     @Test func aKeyThatIsMissingSaysWhy() {
         for item in Shortcut.all {
             switch item.answer {
@@ -41,9 +46,9 @@ struct ShortcutTests {
     private static func places(_ scope: MenuScope) -> Set<String> {
         let editor: Set<String> = ["edit", "crop", "mask", "remove", "mask with brush"]
         return switch scope {
-        case .always, .photos, .selection, .several, .undo, .redo, .clipboard: editor.union(["grid"])
+        case .always, .browsing, .photos, .selection, .several, .undo, .redo, .clipboard: editor.union(["grid"])
         case .grid, .gridSelection, .album: ["grid"]
-        case .editor: editor
+        case .editor, .photo, .elsewhere: editor
         case .selectionOutside(let tool): editor.union(["grid"]).filter { !$0.hasPrefix(name(tool)) }
         case .inTool(let tool): editor.filter { $0.hasPrefix(name(tool)) }
         case .brushing: ["remove", "mask with brush"]
