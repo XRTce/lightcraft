@@ -12,6 +12,7 @@ nonisolated struct Shot: Identifiable, Sendable {
     var bytes: UInt64 { files.reduce(0) { $0 + $1.bytes } }
     /// `YYYY-MM-DD`, or empty when the file does not say.
     var day: String { String((files[0].captured ?? "").prefix(10)) }
+    var isVideo: Bool { files[0].video }
     var isRawAndJPEG: Bool { files.count > 1 }
     /// Some of its files are not in the library.
     var isNew: Bool { files.contains { $0.state == .new } }
@@ -59,13 +60,15 @@ final class ImportModel {
     var problem: String?
     /// The last import's result in words, until the person has seen it.
     var result: String?
+    /// Exposure brackets among the photos of the last import.
+    private(set) var brackets: [[UInt64]] = []
     /// Files on their way from another app, Photos or a camera, before they are read.
     private(set) var gathered: (done: Int, total: Int)?
     private var gathering: Task<Void, Never>?
     /// Holds our own copies of the files, removed at the end.
     private var staging: URL?
     var isStaged: Bool { staging != nil }
-    private var sourceName = ""
+    private(set) var sourceName = ""
 
     /// Folders and files from the picker can be read only between start and stop.
     private var opened: [URL] = []
@@ -100,6 +103,8 @@ final class ImportModel {
         opened = urls.filter { $0.startAccessingSecurityScopedResource() }
         if !isStaged { remember(urls) }
         let paths = urls.map { $0.path(percentEncoded: false) }
+        await fetch(urls, mine)
+        guard mine == generation, reading else { return }
         do {
             let review = try await engine.reviewImport(paths)
             let shots = Shot.group(review.candidates())
@@ -115,6 +120,19 @@ final class ImportModel {
             close()
             library.failure = text(of: error)
         }
+    }
+
+    /// Bring what a file provider (iCloud Drive, a server…) has not put on this iPad yet: the engine reads files by path.
+    private func fetch(_ urls: [URL], _ mine: Int) async {
+        let away = await ProviderFiles.away(in: urls)
+        guard !away.isEmpty else { return }
+        for (index, file) in away.enumerated() {
+            guard mine == generation, reading else { return }
+            gathered = (index, away.count)
+            // (one that does not come is unreadable in the review)
+            try? await ProviderFiles.fetch(file)
+        }
+        if mine == generation { gathered = nil }
     }
 
     /// Files opened together in another app arrive one by one.
@@ -201,6 +219,8 @@ final class ImportModel {
             ) {
                 try await engine.importPhotos(.object(parameters), from: review)
             }
+            // (a bracket is found by its times and exposures, which the engine has read by now)
+            brackets = (try? await engine.bracketSets(summary.imported)) ?? []
             result = summary.message(backup: backupName)
         } catch {
             // (over the sheet while it is there)
@@ -247,8 +267,13 @@ nonisolated extension ImportSummary {
     /// The result in words. Problems name their files, the first few of them. `backup`: where the second copies went.
     func message(backup: String? = nil) -> String {
         let count = imported.count + restored.count
-        var lines = [String(localized: "\(count) photos imported.")]
-        if let backup, count > 0, incomplete.isEmpty { lines.append(String(localized: "The second copies on “\(backup)” were checked too.")) }
+        var lines = [count == 1 ? String(localized: "1 item imported.") : String(localized: "\(count) items imported.")]
+        if let backup, backedUp > 0 { 
+            lines.append(
+                backedUp == 1
+                    ? String(localized: "1 second copy is on “\(backup)”, checked against its original.")
+                    : String(localized: "\(Int(backedUp)) second copies are on “\(backup)”, checked against the originals."))
+        }
         if cancelled { lines.append(String(localized: "Stopped before the end.")) }
         if let stopped { lines.append(stopped) }
         if duplicates > 0 { lines.append(String(localized: "\(Int(duplicates)) were in the library already.")) }
@@ -259,9 +284,18 @@ nonisolated extension ImportSummary {
             lines.append(String(localized: "\(failed.count) could not be imported:"))
             list(failed)
         }
-        if !incomplete.isEmpty {
-            lines.append(String(localized: "\(incomplete.count) were imported, but have no second copy or are still on the source:"))
-            list(incomplete)
+        if !noBackup.isEmpty {
+            lines.append(String(localized: "\(noBackup.count) were imported, but have no second copy:"))
+            list(noBackup)
+        }
+        // (an original that stays because its second copy failed is told above)
+        let named = Set(noBackup.map(\.path))
+        let left = kept.filter { !named.contains($0.path) }
+        if !left.isEmpty {
+            lines.append(String(localized: "\(left.count) were imported, and are still on the source:"))
+            list(left)
+        } else if !kept.isEmpty {
+            lines.append(String(localized: "Their originals were not removed from the source."))
         }
         return lines.joined(separator: "\n")
     }

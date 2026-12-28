@@ -517,7 +517,7 @@ fn pages_and_slides_are_made_beside_other_work() {
     pages(&file("sheet.pdf"));
     assert!(core.contact_sheet_pdf(photos.clone(), json!({"paper": "bark"}).to_string(), file("no.pdf")).is_err());
 
-    let slide = core.slide(photos[0], 640, 360).unwrap();
+    let slide = core.slide(photos[0], 640, 360, None).unwrap().pixels;
     assert_eq!((slide.width, slide.height), (640, 360));
     assert!(core.tasks().iter().all(|t| t.kind != "print"));
 

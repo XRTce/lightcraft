@@ -29,7 +29,7 @@ pub(crate) fn open(dir: &str) -> Result<Session, CoreError> {
         // the app was killed after a restore put the old library aside
         std::fs::rename(&restored, dir).map_err(|e| CoreError::Library(format!("can't rename {}: {e}", restored.display())))?;
     }
-    let mut s = Session::new().with_fs().with_system_clock().with_default_face_models();
+    let mut s = Session::new().with_fs().with_system_clock().with_default_face_models().with_default_slide_templates();
     s.open_library(dir, false).map_err(failed)?;
     if let Some(now) = s.library.as_ref().map(|l| l.dir.clone()) {
         follow_move(&mut s, &now).map_err(failed)?;

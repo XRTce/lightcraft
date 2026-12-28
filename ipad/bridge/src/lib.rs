@@ -27,6 +27,7 @@ mod server;
 mod storage;
 mod surface;
 mod tasks;
+mod videos;
 mod view;
 
 pub use backup::{BackupInfo, BackupSummary, RestoreSummary, backup_info};
@@ -38,7 +39,7 @@ pub use import::{Candidate, CandidateState, ImportFailure, ImportReview, ImportS
 pub use info::{InfoField, InfoKeyword, PhotoInfo, Place};
 pub use library::set_library_aside;
 pub use look::Look;
-pub use output::name_example;
+pub use output::{Slide, SlideMotion, name_example, slide_motion};
 pub use people::Person;
 pub use segment::{Coverage, FoundKind};
 pub use server::{PhotoServer, ServerAlbum, ServerError, ServerPage, ServerPhoto};
@@ -318,3 +319,5 @@ impl Core {
 mod tests;
 #[cfg(test)]
 mod tests_data;
+#[cfg(test)]
+mod tests_inout;
