@@ -24,12 +24,16 @@ final class LibraryModel {
     var failure: String?
     /// `.pause` while the person draws or scrolls.
     var pace = Pace.normal
+    /// Slows background work down when the battery is low or the iPad is hot.
+    var limitPace: (Pace) -> Pace = { $0 }
 
     private let folder: URL?
 
     init(folder: URL? = Engine.libraryFolder) { self.folder = folder }
 
     func version(of photo: UInt64) -> Int { version + versions[photo, default: 0] }
+    /// Pictures can have changed without the engine: a drive came back.
+    func redrawAll() { version += 1 }
 
     /// Why the library did not open.
     private(set) var openFailure: Error?
@@ -173,7 +177,7 @@ final class LibraryModel {
         while !Task.isCancelled {
             var busy = false
             await report {
-                busy = try await engine.tick(pace)
+                busy = try await engine.tick(limitPace(pace))
                 if busy || !tasks.isEmpty { tasks = try await engine.tasks() }
             }
             try? await Task.sleep(for: busy ? .milliseconds(250) : .seconds(1))

@@ -51,6 +51,7 @@ targets:
         UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: true }
         UILaunchScreen: {}
         UIFileSharingEnabled: true
+        NSLocalNetworkUsageDescription: LightCraft connects to the photo server you add, to import photos from it.
         LSSupportsOpeningDocumentsInPlace: true
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
   LightCraftPadTests:

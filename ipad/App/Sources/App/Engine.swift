@@ -13,6 +13,7 @@ nonisolated final class Engine: Sendable {
     /// Reading and importing a card takes minutes; everything else goes on meanwhile.
     private let exports = DispatchQueue(label: "engine.export", qos: .userInitiated)
     private let merges = DispatchQueue(label: "engine.merge", qos: .userInitiated)
+    private let backups = DispatchQueue(label: "engine.backup", qos: .utility)
     private let imports = DispatchQueue(label: "engine.import", qos: .userInitiated)
     /// What commands and background work change, merged while the main actor is busy. One reader: ``LibraryModel``.
     let events: AsyncStream<EngineEvent>
@@ -32,7 +33,18 @@ nonisolated final class Engine: Sendable {
         ProcessInfo.processInfo.arguments.contains("-demo") ? nil : URL.documentsDirectory.appending(path: "LightCraft Library")
     }
 
+    /// Where the engine keeps settings and downloaded models: its default is beside Documents, where iPadOS lets no app write.
+    private static let settingsFolders: Void = {
+        setenv("LIGHTCRAFT_CONFIG_DIR", URL.applicationSupportDirectory.appending(path: "LightCraft").path(percentEncoded: false), 1)
+        setenv("XDG_CACHE_HOME", URL.cachesDirectory.path(percentEncoded: false), 1)
+    }()
+
     static func open(_ folder: URL? = libraryFolder) async throws -> Engine {
+        _ = settingsFolders
+        return try await openCore(folder)
+    }
+
+    private static func openCore(_ folder: URL?) async throws -> Engine {
         try await withCheckedThrowingContinuation { done in
             DispatchQueue.global(qos: .userInitiated).async {
                 done.resume(with: Result {
@@ -106,7 +118,27 @@ nonisolated final class Engine: Sendable {
         try await on(commands) { [core] in core.grid() }
     }
 
+    /// The metadata of all these photos together.
+    func photoInfo(_ ids: [UInt64]) async throws -> PhotoInfo {
+        try await on(commands) { [core] in core.photoInfo(ids: ids) }
+    }
+
     func thumbnail(_ id: UInt64, longEdge: Int) async throws -> CGImage {
+        do {
+            return try await photoThumbnail(id, longEdge: longEdge)
+        } catch {
+            // (the engine lists videos; the system reads them)
+            guard let video = try await videoFile(id) else { throw error }
+            return try await VideoFrames.image(of: video, longEdge: longEdge)
+        }
+    }
+
+    /// Where a video is; `nil` for photos.
+    func videoFile(_ id: UInt64) async throws -> URL? {
+        try await on(commands) { [core] in core.videoFile(photo: id).map { URL(filePath: $0) } }
+    }
+
+    private func photoThumbnail(_ id: UInt64, longEdge: Int) async throws -> CGImage {
         try await withCheckedThrowingContinuation { done in
             thumbnails.addOperation { [core] in
                 done.resume(with: Result { try core.thumbnail(id: id, longEdge: UInt32(longEdge)).cgImage() })
@@ -130,7 +162,7 @@ nonisolated final class Engine: Sendable {
     }
 
     /// Returns when the last file is done; photos join the grid as they arrive. Cancel it through its task.
-    func importPhotos(_ options: ImportOptions, from review: ImportReview) async throws -> ImportSummary {
+    func importPhotos(_ options: ImportOptions, from review: ImportReview? = nil) async throws -> ImportSummary {
         let json = String(decoding: try JSONEncoder().encode(options), as: UTF8.self)
         return try await on(imports) { [core] in try core.importPhotos(params: json, review: review) }
     }
@@ -167,6 +199,54 @@ nonisolated final class Engine: Sendable {
     func mergePreview(_ call: Call, photos: [UInt64]) async throws -> CGImage {
         let json = String(decoding: try JSONEncoder().encode(call.parameters), as: UTF8.self)
         return try await on(merges) { [core] in try core.mergePreview(command: call.id, ids: photos, params: json).cgImage() }
+    }
+
+    /// Returns when the backup in `folder` is up to date. Cancel it through its task; the next one goes on from there.
+    func backUp(to folder: URL) async throws -> BackupSummary {
+        try await on(backups) { [core] in try core.backUp(folder: folder.path(percentEncoded: false)) }
+    }
+
+    /// Replaces the open library; a ``Changes`` event follows.
+    func restoreBackup(from folder: URL) async throws -> RestoreSummary {
+        try await on(backups) { [core] in try core.restoreBackup(folder: folder.path(percentEncoded: false)) }
+    }
+
+    /// Returns when the last photo is in the library. Cancel it through its task.
+    func importPhotos(_ photos: [ServerPhoto], from server: PhotoServer, album: String?) async throws -> ImportSummary {
+        try await on(imports) { [core] in try core.importFromServer(server: server, photos: photos, album: album) }
+    }
+
+    /// The photo to look for a subject in, without crop and masks.
+    func maskSource(_ photo: UInt64, longEdge: Int) async throws -> CGImage {
+        try await on(loupes) { [core] in try core.maskSource(photo: photo, longEdge: UInt32(longEdge)).cgImage() }
+    }
+
+    /// `found` lies on ``maskSource(_:longEdge:)``.
+    func addMask(_ photo: UInt64, _ kind: FoundKind, name: String, found: Coverage) async throws {
+        try await on(commands) { [core] in try core.addFoundMask(photo: photo, kind: kind, name: name, found: found) }
+    }
+
+    /// Everyone who has a name.
+    func people() async throws -> [Person] {
+        try await on(commands) { [core] in core.people() }
+    }
+
+    func facePicture(_ photo: UInt64, _ face: Part, edge: Int) async throws -> CGImage {
+        try await withCheckedThrowingContinuation { done in
+            thumbnails.addOperation { [core] in
+                done.resume(with: Result { try core.facePicture(photo: photo, face: face, edge: UInt32(edge)).cgImage() })
+            }
+        }
+    }
+
+    /// Photos whose originals are on drives, or missing.
+    func drivePhotos() async throws -> [DrivePhoto] {
+        try await on(backups) { [core] in core.drivePhotos() }
+    }
+
+    /// Photos that were added from the folder `from` are at `to` now. Returns how many.
+    func folderMoved(from: String, to: String) async throws -> UInt64 {
+        try await on(backups) { [core] in try core.folderMoved(from: from, to: to) }
     }
 
     private func on<T: Sendable>(_ queue: DispatchQueue, _ work: @escaping @Sendable () throws -> T) async throws -> T {

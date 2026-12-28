@@ -21,8 +21,12 @@ crate-type = ["staticlib", "cdylib", "lib"]
 [dependencies]
 lightcraft-engine = { path = "../../crates/engine", features = ["denoise"] }
 lightcraft-geom = { path = "../../crates/geom" }
+# the engine's content hash
+lightcraft-preview = { path = "../../crates/preview" }
 # HEIC is what iPads and iPhones write
 lightcraft-codecs = { path = "../../crates/codecs", features = ["heif"] }
+# the client alone: the engine's own list of servers keeps API keys in a file
+lightcraft-immich = { path = "../../crates/immich" }
 serde = "1"
 serde_json = { version = "1", features = ["float_roundtrip"] }
 thiserror = "2"
