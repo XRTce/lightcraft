@@ -1,11 +1,13 @@
 name: iPad release
 
 # Builds an unsigned .ipa for SideStore or AltStore, which sign it with the person's own Apple ID.
-# By hand: a build artifact only. Tag `ipad-v1.2.3`: also a GitHub release with a SideStore source.
+# By hand, or in a pull request that changes how it is built: a build artifact only. Tag `ipad-v1.2.3`: also a GitHub release with a SideStore source.
 on:
   workflow_dispatch:
   push:
     tags: [ipad-v*]
+  pull_request:
+    paths: [.github/workflows/ipad-release.yml, ipad/scripts/build-*.sh, ipad/scripts/ci-tools.sh, ipad/App/project.yml]
 
 permissions:
   contents: write # the release
