@@ -212,28 +212,14 @@ final class RemoveTool {
         }
     }
 
-    private nonisolated struct Found: Decodable, Sendable { let added: Int; let faces: Int? }
+    private nonisolated struct Found: Decodable, Sendable { let added: Int }
 
     func findDust() async {
-        guard let found = await search(.findDust(sensitivity)) else { return }
-        note = found.added == 0 ? String(localized: "No dust found.") : String(localized: "Dust spots repaired: \(found.added)")
-    }
-
-    func findBlemishes() async {
-        guard let found = await search(.findBlemishes(sensitivity)) else { return }
-        note =
-            switch (found.faces ?? 0, found.added) {
-            case (0, _): String(localized: "No face found.")
-            case (_, 0): String(localized: "No blemishes found.")
-            default: String(localized: "Blemishes repaired: \(found.added)")
-            }
-    }
-
-    private func search(_ call: Call) async -> Found? {
-        guard !isSearching else { return nil }
+        guard !isSearching else { return }
         (isSearching, note) = (true, nil)
         defer { isSearching = false }
-        return await library.ask(call, as: Found.self)
+        guard let found = await library.ask(.findDust(sensitivity), as: Found.self) else { return }
+        note = found.added == 0 ? String(localized: "No dust found.") : String(localized: "Dust spots repaired: \(found.added)")
     }
 
     func act(_ action: PencilAction, at tip: CGPoint?) {

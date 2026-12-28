@@ -37,7 +37,7 @@ final class CropTool {
     var isLocked: Bool { crop?.aspect != nil }
     var canCancel: Bool { entry != nil && entry?.photo == editor.photo && entry?.edits != library.edits }
 
-    private nonisolated struct History: Decodable, Sendable { let history: [String]; let cursor: Int? }
+    private nonisolated struct History: Decodable, Sendable { let cursor: Int? }
 
     /// The tool is taken up, or another photo came into it.
     func enter() async {
@@ -46,7 +46,8 @@ final class CropTool {
         guard let photo = editor.photo, let edits = library.edits, library.develop?.photo == photo,
             let history = await library.ask(.history, as: History.self), photo == editor.photo
         else { return }
-        entry = (photo, history.cursor ?? history.history.count - 1, edits)
+        // (the first edit of a photo puts what was there before it into the history as step 0)
+        entry = (photo, history.cursor ?? 0, edits)
     }
 
     func cancel() {
