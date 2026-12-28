@@ -80,9 +80,8 @@ struct OfflineTests {
 }
 
 struct ParityTests {
-    @Test func aFujifilmRecipeIsReadAndOtherPhotosHaveNone() async throws {
-        let answer = Data(#"{"present":true,"text":"Film simulation: Classic Chrome","lines":[{"tag":"FilmMode","label":"Film simulation","value":"Classic Chrome"}]}"#.utf8)
-        #expect(try JSONDecoder().decode(FilmRecipe.self, from: answer).lines?.first?.value == "Classic Chrome")
+    /// (one that has a recipe is in `DataPictures`)
+    @Test func aPhotoOfAnotherCameraHasNoRecipe() async throws {
         let engine = try await Engine.open()
         #expect(try await !engine.ask(.filmRecipe(of: try #require(engine.grid().first).id), as: FilmRecipe.self).present)
     }

@@ -146,6 +146,8 @@ struct MetadataSettingsView: View {
             } else {
                 Button("Read Focus Points") { library.run(.readFocusPoints) }
             }
+        } header: {
+            Text("Focus")
         } footer: {
             Text("For photos imported before LightCraft read where the camera had focused. Only some cameras write it.")
         }
@@ -161,7 +163,7 @@ struct MetadataSettingsView: View {
         } header: {
             Text("Lenses")
         } footer: {
-            Text("For photos imported before the lens list was downloaded. Photos that have a profile keep it, and your edits stay.")
+            Text("For photos imported before the lens list was downloaded. Photos that have a profile keep it. The correction is switched on only for photos you have not edited.")
         }
     }
 

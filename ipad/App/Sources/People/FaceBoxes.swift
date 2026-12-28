@@ -122,9 +122,12 @@ struct FaceBoxEditor: View {
     }
 
     @ViewBuilder private var bar: some View {
-        HStack {
+        HStack(spacing: 24) {
             if let face {
-                Button(face.name ?? String(localized: "Name…")) { naming = face }.accessibilityIdentifier("face-name")
+                Button(face.name ?? String(localized: "Name…"), systemImage: "pencil") { naming = face }
+                    .fontWeight(.semibold)
+                    .accessibilityHint("Changes the name")
+                    .accessibilityIdentifier("face-name")
                 if face.name != nil { Button("Remove Name") { library.run(.nameFace(Int(face.index), in: photo, nil)) } }
                 Spacer()
                 Button("Remove Box", role: .destructive) {

@@ -40,6 +40,7 @@ struct FaceModelFile: View {
     let people: PeopleModel
     @Environment(\.dismiss) private var dismiss
     @State private var accepted = false
+    @State private var installs = false
 
     var body: some View {
         NavigationStack {
@@ -47,9 +48,9 @@ struct FaceModelFile: View {
                 if let model = inspected.model, inspected.reason == nil {
                     Section(inspected.fileName) {
                         LabeledContent("Model", value: model.name)
-                        LabeledContent("Licence", value: model.licence.name)
+                        LabeledContent("License", value: model.licence.name)
                         if let notice = model.licence.notice, !notice.isEmpty { Text(notice).font(.footnote) }
-                        if let link = model.licence.url.flatMap(URL.init(string:)) { Link("Read the Terms", destination: link) }
+                        if let link = model.licence.url.flatMap(URL.init(string:)) { Link("Read the License", destination: link) }
                     }
                     if !inspected.assumptions.isEmpty {
                         Section("Not Known for Certain") { ForEach(inspected.assumptions, id: \.self) { Text($0).font(.footnote) } }
@@ -69,6 +70,7 @@ struct FaceModelFile: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Install") {
+                        installs = true
                         Task { await people.install(file) }
                         dismiss()
                     }
@@ -76,6 +78,8 @@ struct FaceModelFile: View {
                 }
             }
         }
+        // (a copy that is not installed would stay behind)
+        .onDisappear { if !installs { PeopleModel.discard(file) } }
     }
 }
 
@@ -110,9 +114,9 @@ private struct FaceModelTerms: View {
                 }
                 ForEach(wanted) { model in
                     Section(model.name) {
-                        LabeledContent("Licence", value: model.licence.name)
+                        LabeledContent("License", value: model.licence.name)
                         if let notice = model.licence.notice, !notice.isEmpty { Text(notice).font(.footnote) }
-                        if let link = model.licence.url.flatMap(URL.init(string:)) { Link("Read the Terms", destination: link) }
+                        if let link = model.licence.url.flatMap(URL.init(string:)) { Link("Read the License", destination: link) }
                         LabeledContent("Download", value: "\(model.sizeBytes.formatted(.byteCount(style: .file))), \(model.downloadHost ?? "")")
                     }
                 }

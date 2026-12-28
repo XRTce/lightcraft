@@ -307,7 +307,7 @@ private struct CameraSection: View {
 
 /// `photo.fujiRecipe`.
 nonisolated struct FilmRecipe: Decodable, Equatable, Sendable {
-    nonisolated struct Line: Decodable, Equatable, Sendable { let tag: String; let label: String; let value: String }
+    nonisolated struct Line: Decodable, Equatable, Sendable { let tag: Int; let label: String; let value: String }
     let present: Bool
     let text: String?
     let lines: [Line]?
