@@ -182,11 +182,13 @@ impl CatalogSummary {
     fn of(report: &Value) -> Self {
         let number = |key: &str| report[key].as_u64().unwrap_or_default();
         let size = |v: &Value| v.as_array().map_or_else(|| v.as_object().map_or(0, serde_json::Map::len), Vec::len) as u64;
-        let texts = |key: &str| report[key].as_array().into_iter().flatten().map(|v| v.as_str().map_or_else(|| v.to_string(), str::to_owned)).collect();
-        let failed = report["failed"].as_array().into_iter().flatten().map(|f| ImportFailure {
-            path: f[0].as_str().unwrap_or_default().into(),
-            reason: f[1].as_str().unwrap_or_default().into(),
-        });
+        let texts =
+            |key: &str| report[key].as_array().into_iter().flatten().map(|v| v.as_str().map_or_else(|| v.to_string(), str::to_owned)).collect();
+        let failed = report["failed"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|f| ImportFailure { path: f[0].as_str().unwrap_or_default().into(), reason: f[1].as_str().unwrap_or_default().into() });
         Self {
             photos: number("photos"),
             added: number("imported"),
@@ -218,57 +220,66 @@ impl Core {
             (job, s.activity.start("import", "Reading catalog", Cancel::Flag(cancel.clone())))
         };
         let progress = job.progress();
-        with_progress(&task, || ((progress.fraction() * 1000.0) as usize, 1000), || {
-            guard::catch("the catalog import", || {
-                let start = job.start(&cancel)?;
-                let mut import = LightroomImport::begin(&self.lock(), start)?;
-                let mut stopped = None;
-                while let Some(batch) = job.next_batch(&cancel) {
-                    let index = batch.and_then(|batch| {
-                        self.change(|s| {
-                            let selection = s.selection.clone();
-                            let mut index = None;
-                            let added = s.execute_fn("library.importLightroom", |s| {
-                                index = import.commit(s, batch)?;
-                                Ok(Value::Null)
-                            });
-                            s.selection = selection;
-                            // (the index names photos that must be on disk before it)
-                            (added.and_then(|_| if index.is_some() { s.persist().and_then(|()| s.flush_log()) } else { Ok(()) }).map(|()| index), None)
-                        })
-                    });
-                    match index {
-                        Ok(Some(index)) => index.finish()?,
-                        Ok(None) => {}
-                        Err(e) => {
-                            stopped = Some(e);
-                            break;
+        with_progress(
+            &task,
+            || ((progress.fraction() * 1000.0) as usize, 1000),
+            || {
+                guard::catch("the catalog import", || {
+                    let start = job.start(&cancel)?;
+                    let mut import = LightroomImport::begin(&self.lock(), start)?;
+                    let mut stopped = None;
+                    while let Some(batch) = job.next_batch(&cancel) {
+                        let index = batch.and_then(|batch| {
+                            self.change(|s| {
+                                let selection = s.selection.clone();
+                                let mut index = None;
+                                let added = s.execute_fn("library.importLightroom", |s| {
+                                    index = import.commit(s, batch)?;
+                                    Ok(Value::Null)
+                                });
+                                s.selection = selection;
+                                // (the index names photos that must be on disk before it)
+                                (
+                                    added
+                                        .and_then(|_| if index.is_some() { s.persist().and_then(|()| s.flush_log()) } else { Ok(()) })
+                                        .map(|()| index),
+                                    None,
+                                )
+                            })
+                        });
+                        match index {
+                            Ok(Some(index)) => index.finish()?,
+                            Ok(None) => {}
+                            Err(e) => {
+                                stopped = Some(e);
+                                break;
+                            }
                         }
                     }
-                }
-                let cancelled = cancel.load(Ordering::Relaxed);
-                task.set_cancellable(false);
-                // (what was added stays also after an error, as one undo step)
-                let complete = stopped.is_none() && !cancelled;
-                let mut index = None;
-                let report = self.change(|s| {
-                    let report = s.execute_fn("library.importLightroom", |s| {
-                        let done = import.finish(s, complete)?;
-                        index = Some(done.finalization);
-                        Ok(done.report)
-                    });
-                    let saved = s.persist().and_then(|()| s.flush_log());
-                    (saved.and(report), None)
-                })?;
-                if let Some(index) = index {
-                    index.finish()?;
-                }
-                match stopped {
-                    Some(e) if !cancelled => Err(e),
-                    _ => Ok(CatalogSummary::of(&report)),
-                }
-            })
-        })
+                    let cancelled = cancel.load(Ordering::Relaxed);
+                    task.set_cancellable(false);
+                    // (what was added stays also after an error, as one undo step)
+                    let complete = stopped.is_none() && !cancelled;
+                    let mut index = None;
+                    let report = self.change(|s| {
+                        let report = s.execute_fn("library.importLightroom", |s| {
+                            let done = import.finish(s, complete)?;
+                            index = Some(done.finalization);
+                            Ok(done.report)
+                        });
+                        let saved = s.persist().and_then(|()| s.flush_log());
+                        (saved.and(report), None)
+                    })?;
+                    if let Some(index) = index {
+                        index.finish()?;
+                    }
+                    match stopped {
+                        Some(e) if !cancelled => Err(e),
+                        _ => Ok(CatalogSummary::of(&report)),
+                    }
+                })
+            },
+        )
         .map_err(CoreError::Command)?
         .map_err(failed)
     }
