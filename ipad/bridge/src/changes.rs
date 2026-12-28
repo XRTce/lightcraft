@@ -43,6 +43,7 @@ pub(crate) struct Seen {
     /// Holding the `Arc` makes every edit a new allocation, so comparing pointers is enough.
     develop: Option<Arc<DevelopSettings>>,
     history: (u64, usize, usize),
+    auto_sync: bool,
 }
 
 impl Seen {
@@ -54,6 +55,7 @@ impl Seen {
             selection: (s.selection.ids.clone(), active),
             develop: active.and_then(|id| s.develop_of(id)),
             history: (s.commits(), s.undo.len(), s.redo.len()),
+            auto_sync: s.auto_sync,
         }
     }
 
@@ -71,7 +73,7 @@ impl Seen {
             all_photos: touched.is_none(),
             photos: touched.unwrap_or_default().into_iter().map(|id| id.0).collect(),
             selection: now.selection != self.selection,
-            develop: !same_develop || now.selection.1 != self.selection.1,
+            develop: !same_develop || now.auto_sync != self.auto_sync || now.selection.1 != self.selection.1,
             history: now.history != self.history,
             renders: false,
         };

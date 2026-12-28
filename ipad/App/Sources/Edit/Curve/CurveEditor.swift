@@ -11,13 +11,14 @@ struct CurveSection: View {
     var body: some View {
         @Bindable var adjust = editor.adjust
         VStack(alignment: .leading, spacing: 8) {
+            Picker("Curve", selection: $adjust.curveChannel) {
+                ForEach(CurveChannel.allCases) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.segmented)
             HStack(spacing: 0) {
-                Picker("Curve", selection: $adjust.curveChannel) {
-                    ForEach(CurveChannel.allCases) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                AimButton(editor: editor, aim: .curve, title: "Drag on the Photo", symbol: "hand.draw")
                 CurveMenu(editor: editor)
+                Spacer()
+                AimButton(editor: editor, aim: .curve, title: "Drag on the Photo", symbol: "hand.draw")
             }
             if adjust.curveChannel == .parametric {
                 RegionCurve(editor: editor, develop: develop)
@@ -54,7 +55,7 @@ extension CurveChannel {
 }
 
 nonisolated extension Edits.Curve {
-    func points(_ channel: CurveChannel) -> [[Double]] {
+    func points(_ channel: CurveChannel) -> [Edits.Point] {
         switch channel {
         case .parametric: []
         case .master: master
@@ -73,31 +74,13 @@ private struct CurveMenu: View {
     @State private var name = ""
     @State private var isImporting = false
     @State private var deleting: String?
+    @State private var exported: URL?
     private var library: LibraryModel { editor.library }
 
     private nonisolated struct Imported: Decodable, Sendable { let imported: [String]; let failed: [[JSON]] }
 
     var body: some View {
-        Menu {
-            Section("Saved Curves") {
-                ForEach(presets?.presets ?? []) { preset in
-                    Toggle(preset.builtin == true ? translated(preset.name) : preset.name, isOn: Binding { presets?.current == preset.name } set: { _ in
-                        library.run(.applyCurvePreset(preset.name))
-                    })
-                }
-            }
-            Button("Save Curve…", systemImage: "plus") { name = ""; isNaming = true }
-            Button("Import Curves…", systemImage: "square.and.arrow.down") { isImporting = true }
-            if let own = presets?.presets.filter({ $0.builtin != true }), !own.isEmpty {
-                Menu("Delete Saved Curve", systemImage: "trash") {
-                    ForEach(own) { preset in Button(preset.name, role: .destructive) { deleting = preset.name } }
-                }
-            }
-            Button("Reset This Curve", systemImage: "arrow.counterclockwise") { library.run(.resetCurve(editor.adjust.curveChannel)) }
-        } label: {
-            Image(systemName: "ellipsis").frame(width: Design.row, height: Design.row).contentShape(.rect)
-        }
-        .accessibilityLabel("Curve Options")
+        menu
         .task(id: library.edits?.curve) { await load() }
         .alert("Save Curve", isPresented: $isNaming) {
             TextField("Name", text: $name)
@@ -108,6 +91,9 @@ private struct CurveMenu: View {
             Button("Delete", role: .destructive) { if let deleting { change(.deleteCurvePreset(deleting)) } }
         } message: {
             Text("Photos that use it keep their look.")
+        }
+        .fileMover(isPresented: Binding { exported != nil } set: { if !$0 { exported = nil } }, file: exported) { result in
+            if case .failure(let error) = result { library.failure = text(of: error) }
         }
         .fileImporter(isPresented: $isImporting, allowedContentTypes: [.json, .data], allowsMultipleSelection: true) { result in
             Task {
@@ -121,7 +107,59 @@ private struct CurveMenu: View {
         }
     }
 
+    private var menu: some View {
+        Menu {
+            Section("Saved Curves") {
+                ForEach(presets?.presets ?? []) { preset in
+                    Toggle(preset.builtin == true ? translated(preset.name) : preset.name, isOn: applied(preset.name))
+                }
+            }
+            Button("Save Curve…", systemImage: "plus") { name = ""; isNaming = true }
+            Button("Import Curves…", systemImage: "square.and.arrow.down") { isImporting = true }
+            if hasOwn { Button("Export Saved Curves…", systemImage: "square.and.arrow.up", action: export) }
+            if let own = presets?.presets.filter({ $0.builtin != true }), !own.isEmpty {
+                Menu("Delete Saved Curve", systemImage: "trash") {
+                    ForEach(own) { preset in Button(preset.name, role: .destructive) { deleting = preset.name } }
+                }
+            }
+            Button("Reset This Curve", systemImage: "arrow.counterclockwise") { library.run(.resetCurve(editor.adjust.curveChannel)) }
+        } label: {
+            HStack(spacing: 4) {
+                Text(currentName).lineLimit(1)
+                Image(systemName: "chevron.up.chevron.down").font(.caption).foregroundStyle(.secondary)
+            }
+            .font(.subheadline)
+            .frame(minHeight: Design.row)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Curve Options")
+        .accessibilityValue(currentName)
+        .accessibilityIdentifier("curve-options")
+    }
+
+    private func applied(_ name: String) -> Binding<Bool> {
+        Binding { presets?.current == name } set: { _ in library.run(.applyCurvePreset(name)) }
+    }
+
     private func load() async { presets = await library.ask(.curvePresets) }
+
+    private var hasOwn: Bool { presets?.presets.contains { $0.builtin != true } ?? false }
+    private var currentName: String {
+        guard let preset = presets?.presets.first(where: { $0.name == presets?.current }) else { return String(localized: "Custom Curve") }
+        return preset.builtin == true ? translated(preset.name) : preset.name
+    }
+
+    /// Written to a temporary file first, which the person then puts where they want it.
+    private func export() {
+        let file = URL.temporaryDirectory.appending(path: String(localized: "Curves") + ".lccurve")
+        Task {
+            await library.report {
+                try await library.engine?.run(.exportCurvePresets(to: file.path(percentEncoded: false)))
+                exported = file
+            }
+        }
+    }
 
     private func change(_ call: Call) {
         Task {
@@ -207,6 +245,7 @@ private struct RegionCurve: View {
         }
         .aspectRatio(1, contentMode: .fit)
         .background(.black.opacity(0.35), in: .rect(cornerRadius: 6))
+        .holdsPanel(dragged != nil)
         .task(id: develop.controls(.curve).map(\.value)) {
             await library.report { curve = try await library.engine?.parametricCurve(samples) ?? [] }
         }
@@ -224,23 +263,20 @@ private struct RegionCurve: View {
         return x < split("Highlights") ? "curve.lights" : "curve.highlights"
     }
 
-    private func drag(_ size: CGSize) -> some Gesture {
-        DragGesture(minimumDistance: 4)
-            .onChanged { touch in
-                if dragged == nil {
-                    let control = region(at: touch.startLocation.x / size.width)
-                    dragged = (control, develop.control(control)?.value ?? 0)
-                    library.beginDrag()
-                }
-                guard let dragged else { return }
-                let value = dragged.from - touch.translation.height / size.height * 200
-                library.set(dragged.control, to: value.rounded().clamped(to: -100...100))
-            }
-            .onEnded { _ in
-                guard dragged != nil else { return }
-                dragged = nil
-                library.endDrag()
-            }
+    private func drag(_ size: CGSize) -> PanelDrag {
+        PanelDrag { start in
+            let control = region(at: start.x / size.width)
+            dragged = (control, develop.control(control)?.value ?? 0)
+            library.beginDrag()
+        } onMoved: { _, way in
+            guard let dragged else { return }
+            let value = dragged.from - way.height / size.height * 200
+            library.set(dragged.control, to: value.rounded().clamped(to: -100...100))
+        } onEnded: {
+            guard dragged != nil else { return }
+            dragged = nil
+            library.endDrag()
+        }
     }
 }
 
@@ -248,16 +284,17 @@ private struct RegionCurve: View {
 private struct PointCurve: View {
     let editor: EditorModel
     let channel: CurveChannel
-    let stored: [[Double]]
+    let stored: [Edits.Point]
     @State private var live: LiveEdit
     /// Ahead of the engine's answer while a finger is down.
     @State private var dragged: CurvePoints?
     @State private var grabbed: (index: Int, from: Position)?
     @State private var selected: Int?
     @State private var isMoving = false
-    @FocusState private var isFocused: Bool
+    @State private var nudging: Task<Void, Never>?
+    @State private var hasKeys = false
 
-    init(editor: EditorModel, channel: CurveChannel, stored: [[Double]]) {
+    init(editor: EditorModel, channel: CurveChannel, stored: [Edits.Point]) {
         self.editor = editor
         self.channel = channel
         self.stored = stored
@@ -276,14 +313,20 @@ private struct PointCurve: View {
                 Canvas { context, size in plot.draw(in: context, size: size) }
                     .contentShape(.rect)
                     .gesture(drag(graph.size))
+                    .simultaneousGesture(SpatialTapGesture().onEnded { tap($0.location, graph.size) })
                     .overlay { handles(shown, graph.size) }
                     .overlay { if isMoving, let selected { magnifier(plot, shown.points[min(selected, shown.points.count - 1)], graph.size) } }
             }
             .aspectRatio(1, contentMode: .fit)
             .background(.black.opacity(0.35), in: .rect(cornerRadius: 6))
-            .focusable()
-            .focused($isFocused)
-            .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow, .delete, .deleteForward], phases: [.down, .repeat], action: press)
+            .holdsPanel(isMoving)
+            .onDisappear { endNudging() }
+            .overlay { RoundedRectangle(cornerRadius: 6).stroke(Color.accentColor, lineWidth: hasKeys ? 1.5 : 0) }
+            .background { ArrowKeys(isOn: $hasKeys, deletes: true) { _ = press($0, large: $1) } }
+            .focusable(interactions: .edit)
+            .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow, .delete, .deleteForward], phases: [.down, .repeat]) {
+                press($0.key, large: $0.modifiers.contains(.shift))
+            }
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Tone Curve")
             .accessibilityIdentifier("curve")
@@ -293,37 +336,40 @@ private struct PointCurve: View {
 
     // MARK: Editing
 
-    private func drag(_ size: CGSize) -> some Gesture {
-        DragGesture(minimumDistance: 0)
-            .onChanged { touch in
-                if grabbed == nil { grab(touch.startLocation, size) }
-                guard let grabbed, abs(touch.translation.width) + abs(touch.translation.height) > 3 || isMoving else { return }
-                if !isMoving {
-                    isMoving = true
-                    live.begin()
-                }
-                var now = points
-                now.move(
-                    grabbed.index,
-                    to: Position(x: grabbed.from.x + touch.translation.width / size.width, y: grabbed.from.y - touch.translation.height / size.height))
-                dragged = now
-                live.step { .curve(channel, now.points) }
-            }
-            .onEnded { _ in
-                guard grabbed != nil else { return }
-                grabbed = nil
-                if isMoving {
-                    isMoving = false
-                    live.end()
-                } else if let dragged {
-                    live.run(.curve(channel, dragged.points)) // a tap that added a point
-                }
-                settle()
-            }
+    private func drag(_ size: CGSize) -> PanelDrag {
+        PanelDrag { start in
+            endNudging()
+            grab(start, size)
+            guard grabbed != nil else { return }
+            isMoving = true
+            live.begin()
+        } onMoved: { _, way in
+            guard isMoving, let grabbed else { return }
+            var now = points
+            now.move(grabbed.index, to: Position(x: grabbed.from.x + way.width / size.width, y: grabbed.from.y - way.height / size.height))
+            dragged = now
+            live.step { .curve(channel, now.points) }
+        } onEnded: {
+            grabbed = nil
+            guard isMoving else { return }
+            isMoving = false
+            live.end()
+            settle()
+        }
+    }
+
+    private func tap(_ at: CGPoint, _ size: CGSize) {
+        guard !isMoving else { return }
+        endNudging()
+        grab(at, size)
+        grabbed = nil
+        guard let dragged else { return }
+        live.run(.curve(channel, dragged.points)) // a new point
+        settle()
     }
 
     private func grab(_ at: CGPoint, _ size: CGSize) {
-        isFocused = true
+        hasKeys = true
         let place = Position(x: at.x / size.width, y: 1 - at.y / size.height)
         var now = points
         if let near = now.nearest(place, within: Design.row / 2 / size.width) {
@@ -344,12 +390,13 @@ private struct PointCurve: View {
         live.then {
             Task {
                 try? await Task.sleep(for: .milliseconds(200))
-                if grabbed == nil { dragged = nil }
+                if grabbed == nil, nudging == nil { dragged = nil }
             }
         }
     }
 
     private func edit(_ change: (inout CurvePoints) -> Void) {
+        endNudging()
         var now = points
         change(&now)
         dragged = now
@@ -358,7 +405,26 @@ private struct PointCurve: View {
     }
 
     private func nudge(_ index: Int, _ dx: Double, _ dy: Double) {
-        edit { $0.move(index, to: Position(x: $0.points[index].x + dx, y: $0.points[index].y + dy)) }
+        // A run of key presses is one undo step.
+        guard !isMoving else { return }
+        if nudging == nil { live.begin() }
+        nudging?.cancel()
+        var now = points
+        now.move(index, to: Position(x: now.points[index].x + dx, y: now.points[index].y + dy))
+        dragged = now
+        live.step { .curve(channel, now.points) }
+        nudging = Task {
+            try? await Task.sleep(for: .milliseconds(500))
+            if !Task.isCancelled { endNudging() }
+        }
+    }
+
+    private func endNudging() {
+        guard nudging != nil else { return }
+        nudging?.cancel()
+        nudging = nil
+        live.end()
+        settle()
     }
 
     private func removeSelected() {
@@ -367,10 +433,10 @@ private struct PointCurve: View {
         self.selected = nil
     }
 
-    private func press(_ key: KeyPress) -> KeyPress.Result {
+    private func press(_ key: KeyEquivalent, large: Bool) -> KeyPress.Result {
         guard let selected, points.points.indices.contains(selected) else { return .ignored }
-        let step = (key.modifiers.contains(.shift) ? 10.0 : 1) / 255
-        switch key.key {
+        let step = (large ? 10.0 : 1) / 255
+        switch key {
         case .leftArrow: nudge(selected, -step, 0)
         case .rightArrow: nudge(selected, step, 0)
         case .upArrow: nudge(selected, 0, step)
@@ -429,7 +495,7 @@ private struct PointCurve: View {
                 Text("Input \(level(p.x)), output \(level(p.y))").monospacedDigit()
                 Spacer()
                 Button("Delete Point", systemImage: "trash", action: removeSelected)
-                    .labelStyle(.iconOnly).frame(width: Design.row, height: Design.row).disabled(!shown.canRemove(selected))
+                    .labelStyle(.iconOnly).buttonStyle(PanelIconStyle()).disabled(!shown.canRemove(selected))
             } else {
                 Text("Tap the curve to add a point.")
                 Spacer()

@@ -2980,6 +2980,7 @@ dependencies = [
  "lightcraft-merge",
  "lightcraft-preview",
  "lightcraft-raster",
+ "lightcraft-raw",
  "lightcraft-slideshow",
  "serde",
  "serde_json",

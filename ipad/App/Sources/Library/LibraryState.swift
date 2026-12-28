@@ -105,10 +105,10 @@ nonisolated struct Edits: Decodable, Equatable, Sendable {
 
     /// Points 0 to 1; no points: a straight line.
     nonisolated struct Curve: Decodable, Equatable, Sendable {
-        var master: [[Double]]
-        var red: [[Double]]
-        var green: [[Double]]
-        var blue: [[Double]]
+        var master: [Point]
+        var red: [Point]
+        var green: [Point]
+        var blue: [Point]
     }
 
     nonisolated struct PointColor: Decodable, Equatable, Sendable {

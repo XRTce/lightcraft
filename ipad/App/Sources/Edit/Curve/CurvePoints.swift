@@ -8,8 +8,8 @@ nonisolated struct CurvePoints: Equatable, Sendable {
     static let gap = 0.01
 
     /// As the engine stores them; fewer than two are the straight line.
-    init(_ stored: [[Double]]) {
-        points = stored.filter { $0.count == 2 }.map { Position(x: $0[0], y: $0[1]) }.sorted { $0.x < $1.x }
+    init(_ stored: [Edits.Point]) {
+        points = stored.map { Position(x: $0.x, y: $0.y) }.sorted { $0.x < $1.x }
         if points.count < 2 { points = [Position(x: 0, y: 0), Position(x: 1, y: 1)] }
     }
 

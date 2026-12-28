@@ -236,6 +236,21 @@ nonisolated final class Engine: Sendable {
         try await on(commands) { [core] in try core.photoMap(photo: photo, cropped: cropped) }
     }
 
+    /// Where the camera focused, on the cropped picture.
+    func focusArea(_ photo: UInt64) async throws -> Part? {
+        try await on(commands) { [core] in core.focusArea(photo: photo) }
+    }
+
+    /// Read a printer's ICC profile for ``ViewRequest/proof``.
+    func loadProofProfile(_ file: URL, relative: Bool, paper: Bool) async throws -> ProofProfile {
+        let path = file.path(percentEncoded: false)
+        return try await on(output) { [core] in try core.loadProofProfile(path: path, relative: relative, paper: paper) }
+    }
+
+    func presetGroups() async throws -> PresetGroups {
+        try await on(commands) { [core] in core.presetGroups() }
+    }
+
     /// Returns when the last file is written. `options` are `app.export`'s (docs/control-protocol.md) without a target.
     /// Cancel it through its task.
     func export(_ photos: [UInt64], options: JSON, to folder: URL) async throws -> ExportSummary {
@@ -303,6 +318,28 @@ nonisolated final class Engine: Sendable {
                 done.resume(with: Result { try core.facePicture(photo: photo, face: face, edge: UInt32(edge)).cgImage() })
             }
         }
+    }
+
+    /// The faces and pets marked in a photo, and the picture their boxes lie on.
+    func faces(in photo: UInt64) async throws -> [FaceBox] {
+        try await on(commands) { [core] in core.faces(photo: photo) }
+    }
+
+    func facePhoto(_ photo: UInt64, longEdge: Int) async throws -> CGImage {
+        try await on(output) { [core] in try core.facePhoto(photo: photo, longEdge: UInt32(longEdge)).cgImage() }
+    }
+
+    func trackLines() async throws -> [TrackLine] {
+        try await on(commands) { [core] in core.trackLines() }
+    }
+
+    func keywordMarks() async throws -> KeywordMarks {
+        try await on(commands) { [core] in core.keywordMarks() }
+    }
+
+    /// Returns when the last photo of the other app's catalog is in the library. Cancel it through its task.
+    func importCatalog(_ file: URL, replacingEdits: Bool) async throws -> CatalogSummary {
+        try await on(imports) { [core] in try core.importCatalog(path: file.path(percentEncoded: false), replaceEdits: replacingEdits) }
     }
 
     /// Photos whose originals are on drives, or missing.

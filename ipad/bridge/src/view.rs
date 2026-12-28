@@ -9,7 +9,7 @@ use lightcraft_engine::media::ScreenFrame;
 use lightcraft_engine::pipeline::{self, DeepSamples, DisplaySpace, OutputDepth, OutputSpace, PixelWindow, geometry::Frame};
 use lightcraft_geom::Point;
 
-use crate::{Core, CoreError, Pixels};
+use crate::{Core, CoreError, Pixels, SoftProof};
 
 /// Which picture of a photo to render.
 #[derive(Debug, Clone, uniffi::Record)]
@@ -28,6 +28,9 @@ pub struct ViewRequest {
     pub overlay: Overlay,
     /// Only this part of the picture, for a view zoomed in; `None`: all of it.
     pub part: Option<Part>,
+    /// As another colour space or a printer would hold it.
+    #[uniffi(default = None)]
+    pub proof: Option<SoftProof>,
 }
 
 /// Helps for the eye while editing.
@@ -170,13 +173,17 @@ impl Core {
     /// `on_screen`: leave the result on the GPU if it is there. `hdr`: linear floats for an HDR edit.
     pub(crate) fn render(&self, request: &ViewRequest, on_screen: bool, hdr: bool) -> Result<Render, CoreError> {
         let id = PhotoId(request.photo);
+        let proof = request.proof.as_ref().map(SoftProof::for_engine).transpose()?;
         let missing = || CoreError::NoPhoto(request.photo);
         let (w, h) = (request.max_width.max(1) as usize, request.max_height.max(1) as usize);
         let mut real = None;
         let (job, hdr) = {
             let mut s = self.lock();
-            let hdr =
-                hdr && !request.before && matches!(request.overlay, Overlay::None) && s.catalog.photo(id).is_some_and(|p| p.develop.hdr.enabled);
+            let hdr = hdr
+                && proof.is_none()
+                && !request.before
+                && matches!(request.overlay, Overlay::None)
+                && s.catalog.photo(id).is_some_and(|p| p.develop.hdr.enabled);
             let job = if request.before || request.part.is_some() {
                 let (w, h) = frame(&s, id, request.cropped, PhotoSpace::Image).ok_or_else(missing)?.fit(w, h);
                 let window = match request.part {
@@ -198,7 +205,7 @@ impl Core {
             .ok_or_else(missing)?;
             (job, hdr)
         };
-        let mut job = if request.draft { job.draft() } else { job }.with_overlay(request.overlay.for_engine());
+        let mut job = if request.draft { job.draft() } else { job }.with_overlay(request.overlay.for_engine()).with_proof(proof);
         if matches!(request.overlay, Overlay::WithoutMasks) {
             job = job.without_masks();
         }
@@ -241,6 +248,22 @@ impl Core {
         let Render { rendered, histogram, .. } = self.render(&request, false, false)?;
         let image = rendered.image;
         Ok(RenderedView { pixels: Pixels { width: image.width as u32, height: image.height as u32, rgba: image.data.into_flattened() }, histogram })
+    }
+
+    /// Where the camera focused, on the cropped picture. `None`: the file does not say, or the crop cut it off.
+    pub fn focus_area(&self, photo: u64) -> Option<Part> {
+        let s = self.lock();
+        let id = PhotoId(photo);
+        let p = s.catalog.photo(id)?;
+        let area = p.develop.orientation.map_norm_rect(p.meta.focus.as_ref()?.rect);
+        let to_picture = frame(&s, id, true, PhotoSpace::Image)?.norm_to_out(1, 1);
+        let corners =
+            [(area.x0, area.y0), (area.x1, area.y0), (area.x0, area.y1), (area.x1, area.y1)].map(|(x, y)| to_picture.apply(Point::new(x, y)));
+        let low = |v: fn(&Point) -> f64| corners.iter().map(v).fold(f64::INFINITY, f64::min);
+        let high = |v: fn(&Point) -> f64| corners.iter().map(v).fold(f64::NEG_INFINITY, f64::max);
+        let (x0, x1, y0, y1) = (low(|p| p.x), high(|p| p.x), low(|p| p.y), high(|p| p.y));
+        let is_inside = |from: f64, to: f64| (0.0..=1.0).contains(&((from + to) / 2.0));
+        (is_inside(x0, x1) && is_inside(y0, y1)).then_some(Part { x: x0, y: y0, width: x1 - x0, height: y1 - y0 })
     }
 
     /// How the picture of a photo lies on it, as its edits are now.

@@ -11,7 +11,7 @@ out=build/some; rm -rf "$out"; mkdir -p "$out/shots"
 xcodegen generate --quiet --spec App/project.yml --project App
 status=0
 xcodebuild test -project App/LightCraftPad.xcodeproj -scheme LightCraftPad -destination "platform=iOS Simulator,name=$device" \
-  -derivedDataPath build/DerivedData -resultBundlePath "$out/tests.xcresult" CODE_SIGNING_ALLOWED=NO -quiet \
+  -derivedDataPath build/DerivedData -resultBundlePath "$out/tests.xcresult" CODE_SIGN_IDENTITY=- -quiet \
   -test-timeouts-enabled YES -maximum-test-execution-time-allowance 180 "${only[@]}" >"$out/log" 2>&1 || status=$?
 grep 'error:' "$out/log" | cut -c1-400 | sort -u | head -30
 xcrun xcresulttool get test-results summary --path "$out/tests.xcresult" --compact | python3 -c '

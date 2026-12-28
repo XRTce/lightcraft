@@ -170,4 +170,78 @@ struct ToolGeometryTests {
         roll.moved(to: 3)
         #expect(near(roll.degrees, 0))
     }
+
+    /// Writing presses with about a quarter of what the Pencil can report.
+    @Test func ordinaryPressureIsNearlyTheFullBrushAndALightTouchStillPaints() {
+        let soft = PressureCurve(amount: PencilSettings.usualAmount), full = PressureCurve(amount: 1)
+        func width(_ curve: PressureCurve, _ pressure: Double) -> Double { Brush.radius(1, pressure: curve.paint(pressure)) }
+        #expect(width(soft, 0.25) > 0.9 && width(soft, 0.01) > 0.6 && width(soft, 1) == 1)
+        #expect(width(full, 0.25) > 0.75 && width(full, 0.01) > 0.2)
+        for p in [0.02, 0.1, 0.25] { #expect(width(full, p) < width(soft, p)) }
+    }
+
+    private func stroke(_ pressures: [Double?], _ curve: PressureCurve, every seconds: Double = 1 / 240) -> StrokeRecorder {
+        var recorder = StrokeRecorder(curve: curve, aspect: 1.5, radius: 0.001)
+        for (i, pressure) in pressures.enumerated() {
+            var next = sample(0.1 + Double(i) * 0.002, pressure)
+            (next.time, next.update) = (100 + Double(i) * seconds, i)
+            _ = recorder.add([next])
+        }
+        return recorder
+    }
+
+    /// From nearly nothing to all at once and back: the width gets there, but gradually.
+    @Test func theWidthOfAStrokeNeverJumps() throws {
+        let jump = Array(repeating: 0.02, count: 60) + Array(repeating: 0.9, count: 120) + Array(repeating: 0.02, count: 120)
+        for seconds in [1.0 / 240, 1.0 / 60, 0.5, 0] {
+            let widths = stroke(jump, PressureCurve(amount: 1), every: seconds).dabs.map { Brush.radius(1, pressure: $0.pressure) }
+            #expect(widths.count == jump.count)
+            let most = try #require(zip(widths, widths.dropFirst()).map { abs($1 - $0) }.max())
+            #expect(most < 0.35 && widths[179] > 0.95 && widths[299] < 0.4, "\(seconds)")
+        }
+        // It begins thin however hard the first sample says it is.
+        let first = try #require(stroke([1, 1, 1], PressureCurve(amount: 1)).dabs.first)
+        #expect(Brush.radius(1, pressure: first.pressure) < 0.4)
+    }
+
+    @Test func withPressureOffABrushIsTheSameEverywhere() {
+        #expect(stroke([0.01, 0.3, 1], PressureCurve(amount: 0)).dabs.allSatisfy { $0.pressure == nil })
+        #expect(stroke([nil, nil], PressureCurve(amount: 1)).dabs.allSatisfy { $0.pressure == nil })
+    }
+
+    /// The hardware guesses first and tells later: the finished stroke is the one with the real pressures.
+    @Test func aPressureThatArrivesLateIsInTheFinishedStroke() {
+        let real = (0..<40).map { 0.1 + 0.3 * sin(Double($0) / 9) * sin(Double($0) / 9) }
+        var right = stroke(real, PressureCurve()), guessed = stroke(Array(repeating: 0.33, count: 40), PressureCurve())
+        #expect(right.dabs != guessed.dabs)
+        for (update, pressure) in real.enumerated() { guessed.correct(update, pressure) }
+        guessed.correct(4711, 1)
+        right.finish()
+        guessed.finish()
+        #expect(right.dabs == guessed.dabs)
+    }
+
+    // MARK: The brush's preview
+
+    @Test func thePreviewIsWhereItCanBeSeen() {
+        let photo = CGRect(x: 0, y: 0, width: 800, height: 600), tip = CGPoint(x: 420, y: 300)
+        #expect(BrushPreview.place(radius: 50, near: tip, visible: photo, palette: nil) == tip)
+        #expect(BrushPreview.place(radius: 50, near: CGPoint(x: -5, y: 9), visible: photo, palette: nil) == CGPoint(x: 400, y: 300))
+        for tip in [tip, CGPoint(x: 10, y: 10), CGPoint(x: 790, y: 590), CGPoint(x: 320, y: 590)] {
+            let palette = PalettePlace.frame(at: tip, in: photo.size)
+            #expect(photo.contains(palette))
+            for radius in [4.0, 40, 120] {
+                let at = BrushPreview.place(radius: radius, near: tip, visible: photo, palette: palette)
+                #expect(photo.contains(at))
+                #expect(!CGRect(x: at.x - radius, y: at.y - radius, width: radius * 2, height: radius * 2).insetBy(dx: radius * 0.3, dy: radius * 0.3).intersects(palette))
+            }
+        }
+    }
+
+    @Test func aSofterBrushFallsOffFromFurtherInside() {
+        for feather in [0.0, 30, 100] {
+            #expect(BrushPreview.falloff(0, feather: feather) == 1 && BrushPreview.falloff(1.01, feather: feather) == 0)
+        }
+        #expect(BrushPreview.falloff(0.8, feather: 10) == 1 && BrushPreview.falloff(0.8, feather: 90) < 0.5)
+    }
 }
