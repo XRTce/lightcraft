@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import LightCraftBridge
+import os
 
 /// The app's only way to the Rust engine. `Core` calls block, so they run on queues of their own, never on the
 /// main actor or Swift's cooperative pool.
@@ -32,7 +33,11 @@ nonisolated final class Engine: Sendable {
     /// The person's library, visible in Files. `nil` with `-demo` (UI tests, previews): a generated library in memory,
     /// which photos cannot be copied into.
     static var libraryFolder: URL? {
-        ProcessInfo.processInfo.arguments.contains("-demo") ? nil : URL.documentsDirectory.appending(path: "LightCraft Library")
+        #if DEBUG
+        // (UI tests that import and export: a library of their own, on disk)
+        if let folder = UserDefaults.standard.string(forKey: "testLibrary") { return URL(filePath: folder, directoryHint: .isDirectory) }
+        #endif
+        return ProcessInfo.processInfo.arguments.contains("-demo") ? nil : URL.documentsDirectory.appending(path: "LightCraft Library")
     }
 
     /// Where the engine keeps settings and downloaded models: its default is beside Documents, where iPadOS lets no app write.
@@ -141,10 +146,23 @@ nonisolated final class Engine: Sendable {
     }
 
     private func photoThumbnail(_ id: UInt64, longEdge: Int) async throws -> CGImage {
-        try await withCheckedThrowingContinuation { done in
-            thumbnails.addOperation { [core] in
-                done.resume(with: Result { try core.thumbnail(id: id, longEdge: UInt32(longEdge)).cgImage() })
+        try await whileWanted { [core] in try core.thumbnail(id: id, longEdge: UInt32(longEdge)).cgImage() }
+    }
+
+    /// Run `work` in the thumbnails' queue, unless its task is cancelled before its turn: the cell scrolled away.
+    private func whileWanted<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async throws -> T {
+        let isWanted = OSAllocatedUnfairLock(initialState: true)
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { done in
+                thumbnails.addOperation {
+                    done.resume(with: Result {
+                        guard isWanted.withLock({ $0 }) else { throw CancellationError() }
+                        return try work()
+                    })
+                }
             }
+        } onCancel: {
+            isWanted.withLock { $0 = false }
         }
     }
 
@@ -154,13 +172,7 @@ nonisolated final class Engine: Sendable {
     }
 
     func candidateThumbnail(_ review: ImportReview, _ index: Int, longEdge: Int) async throws -> CGImage {
-        try await withCheckedThrowingContinuation { done in
-            thumbnails.addOperation { [core] in
-                done.resume(with: Result {
-                    try core.candidateThumbnail(review: review, index: UInt32(index), longEdge: UInt32(longEdge)).cgImage()
-                })
-            }
-        }
+        try await whileWanted { [core] in try core.candidateThumbnail(review: review, index: UInt32(index), longEdge: UInt32(longEdge)).cgImage() }
     }
 
     /// Returns when the last file is done; photos join the grid as they arrive. Cancel it through its task.
@@ -292,8 +304,17 @@ nonisolated final class Engine: Sendable {
         try await on(output) { [core] in try core.contactSheetPdf(ids: photos, params: json, path: path) }
     }
 
-    func slide(_ photo: UInt64, width: Int, height: Int) async throws -> CGImage {
-        try await on(output) { [core] in try core.slide(id: photo, width: UInt32(width), height: UInt32(height)).cgImage() }
+    /// A slide, and the part of it pan and zoom moves. `template`: as it would look with this one.
+    func slide(_ photo: UInt64, width: Int, height: Int, template: String? = nil) async throws -> (image: CGImage, moving: Part) {
+        try await on(output) { [core] in
+            let slide = try core.slide(id: photo, width: UInt32(width), height: UInt32(height), template: template)
+            return (try slide.pixels.cgImage(), slide.moving)
+        }
+    }
+
+    /// The screen before the first slide, or after the last.
+    func slideTitle(ending: Bool, width: Int, height: Int) async throws -> CGImage {
+        try await on(output) { [core] in try core.slideTitle(ending: ending, width: UInt32(width), height: UInt32(height)).cgImage() }
     }
 
     private func on<T: Sendable>(_ queue: DispatchQueue, _ work: @escaping @Sendable () throws -> T) async throws -> T {
