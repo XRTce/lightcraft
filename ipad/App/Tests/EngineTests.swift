@@ -11,8 +11,31 @@ struct EngineTests {
         #expect(max(image.width, image.height) > 0 && max(image.width, image.height) <= 512)
     }
 
-    @Test func unknownCommandThrows() async throws {
+    @Test func aRefusedCommandThrowsReadableText() async throws {
         let engine = try await Engine.open()
-        await #expect(throws: (any Error).self) { try await engine.execute("no.such.command") }
+        let error = await #expect(throws: CoreError.self) { try await engine.setControl("no.such.control", to: 1) }
+        #expect(error?.localizedDescription.contains("no.such.control") == true)
+    }
+
+    @Test func aCommandRunElsewhereUpdatesTheOpenGrid() async throws {
+        let model = LibraryModel()
+        let following = Task { await model.run() }
+        defer { following.cancel() }
+        try await wait { !model.photos.isEmpty }
+        let photo = try #require(model.photos.first)
+        let version = model.version(of: photo.id)
+
+        let engine = try #require(model.engine)
+        try await engine.run(Select(ids: [photo.id]))
+        try await engine.setControl("light.exposure", to: 1)
+        try await wait { model.version(of: photo.id) > version && model.develop?.photo == photo.id && model.history.undo != nil }
+
+        try await engine.run(Command.undo)
+        try await wait { model.history.redo != nil }
+    }
+
+    private func wait(until condition: () -> Bool) async throws {
+        for _ in 0..<500 where !condition() { try await Task.sleep(for: .milliseconds(20)) }
+        try #require(condition())
     }
 }

@@ -46,6 +46,6 @@ private struct ThumbnailCell: View {
             .clipped()
             .contentShape(.rect)
             .accessibilityLabel(photo.name)
-            .task { image = try? await model.engine?.thumbnail(photo.id, longEdge: 384) }
+            .task(id: model.version(of: photo.id)) { image = try? await model.engine?.thumbnail(photo.id, longEdge: 384) }
     }
 }

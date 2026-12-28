@@ -10,9 +10,14 @@ nonisolated final class Engine: Sendable {
     private let commands = DispatchQueue(label: "engine.commands", qos: .userInitiated)
     private let loupes = DispatchQueue(label: "engine.loupe", qos: .userInteractive)
     private let thumbnails = OperationQueue()
+    /// What commands and background work change, merged while the main actor is busy. One reader: ``LibraryModel``.
+    let events: AsyncStream<EngineEvent>
 
     private init(core: Core) {
         self.core = core
+        let (events, continuation) = AsyncStream.makeStream(of: EngineEvent.self)
+        self.events = events
+        core.listen(listener: Listener(events: continuation))
         thumbnails.maxConcurrentOperationCount = 3
         thumbnails.qualityOfService = .utility
     }
@@ -30,11 +35,42 @@ nonisolated final class Engine: Sendable {
         }
     }
 
-    /// Run an engine command (docs/control-protocol.md) and return its JSON result.
+    /// Run an engine command and return its JSON result.
     @discardableResult
-    func execute(_ command: String, _ params: some Encodable & Sendable = [String: String]()) async throws -> Data {
-        let json = String(decoding: try JSONEncoder().encode(params), as: UTF8.self)
-        return try await on(commands) { [core] in Data(try core.execute(command: command, params: json).utf8) }
+    func run(_ command: some EngineCommand) async throws -> Data {
+        let id = command.id
+        let json = String(decoding: try JSONEncoder().encode(command), as: UTF8.self)
+        return try await on(commands) { [core] in Data(try core.execute(command: id, params: json).utf8) }
+    }
+
+    func setControl(_ id: String, to value: Double) async throws {
+        try await on(commands) { [core] in try core.setControl(id: id, value: value) }
+    }
+
+    func resetControl(_ id: String) async throws {
+        try await on(commands) { [core] in try core.resetControl(id: id) }
+    }
+
+    /// The active photo's develop panel.
+    func develop() async throws -> Develop? {
+        try await on(commands) { [core] in core.develop() }
+    }
+
+    func history() async throws -> EditHistory {
+        try await on(commands) { [core] in core.history() }
+    }
+
+    func tasks() async throws -> [BackgroundTask] {
+        try await on(commands) { [core] in core.tasks() }
+    }
+
+    func cancelTask(_ id: UInt64) async throws {
+        try await on(commands) { [core] in _ = core.cancelTask(id: id) }
+    }
+
+    /// Keep background work going. `true`: something is running, call again soon.
+    func tick(_ pace: Pace) async throws -> Bool {
+        try await on(commands) { [core] in try core.tick(pace: pace) }
     }
 
     func grid() async throws -> [GridPhoto] {
@@ -60,6 +96,23 @@ nonisolated final class Engine: Sendable {
             queue.async { done.resume(with: Result(catching: work)) }
         }
     }
+}
+
+nonisolated enum EngineEvent: Sendable {
+    case changed(Changes)
+    /// A background task began, ended or queued.
+    case activity
+}
+
+/// Called on the engine's threads, some while it is locked: only pass the event on.
+private nonisolated final class Listener: ChangeListener {
+    private let events: AsyncStream<EngineEvent>.Continuation
+
+    init(events: AsyncStream<EngineEvent>.Continuation) { self.events = events }
+    deinit { events.finish() }
+
+    func changed(changes: Changes) { events.yield(.changed(changes)) }
+    func activityChanged() { events.yield(.activity) }
 }
 
 nonisolated extension Pixels {

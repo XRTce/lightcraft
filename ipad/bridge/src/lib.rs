@@ -7,8 +7,16 @@
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use lightcraft_engine::catalog::PhotoId;
-use lightcraft_engine::{Session, memory};
-use serde_json::Value;
+use lightcraft_engine::{Session, memory, undo_label_text};
+use serde_json::{Value, json};
+
+mod changes;
+mod develop;
+mod tasks;
+
+pub use changes::{ChangeListener, Changes};
+pub use develop::{Develop, DevelopControl, EditHistory, SliderTrack};
+pub use tasks::{BackgroundTask, Pace, TaskUnit};
 
 uniffi::setup_scaffolding!();
 
@@ -46,9 +54,45 @@ pub struct GridPhoto {
 #[derive(uniffi::Object)]
 pub struct Core {
     session: Mutex<Session>,
+    /// Lock order: `session` before `watch`.
+    watch: Mutex<Option<Watch>>,
+}
+
+struct Watch {
+    listener: Arc<dyn ChangeListener>,
+    seen: changes::Seen,
+    pictures: tasks::Pictures,
 }
 
 impl Core {
+    fn new(session: Session) -> Arc<Self> {
+        Arc::new(Self { session: Mutex::new(session), watch: Mutex::new(None) })
+    }
+
+    /// Run `f` on the session, then tell the listener what it changed, with no lock held.
+    fn change<T>(&self, f: impl FnOnce(&mut Session) -> (T, Option<tasks::Pictures>)) -> T {
+        let mut session = self.lock();
+        let (result, pictures) = f(&mut session);
+        let news = self.watch.lock().unwrap_or_else(PoisonError::into_inner).as_mut().and_then(|w| {
+            let mut changes = w.seen.update(&mut session);
+            if let Some(p) = pictures {
+                changes.renders = p != w.pictures;
+                w.pictures = p;
+            }
+            (changes != Changes::default()).then(|| (w.listener.clone(), changes))
+        });
+        drop(session);
+        if let Some((listener, changes)) = news {
+            listener.changed(changes);
+        }
+        result
+    }
+
+    fn run(&self, command: &str, params: &Value) -> Result<Value, CoreError> {
+        // (a failed command can have changed something before it failed)
+        self.change(|s| (s.execute(command, params), None)).map_err(|e| CoreError::Command(e.to_string()))
+    }
+
     fn lock(&self) -> MutexGuard<'_, Session> {
         self.session.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -59,7 +103,7 @@ impl Core {
     /// The generated demo library, in memory: nothing is saved. For previews and UI tests.
     #[uniffi::constructor]
     pub fn demo() -> Arc<Self> {
-        Arc::new(Self { session: Mutex::new(Session::with_demo().with_fs().with_system_clock()) })
+        Self::new(Session::with_demo().with_fs().with_system_clock())
     }
 
     /// Open the library in the folder `dir` (absolute), creating it if needed.
@@ -70,7 +114,7 @@ impl Core {
         }
         let mut session = Session::new().with_fs().with_system_clock();
         session.open_library(&dir, false).map_err(|e| CoreError::Library(e.to_string()))?;
-        Ok(Arc::new(Self { session: Mutex::new(session) }))
+        Ok(Self::new(session))
     }
 
     /// Run an engine command (the ids and parameters of `docs/control-protocol.md`). `params` is a JSON
@@ -81,7 +125,58 @@ impl Core {
         } else {
             serde_json::from_str(&params).map_err(|e| CoreError::Command(format!("{command}: bad JSON parameters: {e}")))?
         };
-        self.lock().execute(&command, &params).map(|v| v.to_string()).map_err(|e| CoreError::Command(e.to_string()))
+        self.run(&command, &params).map(|v| v.to_string())
+    }
+
+    /// Tell `listener` what every command and tick changes from now on. Replaces the listener before it.
+    pub fn listen(&self, listener: Arc<dyn ChangeListener>) {
+        let mut session = self.lock();
+        let on_activity = listener.clone();
+        session.activity.set_wake(move || on_activity.activity_changed());
+        let watch = Watch { listener, seen: changes::Seen::of(&mut session), pictures: tasks::Pictures::default() };
+        *self.watch.lock().unwrap_or_else(PoisonError::into_inner) = Some(watch);
+    }
+
+    /// Keep background work going: starts waiting tasks and takes in finished work. Call it about four times a
+    /// second while it returns `true`, else every second or two.
+    pub fn tick(&self, pace: Pace) -> Result<bool, CoreError> {
+        self.change(|s| match tasks::pump(s, pace) {
+            Ok((pictures, busy)) => (Ok(busy), Some(pictures)),
+            Err(e) => (Err(CoreError::Command(e.to_string())), None),
+        })
+    }
+
+    /// Running and waiting background tasks. Progress changes without an event: ask again while there are any.
+    pub fn tasks(&self) -> Vec<BackgroundTask> {
+        self.lock().activity.list().into_iter().map(Into::into).collect()
+    }
+
+    /// Ask a task to stop; it does so at its next check. `false` when it already ended.
+    pub fn cancel_task(&self, id: u64) -> bool {
+        self.lock().activity.cancel(id).is_ok()
+    }
+
+    /// The active photo's develop panel, or `None` without an active photo.
+    pub fn develop(&self) -> Option<Develop> {
+        develop::develop(&self.lock())
+    }
+
+    /// Move a slider of [`Core::develop`]. For a drag, wrap the calls in `develop.beginInteraction` and
+    /// `develop.endInteraction`, which make it one undo step.
+    pub fn set_control(&self, id: String, value: f64) -> Result<(), CoreError> {
+        let (control, value) = develop::engine_control(&id, value);
+        self.run("develop.set", &json!({"control": control, "value": value})).map(drop)
+    }
+
+    pub fn reset_control(&self, id: String) -> Result<(), CoreError> {
+        let (control, _) = develop::engine_control(&id, 0.0);
+        self.run("develop.resetControl", &json!({"control": control})).map(drop)
+    }
+
+    pub fn history(&self) -> EditHistory {
+        let s = self.lock();
+        let label = |u: &lightcraft_engine::UndoEntry| undo_label_text(&u.label).to_owned();
+        EditHistory { undo: s.undo.last().map(label), redo: s.redo.last().map(label) }
     }
 
     /// The photos of the current view (source, filter, sort), in order.

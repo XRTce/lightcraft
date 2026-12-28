@@ -22,6 +22,7 @@ crate-type = ["staticlib", "cdylib", "lib"]
 lightcraft-engine = { path = "../../crates/engine", features = ["denoise"] }
 # HEIC is what iPads and iPhones write
 lightcraft-codecs = { path = "../../crates/codecs", features = ["heif"] }
+serde = "1"
 serde_json = { version = "1", features = ["float_roundtrip"] }
 thiserror = "2"
 # MPL-2.0, used unmodified. Exact: the generated Swift refuses to load against another release.

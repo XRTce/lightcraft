@@ -8,7 +8,7 @@ struct LightCraftPadApp: App {
         WindowGroup {
             LibraryView()
                 .environment(model)
-                .task { await model.open() }
+                .task { await model.run() }
         }
     }
 }
