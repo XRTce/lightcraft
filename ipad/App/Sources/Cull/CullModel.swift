@@ -36,8 +36,11 @@ final class CullModel {
         current = photos.first ?? 0
         if photos.count == 2 { mode = .compare(photos[0], photos[1]); current = photos[1] }
         if photos.count > 2 { mode = .survey(Array(photos.prefix(Self.most))) }
-        if mode == .single { select(current) }
     }
+
+    /// Once, when the view appears. SwiftUI makes a model each time the view around it is drawn and keeps only the first, so
+    /// `init` must change nothing: a command sent from there selected the first photo again and again, and never let go.
+    func start() { if mode == .single { select(current) } }
 
     /// More photos than this side by side are smaller than in the grid.
     static let most = 12
@@ -80,7 +83,7 @@ final class CullModel {
     /// The zoom stays, to compare sharpness from photo to photo; the sharp parts are loaded anew.
     private func dropDetails() { for id in pictures.keys { pictures[id]?.detail = nil } }
 
-    private var selecting = 0
+    @ObservationIgnored private var selecting = 0
 
     private func select(_ photo: UInt64) {
         current = photo
@@ -156,8 +159,8 @@ final class CullModel {
 
     // MARK: Pictures
 
-    private var loading: Task<Void, Never>?
-    private var settling: Task<Void, Never>?
+    @ObservationIgnored private var loading: Task<Void, Never>?
+    @ObservationIgnored private var settling: Task<Void, Never>?
 
     /// What is on screen first, then where the person probably goes next.
     private var wanted: [UInt64] {

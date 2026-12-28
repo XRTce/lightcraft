@@ -38,7 +38,7 @@ final class LibraryModel {
     /// Why the library did not open.
     private(set) var openFailure: Error?
     /// Of the app, not of a window: any window may close first.
-    private var following: Task<Void, Never>?
+    @ObservationIgnored private var following: Task<Void, Never>?
 
     /// Open the library and follow its changes for as long as the app runs. Does nothing when that is already so.
     func start() {
@@ -104,7 +104,8 @@ final class LibraryModel {
         last = task
         return task
     }
-    private var last: Task<Void, Never>?
+    /// (bookkeeping is not observed: a view that ran a command would be drawn again because of it)
+    @ObservationIgnored private var last: Task<Void, Never>?
 
     /// Ask the engine; `nil` after a failure, which is shown.
     func ask<T: Decodable & Sendable>(_ call: Call, as type: T.Type = T.self) async -> T? {
@@ -118,11 +119,11 @@ final class LibraryModel {
     /// A slider or handle is being dragged: renders are drafts, and all changes make one undo step.
     private(set) var isDragging = false
     /// Not yet sent. A slider that moves faster than the engine answers skips values instead of queueing them.
-    private var waiting: [String: Double] = [:]
-    private var sending: Task<Void, Never>?
+    @ObservationIgnored private var waiting: [String: Double] = [:]
+    @ObservationIgnored private var sending: Task<Void, Never>?
 
     /// The grid and the sidebar were not brought up to date during the drag.
-    private var libraryIsStale = false
+    @ObservationIgnored private var libraryIsStale = false
 
     @discardableResult
     func beginDrag() -> Task<Void, Never> {

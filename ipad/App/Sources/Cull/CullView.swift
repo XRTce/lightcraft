@@ -43,6 +43,7 @@ struct CullView: View {
         }
         .onChange(of: library.state.selection.active) { cull.follow() }
         .onChange(of: library.photos) { cull.follow() }
+        .onAppear { cull.start() }
         .onDisappear { if cull.mode != .single { library.run(.select(cull.shown, active: cull.current)) } }
     }
 
