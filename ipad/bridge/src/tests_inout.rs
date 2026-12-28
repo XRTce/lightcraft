@@ -6,7 +6,7 @@ use std::sync::Arc;
 use serde_json::{Value, json};
 
 use super::tests::{card, ids, library_of, paths, run};
-use super::{CandidateState, Core, Part, slide_motion};
+use super::{CandidateState, Core, ImportSupply, ListedFile, Part, slide_motion};
 
 fn text(p: &Path) -> String {
     p.to_string_lossy().into_owned()
@@ -213,6 +213,10 @@ fn videos_are_copied_with_the_same_care_as_photos() {
     std::fs::create_dir(source.join("DCIM")).unwrap();
     for (n, clip) in clips.iter().enumerate() {
         std::fs::write(clip, vec![n as u8; 3 << 20]).unwrap();
+        // (dated as a camera does)
+        let filmed = lightcraft_engine::import::local_instant("2026-05-12T10:00:00").unwrap();
+        let filmed = std::time::UNIX_EPOCH + std::time::Duration::from_secs(filmed as u64);
+        std::fs::File::options().write(true).open(clip).unwrap().set_modified(filmed).unwrap();
     }
     let core = Core::open(text(&dir.path().join("Library"))).unwrap();
     let offered = |core: &Core| {
@@ -262,4 +266,108 @@ fn a_moved_video_leaves_the_card_only_with_its_second_copy() {
     let summary = core.import_photos(json!({"paths": [], "videos": [{"path": clip}], "mode": "move"}).to_string(), None).unwrap();
     assert_eq!((summary.imported.len(), summary.kept.len()), (1, 0), "{summary:?}");
     assert!(!clip.exists() && std::fs::read(core.video_file(summary.imported[0]).unwrap()).unwrap() == vec![7; 1 << 20]);
+}
+
+fn listed(path: &str, bytes: u64, taken: &str) -> ListedFile {
+    ListedFile { path: path.into(), bytes, taken: Some(taken.into()) }
+}
+
+/// Which of `files` are offered as new.
+fn new_ones(core: &Core, files: &[ListedFile]) -> Vec<bool> {
+    core.look_up(files.to_vec()).into_iter().map(|c| c.state == CandidateState::New).collect()
+}
+
+#[test]
+fn files_are_known_by_name_size_and_day_and_renamed_ones_by_their_second() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("card");
+    let shots = card(&source, 2);
+    let core = Core::open(text(&dir.path().join("Library"))).unwrap();
+    core.import_photos(json!({"paths": [shots[0]], "mode": "copy", "rename": "trip-{seq:3}"}).to_string(), None).unwrap();
+    core.import_photos(json!({"paths": [shots[1]], "mode": "copy"}).to_string(), None).unwrap();
+    let photos = core.grid();
+    let of = |name: &str| photos.iter().find(|p| p.name.starts_with(name)).unwrap().captured.clone().unwrap();
+    let (renamed, kept) = (of("trip"), of("IMG_0001"));
+    let size = std::fs::metadata(&shots[0]).unwrap().len();
+    let other_year = format!("1999{}", &kept[4..]);
+
+    assert_eq!(new_ones(&core, &[listed("100/IMG_0001.jpg", size, &kept)]), [false]);
+    assert_eq!(new_ones(&core, &[listed("100/img_0001.JPG", size, &kept)]), [false]);
+    assert_eq!(new_ones(&core, &[listed("100/IMG_0001.jpg", size, &other_year)]), [true], "the camera counted from the start again");
+    let twin = listed("100/OTHER.jpg", size, &other_year);
+    assert_eq!(new_ones(&core, &[listed("100/IMG_0001.jpg", size, &other_year), twin]), [true, true]);
+    assert_eq!(new_ones(&core, &[listed("100/IMG_0001.jpg", size + 1, &kept)]), [true]);
+    assert_eq!(new_ones(&core, &[listed("100/P1.jpg", size, &renamed)]), [false], "it was renamed when it was imported");
+    let burst: Vec<_> = (0..5).map(|n| listed(&format!("100/B{n}.jpg"), size, &renamed)).collect();
+    assert_eq!(new_ones(&core, &burst), [true; 5], "not all of the burst are there, so none is left out");
+
+    let odd = source.join("ODD.jpg");
+    std::fs::write(&odd, [std::fs::read(&shots[0]).unwrap(), vec![0; 77]].concat()).unwrap();
+    core.import_photos(json!({"paths": [odd], "mode": "copy"}).to_string(), None).unwrap();
+    assert_eq!(new_ones(&core, &[listed("ODD.jpg", size + 77, &other_year)]), [false], "a copy that lost its date");
+}
+
+#[test]
+fn a_card_is_listed_without_opening_its_files() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let shots = card(&dir.path().join("card"), 2);
+    for shot in &shots {
+        std::fs::set_permissions(shot, std::fs::Permissions::from_mode(0o000)).unwrap();
+    }
+    let core = Core::open(text(&dir.path().join("Library"))).unwrap();
+    let found = core.review_import(vec![text(&dir.path().join("card"))]).unwrap().candidates();
+    assert!(found.len() == 2 && found.iter().all(|c| c.state == CandidateState::New && c.bytes > 0 && c.captured.is_some()), "{found:?}");
+}
+
+/// A camera whose files are copied from `from`, and that is unplugged before file number `lasts`.
+struct Tethered {
+    from: PathBuf,
+    lasts: usize,
+    asked: std::sync::Mutex<Vec<String>>,
+}
+
+impl ImportSupply for Tethered {
+    fn bring(&self, path: String) -> Option<String> {
+        let mut asked = self.asked.lock().unwrap();
+        asked.push(path.clone());
+        if asked.len() > self.lasts {
+            return Some("The camera was disconnected.".into());
+        }
+        let to = Path::new(&path);
+        std::fs::copy(self.from.join(to.file_name().unwrap()), to).err().map(|e| e.to_string())
+    }
+    fn video(&self, path: String) -> String {
+        json!({"path": path, "width": 64, "height": 36, "duration": 2.0}).to_string()
+    }
+}
+
+#[test]
+fn photos_of_a_camera_are_brought_during_the_import_and_an_unplugged_one_keeps_what_came() {
+    let dir = tempfile::tempdir().unwrap();
+    let (from, staging) = (dir.path().join("camera"), dir.path().join("staging"));
+    std::fs::create_dir(&staging).unwrap();
+    let mut names: Vec<String> = card(&from, 9).iter().map(|f| f.file_name().unwrap().to_string_lossy().into_owned()).collect();
+    std::fs::write(from.join("CLIP.MOV"), vec![3; 1 << 20]).unwrap();
+    let here = |name: &String| text(&staging.join(name));
+    let import = |lasts: usize, names: &[String]| {
+        let core = Core::open(text(&dir.path().join(format!("Library {lasts}")))).unwrap();
+        let source = Arc::new(Tethered { from: from.clone(), lasts, asked: Default::default() });
+        let params = json!({
+            "paths": names.iter().map(here).collect::<Vec<_>>(), "videos": [{"path": here(&"CLIP.MOV".into())}], "mode": "move", "albumName": "Trip",
+        });
+        (core.import_photos(params.to_string(), Some(source)).unwrap(), core)
+    };
+
+    let (all, core) = import(100, &names);
+    assert_eq!((all.imported.len(), all.failed.len(), all.album.is_some()), (10, 0, true), "{all:?}");
+    assert!(core.grid().iter().any(|p| p.video && p.width == 64));
+    assert_eq!(files(&staging), Vec::<PathBuf>::new(), "nothing is left twice");
+    run(&core, "edit.undo", json!({}));
+    assert!(core.grid().is_empty(), "one import is one undo step");
+
+    names.reverse();
+    let (some, core) = import(6, &names);
+    assert_eq!((some.imported.len(), some.failed.len(), core.grid().len()), (6, 4, 6), "{some:?}");
+    assert!(some.failed.iter().all(|f| f.reason.contains("disconnected")));
 }

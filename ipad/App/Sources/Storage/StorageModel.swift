@@ -127,8 +127,7 @@ final class StorageModel {
         guard !isAdding, let engine = library.engine, let path = remember(url) else { return }
         isAdding = true
         await library.report {
-            let review = try await engine.reviewImport([path])
-            let done = try await engine.importPhotos(["paths": JSON([path]), "mode": "add"], from: review)
+            let done = try await engine.importPhotos(["paths": JSON([path]), "mode": "add"])
             if smartPreviews, !done.imported.isEmpty { try await engine.run(.makeSmartPreviews(of: done.imported)) }
             outcome = done.message()
         }

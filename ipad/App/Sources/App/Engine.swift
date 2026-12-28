@@ -171,16 +171,21 @@ nonisolated final class Engine: Sendable {
         try await on(imports) { [core] in try core.reviewImport(paths: paths) }
     }
 
+    /// Files a camera lists, as an import offers them.
+    func lookUp(_ files: [ListedFile]) async throws -> [Candidate] {
+        try await on(imports) { [core] in core.lookUp(files: files) }
+    }
+
     func candidateThumbnail(_ review: ImportReview, _ index: Int, longEdge: Int) async throws -> CGImage {
         try await whileWanted { [core] in try core.candidateThumbnail(review: review, index: UInt32(index), longEdge: UInt32(longEdge)).cgImage() }
     }
 
     /// Returns when the last file is done; photos join the grid as they arrive. Cancel it through its task.
-    /// `options` are `library.import`'s; videos may be among its `paths`.
-    func importPhotos(_ options: JSON, from review: ImportReview? = nil) async throws -> ImportSummary {
+    /// `options` are `library.import`'s; videos may be among its `paths`. `source` brings files that are not here yet.
+    func importPhotos(_ options: JSON, from source: (any ImportSupply)? = nil) async throws -> ImportSummary {
         let options = await VideoFrames.apart(options)
         let json = String(decoding: try JSONEncoder().encode(options), as: UTF8.self)
-        return try await on(imports) { [core] in try core.importPhotos(params: json, review: review) }
+        return try await on(imports) { [core] in try core.importPhotos(params: json, source: source) }
     }
 
     /// The editor's picture of a photo, in Display P3.

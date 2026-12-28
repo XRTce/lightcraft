@@ -2,22 +2,21 @@
 //! here, with the same options and the same care: a copy is compared with its original before it joins the library.
 
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::time::UNIX_EPOCH;
+use std::sync::atomic::{AtomicBool, AtomicUsize};
 
 use lightcraft_engine::catalog::{MediaKind, Op, Photo, PhotoId, Source};
 use lightcraft_engine::cmd::{library::import_batch_done, metadata};
-use lightcraft_engine::import::{ImportMode, ImportOptions, ImportReport, file_name, local_civil, system_clock};
+use lightcraft_engine::import::{ImportMode, ImportOptions, ImportReport, file_name, system_clock};
 use lightcraft_engine::walk::{Limits, files_in};
 use lightcraft_engine::{EngineError, Session};
 use serde::Deserialize;
 
 use crate::backup::{CopyError, copy, hash_of};
-use crate::import::{Candidate, CandidateState, ImportFailure, ImportSummary};
+use crate::import::{ImportFailure, ImportSummary};
 
 const EXTENSIONS: [&str; 12] = ["mp4", "mov", "m4v", "avi", "mts", "m2ts", "3gp", "mkv", "webm", "wmv", "mpg", "mpeg"];
 
-fn is_video(file: &Path) -> bool {
+pub(crate) fn is_video(file: &Path) -> bool {
     file.extension().is_some_and(|e| EXTENSIONS.iter().any(|x| e.eq_ignore_ascii_case(x)))
 }
 
@@ -25,7 +24,7 @@ fn is_video(file: &Path) -> bool {
 #[derive(Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub(crate) struct Video {
-    path: String,
+    pub(crate) path: String,
     width: u32,
     height: u32,
     /// In seconds.
@@ -35,8 +34,7 @@ pub(crate) struct Video {
 }
 
 fn file_date(file: &Path) -> Option<String> {
-    let modified = file.metadata().and_then(|m| m.modified()).ok()?;
-    Some(local_civil(modified.duration_since(UNIX_EPOCH).ok()?.as_secs() as i64))
+    file.metadata().and_then(|m| m.modified()).ok().and_then(crate::listing::date)
 }
 
 /// The videos of the library, by size: only those of the same size can be the same.
@@ -52,54 +50,17 @@ fn existing(file: &Path, size: u64, known: &[(u64, u64, Option<String>)]) -> Opt
     same.find(|k| k.2.as_ref() == Some(&hash)).map(|k| k.1)
 }
 
-/// The library's videos and its folder: read from the session once, so it is not locked while files are read.
-pub(crate) struct Known {
-    videos: Vec<(u64, u64, Option<String>)>,
-    library: Option<PathBuf>,
-}
-
-impl Known {
-    pub(crate) fn of(s: &Session) -> Self {
-        Self { videos: known(s), library: s.library.as_ref().map(|l| l.dir.clone()) }
-    }
-}
-
-/// The videos in `paths` (files and folders), for the review.
-pub(crate) fn find(paths: &[String], known: &Known, cancel: &AtomicBool) -> Vec<Candidate> {
-    let Known { videos: known, library } = known;
+/// The videos in `paths` (files and folders).
+pub(crate) fn find(paths: &[String], library: Option<&Path>) -> Vec<PathBuf> {
     let mut files: Vec<PathBuf> = Vec::new();
     for path in paths.iter().map(PathBuf::from) {
         if path.is_dir() {
-            files.extend(files_in(&path, library.as_deref(), Limits::default(), is_video).files);
+            files.extend(files_in(&path, library, Limits::default(), is_video).files);
         } else if is_video(&path) {
             files.push(path);
         }
     }
     files
-        .into_iter()
-        .take_while(|_| !cancel.load(Ordering::Relaxed))
-        .map(|file| {
-            let (bytes, state) = match file.metadata() {
-                Ok(m) => match existing(&file, m.len(), known) {
-                    Some(id) => (m.len(), CandidateState::Duplicate { existing: Some(id) }),
-                    None => (m.len(), CandidateState::New),
-                },
-                Err(e) => (0, CandidateState::Unreadable { reason: e.to_string() }),
-            };
-            Candidate {
-                name: file.file_name().unwrap_or_default().to_string_lossy().into_owned(),
-                format: file.extension().unwrap_or_default().to_string_lossy().to_uppercase(),
-                raw: false,
-                video: true,
-                width: 0,
-                height: 0,
-                bytes,
-                captured: file_date(&file),
-                state,
-                path: file.to_string_lossy().into_owned(),
-            }
-        })
-        .collect()
 }
 
 /// `folder`/`name`, with a number when that is taken.

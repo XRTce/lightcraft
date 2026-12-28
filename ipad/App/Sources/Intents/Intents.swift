@@ -37,7 +37,7 @@ struct ImportFolderIntent: AppIntent {
         let new = Shot.group(review.candidates()).filter(\.isNew).flatMap(\.files).filter { $0.state == .new }.map(\.path)
         guard !new.isEmpty else { return .result(value: 0, dialog: "There are no new photos in this folder.") }
         let options = ImportChoices().parameters(paths: new, newAlbum: album ?? "", staged: false, backup: nil)
-        let summary = try await engine.importPhotos(.object(options), from: review)
+        let summary = try await engine.importPhotos(.object(options))
         if summary.imported.isEmpty, summary.restored.isEmpty, !summary.failed.isEmpty { throw Problem(summary.message()) }
         return .result(value: summary.imported.count + summary.restored.count, dialog: "\(summary.message())")
     }

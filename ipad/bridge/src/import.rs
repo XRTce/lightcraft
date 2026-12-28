@@ -1,18 +1,19 @@
 //! Importing without holding the engine: files are read and copied on the caller's thread, and each batch joins
 //! the library as soon as it is safe, so photos can be looked at and edited while a card is still being read.
 
+use std::path::PathBuf;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use lightcraft_engine::activity::{Cancel, TaskGuard};
-use lightcraft_engine::catalog::MediaKind;
 use lightcraft_engine::cmd::library::{import_batch_done, import_params};
-use lightcraft_engine::import::{ImportCandidate, ImportCleanup, ImportJob, ListedFolders, ScanInput, ScanProgress};
-use lightcraft_engine::import::{batch_size, commit_batch, scan_with};
+use lightcraft_engine::import::{ImportCleanup, ImportJob, batch_size, commit_batch, expand_report};
+use lightcraft_engine::walk::Limits;
 use lightcraft_engine::{Session, guard, memory};
 use serde_json::Value;
 
+use crate::listing::{self, ListedFile};
 use crate::{Core, CoreError, Pixels, videos};
 
 /// How often a running import's progress is brought up to date.
@@ -47,42 +48,18 @@ pub struct Candidate {
     pub state: CandidateState,
 }
 
-impl From<&ImportCandidate> for Candidate {
-    fn from(c: &ImportCandidate) -> Self {
-        let state = match (&c.error, &c.duplicate) {
-            (Some(reason), _) => CandidateState::Unreadable { reason: reason.clone() },
-            (None, Some(_)) => CandidateState::Duplicate { existing: c.existing },
-            (None, None) => CandidateState::New,
-        };
-        Self {
-            path: c.path.clone(),
-            name: c.name.clone(),
-            format: c.format.clone(),
-            raw: c.kind == MediaKind::Raw,
-            video: c.kind == MediaKind::Video,
-            width: c.width,
-            height: c.height,
-            bytes: c.file_size,
-            captured: c.captured.clone(),
-            state,
-        }
-    }
-}
-
 /// What a card or folder holds, before anything is imported.
 #[derive(uniffi::Object)]
 pub struct ImportReview {
-    candidates: Vec<ImportCandidate>,
-    /// After the photos; they have no picture here (the system reads them).
-    videos: Vec<Candidate>,
-    listed: Mutex<Option<ListedFolders>>,
+    /// Videos come last; they have no picture here (the system reads them).
+    candidates: Vec<Candidate>,
     incomplete: bool,
 }
 
 #[uniffi::export]
 impl ImportReview {
     pub fn candidates(&self) -> Vec<Candidate> {
-        self.candidates.iter().map(Into::into).chain(self.videos.iter().cloned()).collect()
+        self.candidates.clone()
     }
 
     /// Some folders could not be read, or there were too many files: there may be more photos.
@@ -113,6 +90,9 @@ pub struct ImportSummary {
     /// Imported, but the original was not removed from the source as asked: its copies were not all proven good.
     pub kept: Vec<ImportFailure>,
     pub cancelled: bool,
+    /// The album the photos went to.
+    #[uniffi(default = None)]
+    pub album: Option<u64>,
     /// Why the import ended before its last file.
     pub stopped: Option<String>,
 }
@@ -137,6 +117,19 @@ fn failure(path: &Value, reason: &Value) -> ImportFailure {
     ImportFailure { path: path.as_str().unwrap_or_default().into(), reason: reason.as_str().unwrap_or_default().into() }
 }
 
+/// Brings the files of an import that are not on this iPad when it starts: those of a camera. Called on the import's
+/// thread, which waits; never call [`Core`] from inside.
+#[uniffi::export(with_foreign)]
+pub trait ImportSupply: Send + Sync {
+    /// Put the file at `path`, whole. Returns why that is not possible.
+    fn bring(&self, path: String) -> Option<String>;
+    /// `{path, width, height, duration, captured?}` of a video that was brought.
+    fn video(&self, path: String) -> String;
+}
+
+/// Files brought before the next batch joins the library: few, so the first photos are there soon.
+const BROUGHT_AT_ONCE: usize = 4;
+
 /// Run `work` while `progress` (done, total) is passed on to `task`.
 pub(crate) fn with_progress<T>(task: &TaskGuard, progress: impl Fn() -> (usize, usize) + Send, work: impl FnOnce() -> T) -> T {
     let (stop, stopped) = std::sync::mpsc::channel::<()>();
@@ -160,47 +153,57 @@ pub(crate) fn with_progress<T>(task: &TaskGuard, progress: impl Fn() -> (usize, 
 
 #[uniffi::export]
 impl Core {
-    /// List the photos and videos in `paths` (files and folders) and which of them the library has. Reads every file's
-    /// header, so it takes a while on a full card: give it a thread of its own. Cancel it through its task.
+    /// List the photos and videos in `paths` (files and folders) and which of them the library seems to have. No file is
+    /// opened: contents are compared when the chosen ones are imported.
     pub fn review_import(&self, paths: Vec<String>) -> Result<Arc<ImportReview>, CoreError> {
-        let progress = ScanProgress::default();
-        let (input, task) = {
-            let mut s = self.lock();
-            let (input, _) = ScanInput::new(&mut s, &paths);
-            (input, s.activity.start("scan", "Reading photos", Cancel::Flag(progress.cancel.clone())))
-        };
-        let counts = || (progress.done.load(Ordering::Relaxed), progress.total.load(Ordering::Relaxed));
-        let mut found =
-            with_progress(&task, counts, || guard::catch("the import review", || scan_with(input, &paths, &progress))).map_err(CoreError::Command)?;
-        let known = {
-            let mut s = self.lock();
-            s.import_probes = std::mem::take(&mut found.probes);
-            videos::Known::of(&s)
-        };
-        let videos = videos::find(&paths, &known, &progress.cancel);
-        Ok(Arc::new(ImportReview {
-            incomplete: found.truncated || found.unreadable > 0 || found.inaccessible > 0 || progress.cancel.load(Ordering::Relaxed),
-            candidates: found.candidates,
-            videos,
-            listed: Mutex::new(Some(found.listed)),
-        }))
+        let skip = self.lock().library.as_ref().map(|l| l.dir.clone());
+        let found = guard::catch("the import review", || expand_report(&paths, skip.as_deref(), Limits::default())).map_err(CoreError::Command)?;
+        // (a video named by itself is among the photos: the engine tries whatever it is given)
+        let photos = found.files.into_iter().map(PathBuf::from).filter(|f| !videos::is_video(f));
+        let mut unreadable = Vec::new();
+        let files: Vec<ListedFile> = photos
+            .chain(videos::find(&paths, skip.as_deref()))
+            .map(|file| {
+                let (bytes, taken, problem) = match file.metadata() {
+                    Ok(m) => (m.len(), m.modified().ok().and_then(listing::date), (m.len() == 0).then(|| "It is empty.".to_owned())),
+                    Err(e) => (0, None, Some(e.to_string())),
+                };
+                unreadable.push(problem);
+                ListedFile { path: file.to_string_lossy().into_owned(), bytes, taken }
+            })
+            .collect();
+        let mut candidates = self.look_up(files);
+        for (candidate, problem) in candidates.iter_mut().zip(unreadable) {
+            if let Some(reason) = problem {
+                candidate.state = CandidateState::Unreadable { reason };
+            }
+        }
+        Ok(Arc::new(ImportReview { incomplete: found.truncated || found.unreadable > 0 || found.inaccessible > 0, candidates }))
     }
 
-    /// The picture of candidate `index` of `review`: a raw's embedded preview, or a small render.
+    /// The same for files a camera lists.
+    pub fn look_up(&self, files: Vec<ListedFile>) -> Vec<Candidate> {
+        let library = listing::Library::of(&self.lock(), &files);
+        listing::candidates(&files, &library)
+    }
+
+    /// The picture of candidate `index` of `review`: a raw's embedded preview, of which only that part of the file is
+    /// read where its header says where it is, or a small render.
     pub fn candidate_thumbnail(&self, review: &ImportReview, index: u32, long_edge: u32) -> Result<Pixels, CoreError> {
         let candidate = review.candidates.get(index as usize).ok_or(CoreError::NoPhoto(index.into()))?;
         let job = self
             .lock()
-            .candidate_thumb_job(candidate, long_edge as usize, index.into())
-            .ok_or_else(|| CoreError::Render(candidate.error.clone().unwrap_or_default()))?;
+            .candidate_thumb_job(&listing::unread(candidate), long_edge as usize, index.into())
+            .ok_or_else(|| CoreError::Render(candidate.name.clone()))?;
         let image = memory::in_background(|| job.run()).rendered.map_err(CoreError::Render)?.image;
         Ok(Pixels { width: image.width as u32, height: image.height as u32, rgba: image.data.into_flattened() })
     }
 
     /// Import photos: `params` are those of the `library.import` command. Returns when the last file is done, so
     /// give it a thread of its own; everything else goes on meanwhile. Cancel it through its task. One at a time.
-    /// The selection stays. Videos are listed apart, as `videos: [{path, width, height, duration, captured?}]`. `review`: the one the paths were chosen from, which saves reading folders again.
-    pub fn import_photos(&self, params: String, review: Option<Arc<ImportReview>>) -> Result<ImportSummary, CoreError> {
+    /// The selection stays. Videos are listed apart, as `videos: [{path, width, height, duration, captured?}]`.
+    /// `source`: brings the files, which are not there yet.
+    pub fn import_photos(&self, params: String, source: Option<Arc<dyn ImportSupply>>) -> Result<ImportSummary, CoreError> {
         let failed = |e: lightcraft_engine::EngineError| CoreError::Command(e.to_string());
         let params: Value = serde_json::from_str(&params).map_err(|e| CoreError::Command(format!("bad import parameters: {e}")))?;
         let clips: Vec<videos::Video> = match params.get("videos") {
@@ -220,9 +223,6 @@ impl Core {
             let target = videos::Target::of(&s, &request.opts);
             (request, job, task, s.commits(), target)
         };
-        if let Some(listed) = review.and_then(|r| r.listed.lock().unwrap_or_else(PoisonError::into_inner).take()) {
-            job = job.with_listed(listed);
-        }
 
         let now = job.now().to_owned();
         let (done, total) = (job.done.clone(), job.total.clone());
@@ -234,11 +234,17 @@ impl Core {
         let mut commits = 0;
         with_progress(&task, counts, || {
             let files = job.expand(&request.paths);
-            for batch in files.chunks(batch_size()) {
+            for batch in files.chunks(if source.is_some() { BROUGHT_AT_ONCE } else { batch_size() }) {
+                let named = batch.len();
+                let batch = bring(source.as_deref(), batch, &cancel, &mut summary);
+                done.fetch_add(named - batch.len(), Ordering::Relaxed);
                 if cancel.load(Ordering::Relaxed) {
                     break;
                 }
-                let prepared = match guard::catch("the import", || job.prepare_files(batch.to_vec(), &cancel)) {
+                if batch.is_empty() {
+                    continue;
+                }
+                let prepared = match guard::catch("the import", || job.prepare_files(batch, &cancel)) {
                     Ok(prepared) => prepared,
                     Err(why) => {
                         summary.stopped = Some(why);
@@ -273,7 +279,15 @@ impl Core {
                 if summary.stopped.is_some() || cancel.load(Ordering::Relaxed) {
                     break;
                 }
-                let copied = videos::copy_in(clip, files.len() + number, &mut target, &request.opts, &cancel, &mut summary);
+                let mut told = None;
+                if let Some(source) = &source {
+                    if bring(Some(source.as_ref()), std::slice::from_ref(&clip.path), &cancel, &mut summary).is_empty() {
+                        clips_done.fetch_add(1, Ordering::Relaxed);
+                        continue;
+                    }
+                    told = serde_json::from_str::<videos::Video>(&source.video(clip.path.clone())).ok().filter(|v| v.path == clip.path);
+                }
+                let copied = videos::copy_in(told.as_ref().unwrap_or(clip), files.len() + number, &mut target, &request.opts, &cancel, &mut summary);
                 let added = copied.map_err(CoreError::Command).and_then(|copied| {
                     let Some(copied) = copied else { return Ok(album) };
                     self.change(|s| {
@@ -292,6 +306,7 @@ impl Core {
             }
         });
         summary.cancelled = cancel.load(Ordering::Relaxed);
+        summary.album = album;
 
         task.set_cancellable(false);
         let clean = self.change(|s| {
@@ -303,6 +318,22 @@ impl Core {
         }
         Ok(summary)
     }
+}
+
+/// The files of `batch` that are there, after `source` brought them. The others are told in `summary`.
+fn bring(source: Option<&dyn ImportSupply>, batch: &[String], cancel: &AtomicBool, summary: &mut ImportSummary) -> Vec<String> {
+    let Some(source) = source else { return batch.to_vec() };
+    let mut there = Vec::new();
+    for path in batch {
+        if cancel.load(Ordering::Relaxed) {
+            break;
+        }
+        match source.bring(path.clone()) {
+            None => there.push(path.clone()),
+            Some(reason) => summary.failed.push(ImportFailure { path: path.clone(), reason }),
+        }
+    }
+    there
 }
 
 /// Make the import one undo step, unless the person edited in between: those steps must stay theirs, and the
