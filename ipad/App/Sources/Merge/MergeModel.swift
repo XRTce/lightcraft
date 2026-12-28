@@ -10,8 +10,8 @@ nonisolated enum MergeKind: String, Identifiable, Hashable, Sendable {
 
 /// What the person can choose about a merge. Kept for the next one.
 nonisolated struct MergeOptions: Codable, Equatable, Sendable {
-    enum Deghost: String, Codable, CaseIterable, Identifiable, Sendable { case none, low, medium, high; var id: Self { self } }
-    enum Projection: String, Codable, CaseIterable, Identifiable, Sendable { case auto, spherical, cylindrical, perspective; var id: Self { self } }
+    nonisolated enum Deghost: String, Codable, CaseIterable, Identifiable, Sendable { case none, low, medium, high; var id: Self { self } }
+    nonisolated enum Projection: String, Codable, CaseIterable, Identifiable, Sendable { case auto, spherical, cylindrical, perspective; var id: Self { self } }
 
     var align = true
     var deghost = Deghost.none

@@ -2,7 +2,7 @@ import Foundation
 
 /// A field smart albums and filters can test (`album.ruleFields`).
 nonisolated struct RuleField: Decodable, Identifiable, Equatable, Sendable {
-    struct Operator: Decodable, Identifiable, Equatable, Sendable {
+    nonisolated struct Operator: Decodable, Identifiable, Equatable, Sendable {
         let op: String
         let label: String
         var id: String { op }

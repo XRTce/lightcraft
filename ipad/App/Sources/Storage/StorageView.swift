@@ -12,7 +12,7 @@ struct StorageView: View {
     @State private var forgetting: StorageModel.Folder?
     @State private var previews: SmartPreviews?
 
-    private struct SmartPreviews: Decodable, Sendable { let count: Int; let bytes: Int64 }
+    private nonisolated struct SmartPreviews: Decodable, Sendable { let count: Int; let bytes: Int64 }
 
     private var withoutPreview: [UInt64] { storage.photos.values.filter { !$0.offline && !$0.smartPreview }.map(\.id) }
 

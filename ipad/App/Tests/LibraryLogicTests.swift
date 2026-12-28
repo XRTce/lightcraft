@@ -40,7 +40,9 @@ struct RuleTests {
         func folder(_ path: String, own: Int = 0, selectable: Bool = true, _ children: [LibraryFolder] = []) -> LibraryFolder {
             LibraryFolder(name: path, path: path, count: 1, children: children, own: own, selectable: selectable)
         }
-        let tree = [folder("/", selectable: false, [folder("/var", [folder("/var/app", [folder("/var/app/a", own: 2), folder("/var/app/b", own: 1)])])])]
+        // (step by step: nested in one expression, the compiler gives up)
+        let app: LibraryFolder = folder("/var/app", [folder("/var/app/a", own: 2), folder("/var/app/b", own: 1)])
+        let tree: [LibraryFolder] = [folder("/", selectable: false, [folder("/var", [app])])]
         #expect(tree.shortened.map(\.path) == ["/var/app"])
         #expect(tree.shortened[0].children.map(\.path) == ["/var/app/a", "/var/app/b"])
     }

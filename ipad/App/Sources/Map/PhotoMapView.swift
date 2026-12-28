@@ -10,7 +10,7 @@ struct PhotoMapView: View {
     @State private var placed: [PlacedPhoto]?
     @State private var chosen: [UInt64] = []
 
-    private struct Answer: Decodable, Sendable { let photos: [PlacedPhoto] }
+    private nonisolated struct Answer: Decodable, Sendable { let photos: [PlacedPhoto] }
 
     var body: some View {
         ClusterMap(photos: placed ?? [], engine: library.engine) { chosen = $0 }

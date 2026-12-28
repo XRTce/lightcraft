@@ -55,8 +55,8 @@ struct PlaceSection: View {
         }
     }
 
-    private struct Status: Decodable, Sendable { let downloaded: Bool; let downloading: Bool; let lastError: String? }
-    private struct Filled: Decodable, Sendable { let looked: Int; let found: Int }
+    private nonisolated struct Status: Decodable, Sendable { let downloaded: Bool; let downloading: Bool; let lastError: String? }
+    private nonisolated struct Filled: Decodable, Sendable { let looked: Int; let found: Int }
 
     private func fill() async {
         guard let status = await library.ask(.placeNames, as: Status.self) else { return }

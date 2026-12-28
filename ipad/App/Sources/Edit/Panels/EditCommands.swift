@@ -3,7 +3,7 @@ import LightCraftBridge
 
 /// `labels` oldest first; the photo is as it was after `cursor`.
 nonisolated struct PhotoHistory: Decodable, Equatable, Sendable {
-    struct Version: Decodable, Equatable, Sendable { let name: String; let created: String }
+    nonisolated struct Version: Decodable, Equatable, Sendable { let name: String; let created: String }
     let history: [String]
     let cursor: Int?
     let versions: [Version]

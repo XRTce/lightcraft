@@ -48,7 +48,7 @@ struct EditPresetEntity: AppEntity {
 struct EditPresetQuery: EntityStringQuery {
     @Dependency private var library: LibraryModel
 
-    private struct Preset: Decodable, Sendable { let id: String; let name: String; let group: String }
+    private nonisolated struct Preset: Decodable, Sendable { let id: String; let name: String; let group: String }
 
     private func all() async throws -> [EditPresetEntity] {
         try await library.opened().ask(.developPresets, as: [Preset].self).map { EditPresetEntity(id: $0.id, name: $0.name, group: $0.group) }

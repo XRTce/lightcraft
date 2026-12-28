@@ -16,8 +16,8 @@ struct PrintSheet: View {
     /// Holds this sheet's files.
     @State private var staging: URL?
 
-    private struct Paper: Decodable, Identifiable, Hashable { let name: String; let width: Double; let height: Double; var id: String { name } }
-    private struct Current: Decodable { let papers: [Paper] }
+    private nonisolated struct Paper: Decodable, Identifiable, Hashable { let name: String; let width: Double; let height: Double; var id: String { name } }
+    private nonisolated struct Current: Decodable { let papers: [Paper] }
 
     var body: some View {
         NavigationStack {

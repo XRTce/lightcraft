@@ -80,6 +80,19 @@ final class LoupeUIView: UIScrollView, UIScrollViewDelegate, UIGestureRecognizer
         if let p = part?.part { place(p) }
     }
 
+    /// A swipe to the right anywhere on the screen goes back since iPadOS 26. Here it paints, pans or moves a slider; the edge
+    /// of the screen and the button still go back.
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window != nil {
+            var next = self.next
+            while let responder = next, !(responder is UINavigationController) { next = responder.next }
+            navigation = next as? UINavigationController
+        }
+        navigation?.interactiveContentPopGestureRecognizer?.isEnabled = window == nil
+    }
+    private weak var navigation: UINavigationController?
+
     func setToolInUse(_ on: Bool) {
         tool.isEnabled = on
         if !on { panGestureRecognizer.minimumNumberOfTouches = 1 }

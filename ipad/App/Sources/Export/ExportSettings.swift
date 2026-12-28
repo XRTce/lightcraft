@@ -148,8 +148,9 @@ nonisolated struct ExportSettings: EngineSettings, Codable, Equatable, Sendable 
         get { values["rights"]?[key].string ?? "" }
         set {
             var rights: [String: JSON] = if case .object(let v) = values["rights"] { v } else { [:] }
-            rights[key] = newValue.isEmpty ? nil : JSON(newValue)
-            values["rights"] = rights.isEmpty ? nil : .object(rights)
+            // (`? nil : JSON(…)` would store JSON's own null)
+            if newValue.isEmpty { rights.removeValue(forKey: key) } else { rights[key] = JSON(newValue) }
+            if rights.isEmpty { values.removeValue(forKey: "rights") } else { values["rights"] = .object(rights) }
         }
     }
 

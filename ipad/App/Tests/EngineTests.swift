@@ -13,6 +13,18 @@ struct EngineTests {
         #expect(max(image.width, image.height) > 0 && max(image.width, image.height) <= 512)
     }
 
+    /// Choosing photos starts with none, not with the one that was active.
+    @Test func choosingStartsEmpty() async throws {
+        let library = LibraryModel(folder: nil)
+        library.start()
+        for _ in 0..<1500 where library.photos.isEmpty { try await Task.sleep(for: .milliseconds(20)) }
+        let photo = try #require(library.photos.first?.id)
+        await library.run(.select([photo])).value
+        await library.run(.selectNone).value
+        let state: LibraryState? = await library.ask(.libraryState)
+        #expect(state?.selection == .init())
+    }
+
     @Test func aRefusedCommandThrowsReadableText() async throws {
         let engine = try await Engine.open()
         let error = await #expect(throws: (any Error).self) { try await engine.setControl("no.such.control", to: 1) }

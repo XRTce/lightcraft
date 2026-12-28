@@ -3,7 +3,7 @@ import Foundation
 /// A print's settings as the sheet shows them. One photo per page is the engine's `print.set`, a contact sheet its
 /// `export.contactSheet`, which puts the file names under the photos.
 nonisolated struct PageSettings: Codable, Equatable, Sendable {
-    enum Layout: String, Codable, Sendable { case photos, contactSheet }
+    nonisolated enum Layout: String, Codable, Sendable { case photos, contactSheet }
     var layout = Layout.photos
     var landscape = false
 

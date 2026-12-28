@@ -84,7 +84,7 @@ nonisolated extension Call {
 
 /// `mask.effects`, as far as the menu shows it.
 nonisolated struct MaskEffects: Decodable, Sendable {
-    struct Group: Decodable, Identifiable, Sendable {
+    nonisolated struct Group: Decodable, Identifiable, Sendable {
         let name: String
         let effects: [String]
         var id: String { name }

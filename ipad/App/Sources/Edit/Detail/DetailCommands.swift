@@ -3,8 +3,8 @@ import LightCraftBridge
 
 /// `denoise.status` of one photo.
 nonisolated struct DenoiseStatus: Decodable, Equatable, Sendable {
-    struct Running: Decodable, Equatable, Sendable { let photo: UInt64; let done: Int; let total: Int; let seconds: Double }
-    struct Photo: Decodable, Equatable, Sendable {
+    nonisolated struct Running: Decodable, Equatable, Sendable { let photo: UInt64; let done: Int; let total: Int; let seconds: Double }
+    nonisolated struct Photo: Decodable, Equatable, Sendable {
         /// `notApplicable`, `ready`, `queued`, `running`, `failed` or `idle`.
         let state: String
         var ahead: Int?
@@ -24,7 +24,7 @@ nonisolated struct DenoiseStatus: Decodable, Equatable, Sendable {
 
 /// `denoise.photo.info`: how a photo is denoised, and what else there is.
 nonisolated struct DenoiseMethods: Decodable, Equatable, Sendable {
-    struct Method: Decodable, Equatable, Identifiable, Sendable {
+    nonisolated struct Method: Decodable, Equatable, Identifiable, Sendable {
         let id: String
         let name: String?
         let version: String?

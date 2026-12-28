@@ -11,7 +11,7 @@ final class ToolsTests: XCTestCase {
         let before = stage.value as? String
         // Pull a corner inwards, then turn the photo.
         stage.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).press(forDuration: 0.1, thenDragTo: stage.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5)))
-        app.sliders["Angle"].firstMatch.adjust(toNormalizedSliderPosition: 0.6)
+        app.sliders["Angle"].firstMatch.dragThumb(by: 0.1)
         expect(stage, toLeave: before)
         keep("crop")
         app.buttons["crop-cancel"].tap()
@@ -32,10 +32,11 @@ final class ToolsTests: XCTestCase {
         let amount = app.sliders["Exposure"]
         XCTAssertTrue(amount.waitForExistence(timeout: 30), "a mask was made and shows its sliders")
         keep("mask-gradient")
-        amount.adjust(toNormalizedSliderPosition: 0.2)
+        amount.dragThumb(by: -0.3)
         app.buttons["mask-subtract"].tap()
         app.buttons["mask-add-brush"].tap()
         drag(loupe, from: (0.3, 0.45), to: (0.7, 0.45))
+        XCTAssertFalse(app.collectionViews["photo-grid"].waitForExistence(timeout: 2), "a stroke to the right does not go back to the grid")
         keep("mask-brush")
     }
 

@@ -42,7 +42,8 @@ nonisolated enum PhotoSource: Hashable, Sendable {
 nonisolated extension Call {
     static func show(_ source: PhotoSource) -> Call { Call("library.source", source.parameters) }
     static let selectAll = Call("library.selectAll")
-    static let selectNone = Call("library.selectNone")
+    /// (the engine's own `library.selectNone` keeps the active photo selected: the first tap on it would take it away)
+    static let selectNone = Call("library.select", ["ids": []])
 
     /// `ids` `nil`: the selection.
     static func on(_ ids: [UInt64]?, _ id: String, _ parameters: [String: JSON] = [:]) -> Call {

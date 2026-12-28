@@ -39,11 +39,11 @@ private struct LensChooser: View {
     @Environment(\.dismiss) private var dismiss
 
     private nonisolated struct Database: Decodable, Equatable, Sendable {
-        struct Download: Decodable, Equatable, Sendable { let state: String; var error: String? }
+        nonisolated struct Download: Decodable, Equatable, Sendable { let state: String; var error: String? }
         let download: Download
     }
     private nonisolated struct Choice: Decodable, Sendable {
-        struct Skipped: Decodable, Sendable { let why: String }
+        nonisolated struct Skipped: Decodable, Sendable { let why: String }
         let skipped: [Skipped]
     }
 
@@ -121,7 +121,7 @@ private struct DefringeView: View {
     private var library: LibraryModel { editor.library }
 
     private nonisolated struct Status: Decodable, Equatable, Sendable {
-        struct Photo: Decodable, Equatable, Sendable { let state: String; var done: Double?; var total: Double?; var error: String? }
+        nonisolated struct Photo: Decodable, Equatable, Sendable { let state: String; var done: Double?; var total: Double?; var error: String? }
         let model: JSON?
         let photo: Photo?
         var hasModel: Bool { model != nil && model != .null }

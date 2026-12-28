@@ -2,8 +2,8 @@ import Foundation
 
 /// `library.state`.
 nonisolated struct LibraryState: Decodable, Equatable, Sendable {
-    struct Selection: Decodable, Equatable, Sendable { var active: UInt64?; var ids: [UInt64] = [] }
-    struct Sort: Decodable, Equatable, Sendable { var key = "captureDate"; var ascending = false; var group = "auto" }
+    nonisolated struct Selection: Decodable, Equatable, Sendable { var active: UInt64?; var ids: [UInt64] = [] }
+    nonisolated struct Sort: Decodable, Equatable, Sendable { var key = "captureDate"; var ascending = false; var group = "auto" }
 
     var selection = Selection()
     /// `{kind, id?, path?}`, as `library.source` takes it.
@@ -57,21 +57,21 @@ nonisolated struct PhotoGroup: Decodable, Identifiable, Equatable, Sendable {
 
 /// `develop.get`, without the sliders (those are in `Develop`).
 nonisolated struct Edits: Decodable, Equatable, Sendable {
-    struct Point: Decodable, Equatable, Sendable { var x: Double; var y: Double }
-    struct Rect: Decodable, Equatable, Sendable { var x0: Double; var y0: Double; var x1: Double; var y1: Double }
+    nonisolated struct Point: Decodable, Equatable, Sendable { var x: Double; var y: Double }
+    nonisolated struct Rect: Decodable, Equatable, Sendable { var x0: Double; var y0: Double; var x1: Double; var y1: Double }
 
     /// `rect`: of the photo turned by `angle` degrees around its middle, 0 to 1.
-    struct Crop: Decodable, Equatable, Sendable {
-        struct Geometry: Decodable, Equatable, Sendable { var rect: Rect; var angle: Double }
+    nonisolated struct Crop: Decodable, Equatable, Sendable {
+        nonisolated struct Geometry: Decodable, Equatable, Sendable { var rect: Rect; var angle: Double }
         var geometry: Geometry
         var aspect: [Double]?
         var flip_h: Bool
         var flip_v: Bool
     }
 
-    struct Mask: Decodable, Equatable, Identifiable, Sendable {
+    nonisolated struct Mask: Decodable, Equatable, Identifiable, Sendable {
         /// `shape` is the engine's `MaskShape`: `kind` and its fields, as `mask.update` takes it back.
-        struct Component: Decodable, Equatable, Sendable { var op: String; var invert: Bool; var shape: JSON; var name: String? }
+        nonisolated struct Component: Decodable, Equatable, Sendable { var op: String; var invert: Bool; var shape: JSON; var name: String? }
         var id: Int
         var name: String
         var visible: Bool
@@ -86,13 +86,13 @@ nonisolated struct Edits: Decodable, Equatable, Sendable {
         var point_colors: [PointColor]?
     }
 
-    struct Geometry: Decodable, Equatable, Sendable {
+    nonisolated struct Geometry: Decodable, Equatable, Sendable {
         /// Lines the person drew, each from its first to its second point.
         var guides: [[Point]]
     }
 
     /// `size` and `source_offset` are parts of the photo's long edge and of its size.
-    struct Spot: Decodable, Equatable, Sendable {
+    nonisolated struct Spot: Decodable, Equatable, Sendable {
         var mode: String
         var points: [Point]
         var size: Double
@@ -102,14 +102,14 @@ nonisolated struct Edits: Decodable, Equatable, Sendable {
     }
 
     /// Points 0 to 1; no points: a straight line.
-    struct Curve: Decodable, Equatable, Sendable {
+    nonisolated struct Curve: Decodable, Equatable, Sendable {
         var master: [[Double]]
         var red: [[Double]]
         var green: [[Double]]
         var blue: [[Double]]
     }
 
-    struct PointColor: Decodable, Equatable, Sendable {
+    nonisolated struct PointColor: Decodable, Equatable, Sendable {
         var hue: Double, chroma: Double, lum: Double
         var hue_shift: Double, sat_shift: Double, lum_shift: Double, variance: Double
         var range: Double, hue_range: Double, sat_range: Double, lum_range: Double

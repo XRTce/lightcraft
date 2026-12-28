@@ -60,8 +60,8 @@ struct NameTemplateField: View {
     @Environment(LibraryModel.self) private var library
     @State private var tokens: [Token] = []
 
-    private struct Tokens: Decodable { let tokens: [Token] }
-    private struct Token: Decodable, Hashable { let tag: String; let meaning: String }
+    private nonisolated struct Tokens: Decodable { let tokens: [Token] }
+    private nonisolated struct Token: Decodable, Hashable { let tag: String; let meaning: String }
 
     private var example: String {
         let known = photo.flatMap { id in library.photos.first { $0.id == id } }

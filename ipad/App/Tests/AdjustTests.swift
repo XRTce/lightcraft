@@ -22,11 +22,14 @@ struct AdjustTests {
 
     @Test func curvePointsStayInOrder() throws {
         var curve = CurvePoints([])
-        let middle = try #require(curve.insert(Position(x: 0.5, y: 0.5)))
+        // (outside the macros: they cannot expand a mutating call)
+        let inserted = curve.insert(Position(x: 0.5, y: 0.5))
+        let middle = try #require(inserted)
         curve.move(middle, to: Position(x: 2, y: -1))
         #expect(curve.points[middle].x < curve.points[middle + 1].x)
         #expect(curve.points[middle].y == 0)
-        #expect(curve.insert(Position(x: curve.points[middle].x, y: 0.9)) == nil)
+        let second = curve.insert(Position(x: curve.points[middle].x, y: 0.9))
+        #expect(second == nil)
         curve.remove(0)
         #expect(curve.points.count == 3, "the ends stay")
         curve.remove(middle)

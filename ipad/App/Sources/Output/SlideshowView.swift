@@ -141,8 +141,8 @@ private struct SlideshowSettings: View {
     @State private var shared: ExportModel.Shared?
     @State private var isExporting = false
 
-    private struct Templates: Decodable { let templates: [Template] }
-    private struct Template: Decodable, Identifiable { let id: String; let name: String }
+    private nonisolated struct Templates: Decodable { let templates: [Template] }
+    private nonisolated struct Template: Decodable, Identifiable { let id: String; let name: String }
 
     var body: some View {
         Form {

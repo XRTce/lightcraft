@@ -2,7 +2,7 @@ import Foundation
 
 /// How photos from one source are imported. Remembered for each source by its name.
 nonisolated struct ImportChoices: Codable, Equatable, Sendable {
-    enum Folders: String, Codable, CaseIterable, Identifiable, Sendable { case date, month, yearMonth, flat; var id: Self { self } }
+    nonisolated enum Folders: String, Codable, CaseIterable, Identifiable, Sendable { case date, month, yearMonth, flat; var id: Self { self } }
 
     var folders = Folders.date
     /// A template; empty keeps the names.

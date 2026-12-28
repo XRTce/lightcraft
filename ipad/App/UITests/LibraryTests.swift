@@ -46,11 +46,11 @@ final class LibraryTests: XCTestCase {
     @MainActor
     func testCreateFillAndDeleteAnAlbum() {
         let app = launch()
-        if !app.buttons["add-album"].firstMatch.exists { app.buttons["ToggleSidebar"].firstMatch.tap() }
+        if !app.buttons["add-album"].firstMatch.exists { app.buttons["Show Sidebar"].firstMatch.tap() }
         XCTAssertTrue(app.buttons["add-album"].firstMatch.waitForExistence(timeout: 10))
         app.buttons["add-album"].firstMatch.tap()
         app.buttons["New Album"].firstMatch.tap()
-        let name = app.textFields["album-name"].firstMatch
+        let name = app.alerts.textFields.firstMatch
         XCTAssertTrue(name.waitForExistence(timeout: 10))
         name.typeText("Test Album")
         app.buttons["OK"].firstMatch.tap()

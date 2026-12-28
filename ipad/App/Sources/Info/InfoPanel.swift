@@ -78,7 +78,7 @@ private struct InfoHeader: View {
 private struct InfoMenu: View {
     let ids: [UInt64]
     @Environment(LibraryModel.self) private var library
-    private struct Preset: Decodable, Sendable { let name: String }
+    private nonisolated struct Preset: Decodable, Sendable { let name: String }
     @State private var presets: [String] = []
     @State private var naming = false
     @State private var name = ""
@@ -277,8 +277,8 @@ private struct AllMetadataView: View {
     @State private var all: Everything?
     @State private var search = ""
 
-    private struct Tag: Decodable, Sendable { let group: String?; let name: String; let value: String }
-    private struct Everything: Decodable, Sendable { let catalog: [Tag]; let exif: [Tag]; let xmp: [Tag]; let note: String? }
+    private nonisolated struct Tag: Decodable, Sendable { let group: String?; let name: String; let value: String }
+    private nonisolated struct Everything: Decodable, Sendable { let catalog: [Tag]; let exif: [Tag]; let xmp: [Tag]; let note: String? }
 
     var body: some View {
         NavigationStack {

@@ -11,8 +11,8 @@ struct ImportOptionsView: View {
     @State private var metadata: [MetadataPreset] = []
     @State private var addingMetadata = false
 
-    private struct Preset: Decodable, Identifiable { let id: String; let name: String; let group: String }
-    private struct MetadataPreset: Decodable, Identifiable { let name: String; var id: String { name } }
+    private nonisolated struct Preset: Decodable, Identifiable { let id: String; let name: String; let group: String }
+    private nonisolated struct MetadataPreset: Decodable, Identifiable { let name: String; var id: String { name } }
 
     var body: some View {
         @Bindable var importer = importer

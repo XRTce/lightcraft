@@ -43,14 +43,14 @@ nonisolated extension Call {
 }
 
 nonisolated struct CropSuggestions: Decodable, Sendable {
-    struct Suggestion: Decodable, Equatable, Sendable { let rect: JSON; let kept: Double?; let suggestionFor: JSON }
+    nonisolated struct Suggestion: Decodable, Equatable, Sendable { let rect: JSON; let kept: Double?; let suggestionFor: JSON }
     let suggestions: [Suggestion]
     let reason: String?
 }
 
 /// `crop.aspects`.
 nonisolated struct CropAspects: Decodable, Sendable {
-    struct Aspect: Decodable, Identifiable, Equatable, Sendable {
+    nonisolated struct Aspect: Decodable, Identifiable, Equatable, Sendable {
         let name: String
         let aspect: JSON
         let builtin: Bool

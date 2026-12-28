@@ -2,7 +2,7 @@ import Foundation
 import LightCraftBridge
 
 nonisolated struct CurvePresets: Decodable, Equatable, Sendable {
-    struct Preset: Decodable, Equatable, Identifiable, Sendable {
+    nonisolated struct Preset: Decodable, Equatable, Identifiable, Sendable {
         let name: String
         var builtin: Bool?
         var id: String { name }

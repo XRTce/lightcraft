@@ -67,7 +67,7 @@ struct CaptureTimeEditor: View {
         .presentationDetents([.medium, .large])
     }
 
-    private struct Result: Decodable, Sendable { let unreadable: JSON? }
+    private nonisolated struct Result: Decodable, Sendable { let unreadable: JSON? }
 
     private func apply() {
         let call = shifting ? Call.shiftCaptureTime(seconds: shift, of: ids) : .setCaptureTime(CaptureTime.text(time), of: ids)

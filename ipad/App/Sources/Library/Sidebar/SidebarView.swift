@@ -49,7 +49,7 @@ struct SidebarView: View {
         }
         .navigationTitle("LightCraft")
         .alert(namingTitle, isPresented: Binding { naming != nil } set: { if !$0 { naming = nil } }) {
-            TextField("Name", text: $name).accessibilityIdentifier("album-name")
+            TextField("Name", text: $name)
             Button("Cancel", role: .cancel) {}
             Button("OK", action: finishNaming).disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
         }

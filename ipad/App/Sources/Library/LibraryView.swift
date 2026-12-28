@@ -23,13 +23,14 @@ struct LibraryView: View {
     var body: some View {
         @Bindable var router = router
         content
+            // (inside the title and toolbar: around them, it keeps both from the navigation bar)
+            .inspector(isPresented: $router.showsInfo) { InfoPanel().inspectorColumnWidth(min: 280, ideal: 320, max: 420) }
             .navigationTitle(isSelecting ? String(localized: "\(library.state.selection.ids.count) Selected") : library.state.sourceLabel)
             .navigationSubtitle(isSelecting ? "" : String(localized: "\(library.photos.count) photos"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
             .importsPhotos()
             .modifier(LibrarySearch(text: $search, isPresented: $isSearching))
-            .inspector(isPresented: $router.showsInfo) { InfoPanel().inspectorColumnWidth(min: 280, ideal: 320, max: 420) }
             .sheet(item: $purpose) { SettingsChooser(purpose: $0) }
             .sheet(isPresented: $assists) { AssistedCullingView(photos: chosenOrAll) }
             .fullScreenCover(item: $culling) { start in
@@ -106,7 +107,7 @@ struct LibraryView: View {
     }
 
     private nonisolated struct Page: Decodable, Sendable {
-        struct Row: Decodable, Sendable { let id: UInt64 }
+        nonisolated struct Row: Decodable, Sendable { let id: UInt64 }
         let photos: [Row]
     }
 

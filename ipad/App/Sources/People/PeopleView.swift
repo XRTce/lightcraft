@@ -160,7 +160,7 @@ struct PersonView: View {
     @State private var renaming = false
     @State private var merging: String?
 
-    private struct Faces: Decodable, Sendable { let total: Int; let confirmed: [Face]; let more: [Face] }
+    private nonisolated struct Faces: Decodable, Sendable { let total: Int; let confirmed: [Face]; let more: [Face] }
 
     var body: some View {
         ScrollView {
