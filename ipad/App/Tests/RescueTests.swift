@@ -72,3 +72,9 @@ struct OfflineTests {
     #expect(readable("command `edit.undo` is not available right now: nothing to undo") == "Nothing to undo")
     #expect(readable("unknown command `x`") == "Unknown command `x`")
 }
+
+/// The engine names bytes only while a download runs. One that failed must still tell why.
+@Test func aFailedModelDownloadSaysWhy() throws {
+    let answer = Data(#"{"running":false,"downloads":[{"id":"m","state":"failed","error":"no connection"}]}"#.utf8)
+    #expect(try JSONDecoder().decode(PeopleModel.Downloads.self, from: answer).downloads.first?.error == "no connection")
+}

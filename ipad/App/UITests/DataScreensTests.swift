@@ -245,6 +245,23 @@ final class DataScreensTests: XCTestCase {
         XCTAssertEqual(kept.count, 2, "the damaged library is kept: \(kept)")
     }
 
+    /// A library another program has open is not offered to be replaced, only to be tried again.
+    func testALibraryInUseSaysSoAndOpensOnceItIsFree() throws {
+        let library = FileManager.default.temporaryDirectory.appending(path: "locked-\(UUID().uuidString)/Library")
+        try FileManager.default.createDirectory(at: library, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: library.deletingLastPathComponent()) }
+        let lock = Darwin.open(library.appending(path: "catalog.lock").path(percentEncoded: false), O_CREAT | O_RDWR, 0o644)
+        defer { close(lock) }
+        XCTAssertEqual(flock(lock, LOCK_EX | LOCK_NB), 0)
+        let app = launch(["-library", library.path(percentEncoded: false)])
+        XCTAssertTrue(app.buttons["library-retry"].waitForExistence(timeout: 60))
+        XCTAssertFalse(app.buttons["library-new"].exists)
+        keep("in-use")
+        flock(lock, LOCK_UN)
+        app.buttons["library-retry"].tap()
+        XCTAssertTrue(app.staticTexts["No Photos"].firstMatch.waitForExistence(timeout: 60))
+    }
+
     func testAnExpiredKeyIsToldAndANewOneShowsTheAlbums() throws {
         let server = try MockServer(key: "test-key")
         defer { server.stop() }
