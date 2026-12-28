@@ -27,7 +27,7 @@ nonisolated final class Engine: Sendable {
     /// The person's library, visible in Files. `nil` with `-demo` (UI tests, previews): a generated library in memory,
     /// which photos cannot be copied into.
     static var libraryFolder: URL? {
-        ProcessInfo.processInfo.arguments.contains("-demo") ? nil : .documentsDirectory.appending(path: "LightCraft Library")
+        ProcessInfo.processInfo.arguments.contains("-demo") ? nil : URL.documentsDirectory.appending(path: "LightCraft Library")
     }
 
     static func open(_ folder: URL? = libraryFolder) async throws -> Engine {
