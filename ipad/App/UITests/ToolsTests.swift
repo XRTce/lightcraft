@@ -3,6 +3,28 @@ import XCTest
 /// The tools that work on the photo itself, each through its main path.
 final class ToolsTests: XCTestCase {
     @MainActor
+    func testZoomToActualSizeAndBack() {
+        let app = openAPhoto()
+        let loupe = app.descendants(matching: .any)["loupe"]
+        let shown = expectation(for: NSPredicate { _, _ in MainActor.assumeIsolated { (loupe.value as? String)?.contains("%") == true } }, evaluatedWith: nil)
+        wait(for: [shown], timeout: 30)
+        let fitted = loupe.value as? String
+        loupe.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).doubleTap()
+        let actual = expectation(for: NSPredicate { _, _ in MainActor.assumeIsolated { loupe.value as? String == "100%" } }, evaluatedWith: nil)
+        wait(for: [actual], timeout: 30)
+        keep("loupe-100")
+        // One finger pans, two zoom; the photo is still there afterwards.
+        drag(loupe, from: (0.7, 0.6), to: (0.4, 0.4))
+        loupe.pinch(withScale: 2, velocity: 2)
+        expect(loupe, toLeave: "100%")
+        keep("loupe-closer")
+        loupe.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).doubleTap()
+        let back = expectation(for: NSPredicate { _, _ in MainActor.assumeIsolated { loupe.value as? String == fitted } }, evaluatedWith: nil)
+        wait(for: [back], timeout: 30)
+        keep("loupe-fitted")
+    }
+
+    @MainActor
     func testCropTurnAndCancel() {
         let app = openAPhoto()
         app.buttons["tool-crop"].tap()

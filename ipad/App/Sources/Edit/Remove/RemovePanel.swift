@@ -103,9 +103,14 @@ struct RemovePanel: View {
             }
             slider("Sensitivity", tool.sensitivity) { tool.sensitivity = $0 }
             HStack {
-                Button("Find Dust", systemImage: "sparkle.magnifyingglass") { Task { await tool.findDust(onFilm: false) } }.accessibilityIdentifier("remove-dust")
-                Button("Find on Film", systemImage: "film") { Task { await tool.findDust(onFilm: true) } }
-                    .accessibilityLabel("Find Dust and Scratches on Film")
+                Button("Find Dust", systemImage: "sparkle.magnifyingglass") { Task { await tool.find(.dust) } }.accessibilityIdentifier("remove-dust")
+                Menu("Find", systemImage: "ellipsis") {
+                    Button("Dust and Scratches on Film", systemImage: "film") { Task { await tool.find(.film) } }
+                    Button("Blemishes on Faces", systemImage: "face.smiling") { Task { await tool.find(.blemishes) } }
+                }
+                .labelStyle(.iconOnly)
+                .accessibilityLabel("Find Other Marks")
+                .accessibilityIdentifier("remove-find")
                 if tool.isSearching { ProgressView() }
             }
             .buttonStyle(.bordered)

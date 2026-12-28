@@ -115,6 +115,13 @@ final class StrokeUIView: UIView {
         if inPiece > 48 { newPiece() }
     }
 
+    /// What the next frame has to draw anew.
+    var pointsInChangingPieces: Int { [piece, corePiece].reduce(0) { sum, path in
+        var count = 0
+        path.cgPath.applyWithBlock { _ in count += 1 }
+        return sum + count
+    } }
+
     private func newPiece() {
         (piece, corePiece, inPiece) = (UIBezierPath(), UIBezierPath(), 0)
         (pieceLayer, corePieceLayer) = (shape(in: edge), shape(in: core))
