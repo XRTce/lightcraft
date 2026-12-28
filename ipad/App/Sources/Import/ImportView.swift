@@ -66,7 +66,7 @@ private struct ImportModifier: ViewModifier {
                     RoundedRectangle(cornerRadius: 12).strokeBorder(.tint, lineWidth: 4).padding(4).allowsHitTesting(false)
                 }
             }
-            .onOpenURL { url in if url.isFileURL { Task { await importer.open([url]) } } }
+            .onOpenURL { url in if url.isFileURL { importer.received(url) } }
             .sheet(isPresented: Binding { importer.isChoosing } set: { if !$0 { importer.close() } }) {
                 ImportReviewView().presentationSizing(.page).interactiveDismissDisabled()
             }
