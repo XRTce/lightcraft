@@ -13,8 +13,10 @@ struct EngineTests {
 
     @Test func aRefusedCommandThrowsReadableText() async throws {
         let engine = try await Engine.open()
-        let error = await #expect(throws: CoreError.self) { try await engine.setControl("no.such.control", to: 1) }
-        #expect(error.map(text(of:))?.contains("no.such.control") == true)
+        let error = await #expect(throws: (any Error).self) { try await engine.setControl("no.such.control", to: 1) }
+        let message = text(of: try #require(error))
+        #expect(message.contains("no.such.control"))
+        #expect(!message.contains("CoreError"), "the generated debug description is not for people")
     }
 
     @Test func aCommandRunElsewhereUpdatesTheOpenGrid() async throws {
