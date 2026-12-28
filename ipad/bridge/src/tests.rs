@@ -106,10 +106,10 @@ fn commands_report_what_they_changed_and_only_that() {
     assert!(c.develop && c.history && !c.selection, "{c:?}");
     assert_eq!(c.photos, [ids[1]]);
 
-    run(&core, "library.list", Value::Null);
+    run(&core, "library.info", Value::Null);
     assert_eq!(seen.take(), Changes::default(), "reading changes nothing");
 
-    run(&core, "library.trash", json!({"ids": [ids[1]]}));
+    run(&core, "photo.delete", json!({"ids": [ids[1]]}));
     let c = seen.take();
     assert!(c.grid && c.photos.contains(&ids[1]), "{c:?}");
 }
