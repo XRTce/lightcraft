@@ -19,6 +19,10 @@ struct PhotoGrid: UIViewControllerRepresentable {
         var style: GridStyle
         var size: Double
         var isSelecting: Bool
+        /// Heights of the bars over its top and bottom.
+        var bars = Bars()
+
+        struct Bars: Equatable { var top = 0.0; var bottom = 0.0 }
     }
 
     let library: LibraryModel
@@ -90,6 +94,10 @@ final class PhotoGridController: UICollectionViewController, UICollectionViewDat
         let contents = grid.contents
 
         layout.style = contents.style
+        if collectionView.contentInset.top != contents.bars.top || collectionView.contentInset.bottom != contents.bars.bottom {
+            collectionView.contentInset = UIEdgeInsets(top: contents.bars.top, left: 0, bottom: contents.bars.bottom, right: 0)
+            collectionView.verticalScrollIndicatorInsets = collectionView.contentInset
+        }
         if !isPinching { layout.size = contents.size }
         if collectionView.isEditing != contents.isSelecting { collectionView.isEditing = contents.isSelecting }
 

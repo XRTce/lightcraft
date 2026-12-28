@@ -17,7 +17,7 @@ struct DateTimeline: View {
     private struct Shown: Equatable { var filter: JSON; var source: JSON; var count: Int }
 
     /// The bars below a date: `nil` shows years. A day has nothing below it.
-    static func step(below date: String?) -> String {
+    nonisolated static func step(below date: String?) -> String {
         switch date?.count {
         case nil: "year"
         case 4: "month"
@@ -26,12 +26,12 @@ struct DateTimeline: View {
     }
 
     /// The longer dates that hold `date`: `2026-04-12` is in `2026` and `2026-04`.
-    static func parents(of date: String?) -> [String] {
+    nonisolated static func parents(of date: String?) -> [String] {
         guard let date else { return [] }
         return [4, 7].filter { $0 < date.count }.map { String(date.prefix($0)) }
     }
 
-    static func title(_ date: String, short: Bool = false) -> String {
+    nonisolated static func title(_ date: String, short: Bool = false) -> String {
         guard date.count > 4, let day = DayField.date(date.count == 7 ? date + "-01" : date) else { return date }
         if date.count == 7 { return day.formatted(short ? .dateTime.month(.abbreviated) : .dateTime.month(.wide).year()) }
         return day.formatted(short ? .dateTime.day() : .dateTime.day().month(.wide).year())

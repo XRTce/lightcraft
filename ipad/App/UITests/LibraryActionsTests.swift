@@ -33,6 +33,8 @@ final class LibraryActionsTests: XCTestCase {
         XCTAssertTrue(cell.waitForExistence(timeout: 10))
         keep("filter-bar")
         XCTAssertGreaterThanOrEqual(cell.frame.minY, clear.frame.maxY)
+        let date = app.collectionViews["photo-grid"].staticTexts.firstMatch
+        XCTAssertGreaterThanOrEqual(date.frame.minY, clear.frame.maxY, "nor over the date")
 
         app.buttons["filter-off"].tap()
         XCTAssertTrue(app.buttons["filter-on"].waitForExistence(timeout: 10))
@@ -46,7 +48,7 @@ final class LibraryActionsTests: XCTestCase {
         let cells = app.collectionViews["photo-grid"].cells
         let all = cells.count
         app.buttons["filter"].firstMatch.tap()
-        let form = app.collectionViews.containing(.button, identifier: "filter-flag-pick").firstMatch
+        let form = app.collectionViews["filter-form"].firstMatch
         XCTAssertTrue(form.waitForExistence(timeout: 10))
         let camera = app.buttons["facet-camera"]
         for _ in 0..<6 where !camera.isHittable { form.swipeUp(velocity: .slow) }

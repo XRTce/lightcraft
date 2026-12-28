@@ -23,6 +23,7 @@ nonisolated struct RuleField: Decodable, Identifiable, Equatable, Sendable {
         switch kind {
         case "bool": return true
         case "choice": return JSON(choices?.first)
+        case "number" where field == "shutterSpeed": return op == "between" ? ["1/250", "1/60"] : "1/125"
         case "number": return op == "between" ? [0, 5] : 3
         case "date":
             let today = Date.now.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day())

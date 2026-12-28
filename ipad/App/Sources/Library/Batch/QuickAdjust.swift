@@ -55,7 +55,7 @@ struct QuickAdjustView: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .buttonStyle(.bordered)
-        .frame(minWidth: 340, idealWidth: 380, idealHeight: 620)
+        .frame(minWidth: 340, idealWidth: 380, idealHeight: 560)
     }
 
     private func step(_ control: Control, _ delta: Double, _ symbol: String) -> some View {

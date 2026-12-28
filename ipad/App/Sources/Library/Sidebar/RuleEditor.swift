@@ -249,10 +249,10 @@ struct DayField: View {
             .fixedSize()
     }
 
-    static func text(_ date: Date) -> String { date.formatted(style) }
-    static func date(_ text: String?) -> Date? { text.flatMap { try? Date(String($0.prefix(10)), strategy: style) } }
+    nonisolated static func text(_ date: Date) -> String { date.formatted(style) }
+    nonisolated static func date(_ text: String?) -> Date? { text.flatMap { try? Date(String($0.prefix(10)), strategy: style) } }
     /// Of the calendar on the wall here, which is what cameras write.
-    private static var style: Date.ISO8601FormatStyle { Date.ISO8601FormatStyle(timeZone: .current).year().month().day() }
+    private nonisolated static var style: Date.ISO8601FormatStyle { Date.ISO8601FormatStyle(timeZone: .current).year().month().day() }
 }
 
 /// Makes a smart album or changes one. It stays open until the engine takes the rules.

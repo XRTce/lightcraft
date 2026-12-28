@@ -39,6 +39,7 @@ struct FilterPanel: View {
                 if !fields.isEmpty { RuleEditor(rules: $rules, fields: fields, albums: library.albums) }
                 if let failure { Label(failure, systemImage: "exclamationmark.triangle").foregroundStyle(.red) }
             }
+            .accessibilityIdentifier("filter-form")
             .navigationTitle("Filter")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -51,6 +52,8 @@ struct FilterPanel: View {
             }
         }
         .frame(minWidth: 380, idealWidth: 420, minHeight: 480, idealHeight: 720)
+        // (over photos the glass of a popover is too clear to read small text on)
+        .presentationBackground(.regularMaterial)
         .task {
             rules = RuleSet(filter["ruleSet"])
             fields = await library.ask(.ruleFields) ?? []
@@ -125,7 +128,7 @@ struct FilterPanel: View {
                     .accessibilityIdentifier("filter-flag-\(flag)")
                 }
             }
-            HStack {
+            HStack(spacing: 0) {
                 ForEach(PhotoActions.labels, id: \.self) { label in
                     let isOn = chosen("labels", "label").contains(label)
                     Button { set(["labels": JSON(toggled(label, in: chosen("labels", "label"))), "label": .null]) } label: {
@@ -170,7 +173,8 @@ struct FilterPanel: View {
                 .lineLimit(1)
                 .padding(.horizontal, 10)
                 .frame(minHeight: 36)
-                .background(isOn ? AnyShapeStyle(.tint.opacity(0.25)) : AnyShapeStyle(.quaternary), in: .capsule)
+                .foregroundStyle(isOn ? Color.white : Color.primary)
+                .background(isOn ? Color.accentColor : Color(uiColor: .tertiarySystemFill), in: .capsule)
                 .frame(minHeight: Design.row)
                 .contentShape(.rect)
         }

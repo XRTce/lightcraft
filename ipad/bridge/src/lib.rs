@@ -180,7 +180,7 @@ impl Core {
 
     fn run(&self, command: &str, params: &Value) -> Result<Value, CoreError> {
         // (a failed command can have changed something before it failed)
-        self.change(|s| (s.execute(command, params), None)).map_err(|e| CoreError::Command(e.to_string()))
+        self.change(|s| (library::execute(s, command, params), None)).map_err(|e| CoreError::Command(e.to_string()))
     }
 
     fn lock(&self) -> MutexGuard<'_, Session> {

@@ -782,3 +782,18 @@ fn pasting_to_many_photos_is_one_undo_step() {
     assert_eq!(exposure(ids[200]), before);
     assert!(targets.iter().all(|id| exposure(*id) != Some(1.25)));
 }
+
+/// The menu of a photo works while nothing is chosen, and does not choose it.
+#[test]
+fn commands_that_name_photos_need_no_selection() {
+    let core = Core::demo();
+    let id = core.grid()[0].id;
+    run(&core, "library.select", json!({"ids": []}));
+    run(&core, "photo.rate", json!({"ids": [id], "rating": 2}));
+    assert_eq!(core.grid().iter().find(|p| p.id == id).unwrap().rating, 2);
+    assert_eq!(run(&core, "library.state", json!({}))["selection"]["ids"], json!([]));
+    run(&core, "photo.delete", json!({"ids": [id]}));
+    assert!(core.grid().iter().all(|p| p.id != id));
+    run(&core, "edit.undo", json!({}));
+    assert!(core.grid().iter().any(|p| p.id == id));
+}

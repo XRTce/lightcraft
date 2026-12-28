@@ -8,6 +8,7 @@ struct LibraryView: View {
     /// Of the zoom from a cell into the editor.
     let zoom: Namespace.ID
     @State private var opened: GridPlace?
+    @State private var covered = PhotoGrid.Contents.Bars()
     @AppStorage("grid.style") private var style = GridStyle.justified
     @AppStorage("grid.size") private var size = 200.0
     @State private var isSelecting = false
@@ -74,8 +75,12 @@ struct LibraryView: View {
         .overlay(alignment: .topLeading) { if let opened { GridPlaceView(place: opened, namespace: zoom) } }
         .ignoresSafeArea()
         .overlay { if library.engine != nil, library.photos.isEmpty { nothing } }
-        .safeAreaInset(edge: .top, spacing: 0) { bars }
-        .safeAreaInset(edge: .bottom, spacing: 0) { if isSelecting { SelectionBar(perform: perform) } }
+        // (over the grid, which is told their heights: a safe area inset does not reach a grid that ignores the safe area)
+        .overlay(alignment: .top) { bars.onGeometryChange(for: Double.self) { $0.size.height } action: { covered.top = $0 } }
+        .overlay(alignment: .bottom) {
+            ZStack { if isSelecting { SelectionBar(perform: perform) } }
+                .onGeometryChange(for: Double.self) { $0.size.height } action: { covered.bottom = $0 }
+        }
     }
 
     private var contents: PhotoGrid.Contents {
@@ -85,7 +90,7 @@ struct LibraryView: View {
         return PhotoGrid.Contents(
             engine: library.engine, photos: library.photos, groups: library.groups, selection: library.state.selection, source: PhotoSource(library.state),
             version: { all + each[$0, default: 0] }, missing: missing, orderedAlbum: library.ordinaryAlbum, style: style, size: size,
-            isSelecting: isSelecting)
+            isSelecting: isSelecting, bars: covered)
     }
 
     private var bars: some View {
@@ -94,6 +99,7 @@ struct LibraryView: View {
             if PhotoSource(library.state) == .recentlyDeleted { RecentlyDeletedBar() }
             FileWorkBar(work: work)
         }
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     @ViewBuilder

@@ -38,9 +38,9 @@ struct LabelNamesView: View {
                         Button { Task { await change(.applyLabelSet(set.name)) } } label: {
                             HStack {
                                 VStack(alignment: .leading) {
-                                    Text(verbatim: set.name).foregroundStyle(.primary)
+                                    Text(verbatim: set.name).foregroundStyle(Color.primary)
                                     let own = set.names.filter { !$0.isEmpty }
-                                    if !own.isEmpty { Text(verbatim: own.formatted(.list(type: .and))).font(.footnote).foregroundStyle(.secondary) }
+                                    if !own.isEmpty { Text(verbatim: own.formatted(.list(type: .and))).font(.footnote).foregroundStyle(Color.secondary) }
                                 }
                                 Spacer()
                                 if sets.current == set.name { Image(systemName: "checkmark").fontWeight(.semibold) }

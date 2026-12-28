@@ -50,9 +50,9 @@ private struct FacetList: View {
     private func row(_ text: String, _ count: Int?, isOn: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack {
-                Text(verbatim: text).foregroundStyle(.primary)
+                Text(verbatim: text).foregroundStyle(Color.primary)
                 Spacer()
-                if let count { Text(count, format: .number).foregroundStyle(.secondary) }
+                if let count { Text(count, format: .number).foregroundStyle(Color.secondary) }
                 Image(systemName: "checkmark").opacity(isOn ? 1 : 0).fontWeight(.semibold)
             }
             .contentShape(.rect)

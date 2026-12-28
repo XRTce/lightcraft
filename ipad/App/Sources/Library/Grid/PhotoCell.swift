@@ -59,7 +59,8 @@ final class PhotoCell: UICollectionViewCell {
         marks.frame = CGRect(x: 6, y: bounds.maxY - size.height - 6, width: min(size.width, bounds.width - 12), height: size.height)
         stack.frame = CGRect(x: bounds.maxX - 44, y: 0, width: 44, height: 44)
         let mark = check.intrinsicContentSize
-        check.frame = CGRect(x: bounds.maxX - mark.width - 6, y: bounds.maxY - mark.height - 6, width: mark.width, height: mark.height)
+        // (at the top: the marks are at the bottom, and in a narrow photo they take its whole width)
+        check.frame = CGRect(x: 6, y: 6, width: mark.width, height: mark.height)
     }
 
     /// `onStack`: open or close the photo's stack.
