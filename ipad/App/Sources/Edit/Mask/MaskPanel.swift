@@ -222,7 +222,7 @@ struct MaskPanel: View {
             HStack {
                 ForEach(MaskOp.allCases) { op in
                     Menu(op.title, systemImage: op.symbol) { kinds(op) }.frame(maxWidth: .infinity, minHeight: Design.row)
-                        .accessibilityIdentifier("mask-\(op.rawValue)")
+                        .accessibilityIdentifier("mask-op-\(op.rawValue)")
                 }
             }
             .font(.subheadline)
@@ -274,8 +274,8 @@ private struct MaskShapeControls: View {
                     Toggle("Select the Outside", isOn: Binding { shape["invert"].bool ?? false } set: { on in setInvert(shape, index, on) })
                         .frame(minHeight: Design.row)
                 case "luminanceRange":
-                    slider("Darkest", "lo", shape, scale: 100)
-                    slider("Brightest", "hi", shape, scale: 100)
+                    slider("Darkest", "lo", shape, scale: 100, limit: 0...max(0, shape["hi"].double ?? 1))
+                    slider("Brightest", "hi", shape, scale: 100, limit: min(1, shape["lo"].double ?? 0)...1)
                     slider("Soft Below", "lo_feather", shape, scale: 100)
                     slider("Soft Above", "hi_feather", shape, scale: 100)
                 case "colorRange":
@@ -300,12 +300,12 @@ private struct MaskShapeControls: View {
     }
 
     private func slider(
-        _ title: String.LocalizationValue, _ field: String, _ shape: JSON, scale: Double = 1, range: ClosedRange<Double> = 0...100
+        _ title: String.LocalizationValue, _ field: String, _ shape: JSON, scale: Double = 1, range: ClosedRange<Double> = 0...100, limit: ClosedRange<Double>? = nil
     ) -> some View {
         ValueSlider(
             title: String(localized: title), value: (shape[field].double ?? 0) * scale, range: range,
             onChange: { value in
-                tool.set(field, value / scale)
+                tool.set(field, limit.map { (value / scale).clamped(to: $0) } ?? value / scale)
             }, onDrag: { tool.drag($0, tintStays: true) })
     }
 

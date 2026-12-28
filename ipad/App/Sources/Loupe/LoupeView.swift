@@ -33,7 +33,7 @@ final class LoupeStage: UIView {
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not in a storyboard") }
 }
 
-final class LoupeUIView: UIScrollView, UIScrollViewDelegate, UIGestureRecognizerDelegate {
+final class LoupeUIView: UIScrollView, UIScrollViewDelegate {
     private let editor: EditorModel
     let canvas = PictureLayerView()
     /// Stands for the picture in the scroll view, which zooms it; ``canvas`` draws the picture where this is.
@@ -48,6 +48,7 @@ final class LoupeUIView: UIScrollView, UIScrollViewDelegate, UIGestureRecognizer
     private var settle: Task<Void, Never>?
     private var pencil: PencilGestures?
     private lazy var tool = ToolTouchRecognizer { [weak self] in self?.pass($0, $1, $2) }
+    private lazy var toolRules = ToolRules { [weak self] in self?.takes($0) ?? false }
 
     init(editor: EditorModel) {
         self.editor = editor
@@ -67,7 +68,7 @@ final class LoupeUIView: UIScrollView, UIScrollViewDelegate, UIGestureRecognizer
         doubleTap.numberOfTapsRequired = 2
         addGestureRecognizer(doubleTap)
         addGestureRecognizer(UIHoverGestureRecognizer(target: self, action: #selector(hovered)))
-        tool.delegate = self
+        tool.delegate = toolRules
         tool.isEnabled = false
         tool.cancelsTouchesInView = false
         addGestureRecognizer(tool)
@@ -136,8 +137,8 @@ final class LoupeUIView: UIScrollView, UIScrollViewDelegate, UIGestureRecognizer
     private func inLoupe(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x - contentOffset.x, y: p.y - contentOffset.y) }
 
     /// Decides at each touch whether it is the tool's or pans.
-    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-        guard gesture === tool, !tool.isTracking else { return true }
+    private func takes(_ touch: UITouch) -> Bool {
+        guard !tool.isTracking else { return true }
         let isPencil = touch.type == .pencil
         // (the second finger of a pan)
         if !isPencil, panGestureRecognizer.numberOfTouches > 0, panGestureRecognizer.minimumNumberOfTouches == 1 { return false }
@@ -281,10 +282,16 @@ final class LoupeUIView: UIScrollView, UIScrollViewDelegate, UIGestureRecognizer
             pressure: pencil && touch.maximumPossibleForce > 0 ? Double(touch.force / touch.maximumPossibleForce) : nil,
             altitude: touch.altitudeAngle, azimuth: touch.azimuthAngle(in: self), roll: pencil ? touch.rollAngle : 0)
     }
+}
 
-    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
-        gesture === tool || other === tool
-    }
+/// The delegate of the tool's recognizer. Not the scroll view itself, which is the delegate of its own pan and pinch and has its
+/// own answers for those.
+private final class ToolRules: NSObject, UIGestureRecognizerDelegate {
+    private let takes: (UITouch) -> Bool
+    init(takes: @escaping (UITouch) -> Bool) { self.takes = takes }
+
+    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool { takes(touch) }
+    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 }
 
 /// Says how large the photo is while it is zoomed, for a moment.

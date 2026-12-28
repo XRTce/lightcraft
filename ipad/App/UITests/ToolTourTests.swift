@@ -47,6 +47,39 @@ final class ToolTourTests: XCTestCase {
     }
 
     @MainActor
+    func testPencilSettingsSayWhatThePencilCanDo() {
+        let app = openAPhoto(tool: "mask")
+        app.buttons["mask-more"].tap()
+        app.buttons["Apple Pencil…"].tap()
+        XCTAssertTrue(app.switches["pencil-only"].waitForExistence(timeout: 10))
+        keep("pencil-settings")
+        app.swipeUp()
+        XCTAssertTrue(app.staticTexts["Squeeze"].firstMatch.waitForExistence(timeout: 10))
+        keep("pencil-skills")
+    }
+
+    /// The kinds chosen by colour and brightness, with the photo gray under the selection.
+    @MainActor
+    func testRangesAndTheirDisplay() {
+        let app = openAPhoto(tool: "mask"), loupe = app.descendants(matching: .any)["loupe"]
+        app.buttons["mask-add"].tap()
+        app.buttons["mask-add-colorRange"].tap()
+        XCTAssertTrue(app.staticTexts["Colors: 0"].waitForExistence(timeout: 30))
+        loupe.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
+        XCTAssertTrue(app.staticTexts["Colors: 1"].waitForExistence(timeout: 30))
+        keep("mask-colors")
+        app.buttons["mask-op-intersect"].tap()
+        app.buttons["mask-add-luminanceRange"].tap()
+        XCTAssertTrue(app.sliders["Darkest"].waitForExistence(timeout: 30))
+        app.sliders["Darkest"].dragThumb(by: -0.3)
+        keep("mask-brightness")
+        app.buttons["mask-add"].tap()
+        app.buttons["mask-add-sky"].tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'mask-row-'")).element(boundBy: 1).waitForExistence(timeout: 60))
+        keep("mask-sky")
+    }
+
+    @MainActor
     func testSaveAndManageAnEffect() {
         let app = openAPhoto(tool: "mask")
         app.buttons["mask-add"].tap()

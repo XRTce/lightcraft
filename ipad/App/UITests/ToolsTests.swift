@@ -18,7 +18,8 @@ final class ToolsTests: XCTestCase {
         keep("loupe-100")
         // One finger pans, two zoom; the photo is still there afterwards.
         drag(loupe, from: (0.7, 0.6), to: (0.4, 0.4))
-        loupe.pinch(withScale: 2, velocity: 2)
+        // (its fingers begin 16 points apart, and a scroll view zooms only once they are a dozen further)
+        loupe.pinch(withScale: 6, velocity: 2)
         wait("closer") { (percent ?? 0) > 100 }
         keep("loupe-closer")
         loupe.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).doubleTap()
@@ -57,7 +58,7 @@ final class ToolsTests: XCTestCase {
         XCTAssertTrue(amount.waitForExistence(timeout: 30), "a mask was made and shows its sliders")
         keep("mask-gradient")
         amount.dragThumb(by: -0.3)
-        app.buttons["mask-subtract"].tap()
+        app.buttons["mask-op-subtract"].tap()
         app.buttons["mask-add-brush"].tap()
         drag(loupe, from: (0.3, 0.45), to: (0.7, 0.45))
         XCTAssertFalse(app.collectionViews["photo-grid"].waitForExistence(timeout: 2), "a stroke to the right does not go back to the grid")
