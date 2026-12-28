@@ -1,10 +1,11 @@
 import LightCraftBridge
 import SwiftUI
 
+/// What a row of the sidebar leads to. Choosing one is also what opens the photos in a narrow window.
+nonisolated enum SidebarChoice: Hashable, Sendable { case source(PhotoSource), place(Router.Place) }
+
 /// The parts of the app that are no list of photos, at the top of the sidebar.
 struct SidebarPlaces: View {
-    @Environment(Router.self) private var router
-
     var body: some View {
         Section {
             place(.people, "People", "person.2")
@@ -13,16 +14,7 @@ struct SidebarPlaces: View {
     }
 
     private func place(_ place: Router.Place, _ title: LocalizedStringKey, _ symbol: String) -> some View {
-        Button {
-            router.path = []
-            router.place = place
-        } label: {
-            Label { Text(title).foregroundStyle(Color.primary) } icon: { Image(systemName: symbol).foregroundStyle(.tint) }.frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .listRowBackground(router.place == place ? RoundedRectangle(cornerRadius: 10).fill(Color(.tertiarySystemFill)) : nil)
-        .accessibilityAddTraits(router.place == place ? .isSelected : [])
-        .accessibilityIdentifier("place-\(place.rawValue)")
+        Label(title, systemImage: symbol).tag(SidebarChoice.place(place)).accessibilityAddTraits(.isButton).accessibilityIdentifier("place-\(place.rawValue)")
     }
 }
 

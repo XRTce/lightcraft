@@ -3,8 +3,14 @@ import SwiftUI
 import UIKit
 
 /// Gives a connected display that is not used for windows a scene of its own. Every other scene is SwiftUI's.
-final class AppDelegate: NSObject, UIApplicationDelegate {
+final class AppDelegate: UIResponder, UIApplicationDelegate {
     static var library: LibraryModel?
+
+    /// iPadOS puts an "Open…" for documents into the File menu, which SwiftUI cannot take out. The app has none.
+    override func buildMenu(with builder: any UIMenuBuilder) {
+        super.buildMenu(with: builder)
+        if builder.system == .main { builder.remove(menu: .open) }
+    }
 
     func application(_ application: UIApplication, configurationForConnecting session: UISceneSession, options: UIScene.ConnectionOptions) -> UISceneConfiguration {
         let configuration = UISceneConfiguration(name: nil, sessionRole: session.role)

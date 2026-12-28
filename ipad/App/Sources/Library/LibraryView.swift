@@ -38,6 +38,8 @@ struct LibraryView: View {
             .navigationTitle(isSelecting ? String(localized: "\(library.state.selection.ids.count) Selected") : library.state.sourceLabel)
             .navigationSubtitle(isSelecting ? "" : String(localized: "\(library.photos.count) photos"))
             .navigationBarTitleDisplayMode(.inline)
+            // (beside the buttons a narrow window leaves it one letter)
+            .toolbar(removing: router.isCompact && !isSelecting ? .title : nil)
             .toolbar { toolbar }
             .importsPhotos()
             .modifier(LibrarySearch(text: $search, isPresented: $isSearching))

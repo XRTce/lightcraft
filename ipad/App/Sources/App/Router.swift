@@ -8,7 +8,10 @@ final class Router {
     /// What the big part of the window shows.
     nonisolated enum Place: String, Sendable { case photos, people, map }
 
-    var place = Place.photos
+    /// The editor lies on the photos, so it closes before another place takes over. (In `willSet`: `path` leads back to the photos.)
+    var place = Place.photos {
+        willSet { if newValue != .photos, !path.isEmpty { path = [] } }
+    }
     /// The photo open in the editor, on top of the grid. Setting it always leads back to the photos.
     var path: [UInt64] = [] {
         didSet {
@@ -55,10 +58,16 @@ final class Router {
 
     func edit(_ photo: UInt64) { path = [photo] }
 
-    var isCompact: Bool { window?.traitCollection.horizontalSizeClass == .compact }
+    func show(_ place: Place) {
+        path = []
+        self.place = place
+    }
+
+    /// The window is so narrow that sidebar and photos take turns.
+    var isCompact = false
 
     /// In a narrow window sidebar and photos take turns, on one navigation stack. SwiftUI does not go back to the sidebar when
-    /// the preferred column changes, so this does what the back button does.
+    /// the preferred column changes, so this does what the back button does. The other way, `SidebarView` chooses its row again.
     func turn(to wanted: NavigationSplitViewColumn) {
         if wanted == .sidebar, let stack = narrowStack, stack.viewControllers.count > 1 { stack.popToRootViewController(animated: true) }
         column = wanted

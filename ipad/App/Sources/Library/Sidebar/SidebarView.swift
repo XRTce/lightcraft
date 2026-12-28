@@ -17,12 +17,20 @@ struct SidebarView: View {
         case album(in: UInt64?), folder(in: UInt64?), rename(Album), renameOnDisk(LibraryFolder)
     }
 
-    private var shown: Binding<PhotoSource?> {
-        Binding { router.place == .photos ? PhotoSource(library.state) : nil } set: {
-            guard let source = $0 else { return }
-            router.path = []
-            router.place = .photos
-            if source != PhotoSource(library.state) { library.run(.show(source)) }
+    private var shown: Binding<SidebarChoice?> {
+        Binding {
+            // (a narrow window goes on to the photos when a row becomes the chosen one, so none is while the sidebar is all there is)
+            if router.isCompact, router.column == .sidebar { return nil }
+            return router.place == .photos ? PhotoSource(library.state).map(SidebarChoice.source) : .place(router.place)
+        } set: {
+            switch $0 {
+            case .source(let source):
+                router.path = []
+                router.place = .photos
+                if source != PhotoSource(library.state) { library.run(.show(source)) }
+            case .place(let place): router.show(place)
+            case nil: break
+            }
         }
     }
 
@@ -77,7 +85,7 @@ struct SidebarView: View {
     }
 
     private func row(_ source: PhotoSource, _ title: LocalizedStringKey, _ symbol: String) -> some View {
-        Label(title, systemImage: symbol).tag(source)
+        Label(title, systemImage: symbol).tag(SidebarChoice.source(source))
     }
 
     private var albumsHeader: some View {
@@ -185,7 +193,7 @@ private struct AlbumRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(.rect)
             .listRowBackground(isTarget ? RoundedRectangle(cornerRadius: 10).fill(Color.accentColor.opacity(0.3)) : nil)
-            .tag(PhotoSource.album(album.id))
+            .tag(SidebarChoice.source(.album(album.id)))
             .accessibilityIdentifier("album-\(album.name)")
             .draggable(LibraryDrag(album: album.id))
             .dropDestination(for: LibraryDrag.self) { dropped, _ in take(dropped) } isTargeted: { isTarget = $0 }
@@ -272,7 +280,7 @@ private struct FolderRow: View {
         }
             .badge(Text(folder.count, format: .number).foregroundStyle(Design.quiet))
             .accessibilityValue(folder.label.map(PhotoActions.title(ofLabel:)) ?? "")
-            .tag(PhotoSource.folder(folder.path))
+            .tag(SidebarChoice.source(.folder(folder.path)))
             .contextMenu {
                 Button("Look for Changes", systemImage: "arrow.triangle.2.circlepath") { library.perform([.synchronizeFolder(folder.path)]) }
                 Button("Rename on Disk…", systemImage: "pencil") { act(.renameOnDisk(folder)) }

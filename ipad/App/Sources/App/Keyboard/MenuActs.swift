@@ -144,7 +144,7 @@ extension Router {
         case .rename: request = .rename
         case .grid: 
             if culling != nil { culling = nil } else if isPhotoWindow { closeWindow() } else { showGrid() }
-        case .place(let wanted): if !isPhotoWindow { path = []; place = wanted }
+        case .place(let wanted): if !isPhotoWindow { show(wanted) }
         case .editPhoto: if editor == nil, let photo { edit(photo) }
         case .source(let source): showGrid(); library.run(.show(source))
         case .newLibraryWindow: UIApplication.shared.activateSceneSession(for: UISceneSessionActivationRequest())

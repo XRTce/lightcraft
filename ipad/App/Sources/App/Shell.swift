@@ -7,6 +7,7 @@ struct ShellView: View {
     /// Where this window was when the app was closed.
     @SceneStorage("window.photo") private var photo = ""
     @SceneStorage("window.place") private var place = Router.Place.photos
+    @Environment(\.horizontalSizeClass) private var width
     @Namespace private var zoom
 
     var body: some View {
@@ -31,6 +32,7 @@ struct ShellView: View {
             }
         }
         .window(router)
+        .onChange(of: width, initial: true) { router.isCompact = width == .compact }
         .task(id: library.albums) { if library.engine != nil { await Spotlight.show(library.albums) } }
         .onChange(of: router.path.isEmpty) { _, isGrid in router.sidebar = isGrid ? .automatic : .detailOnly }
         .task(id: library.photos.isEmpty) { restore() }

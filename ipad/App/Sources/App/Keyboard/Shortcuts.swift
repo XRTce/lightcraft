@@ -83,9 +83,9 @@ nonisolated extension Shortcut {
     /// Items with a line above them.
     static let startsGroup: Set<String> = [
         "file.addPhotos", "dialog.export", "source.all", "view.people", "dialog.print", "photo.saveMetadataToFile", "library.selectAll", "view.focusSearch", "photo.copyMetadata",
-        "version.create", "photo.rotateLeft", "stack.group", "album.moveEarlier", "dialog.mergeHdr", "photo.delete", "photo.rate0", "photo.decreaseRating",
-        "photo.labelRed", "panel.keywords", "view.slideshow", "view.filterBar", "panel.info", "view.showOriginal", "view.zoomFit", "view.thumbSizeUp",
-        "tool.brush", "section.light", "develop.focusNextControl", "view.maskOverlay",
+        "version.create", "photo.rotateLeft", "stack.group", "album.moveEarlier", "dialog.mergeHdr", "photo.delete", "photo.decreaseRating",
+        "view.slideshow", "view.filterBar", "panel.info", "view.showOriginal",
+        "tool.brush", "section.light", "view.maskOverlay",
     ]
 
     /// Menus within a menu, by the commands in them.
@@ -118,7 +118,8 @@ nonisolated extension Shortcut {
         .item("file.addPhotos", "Cmd+Shift+I", .file, "Import Photos…", .browsing, .importPhotos),
         .item("import.photos", "", .file, "Import from the Photos App…", .browsing, .importFromPhotos),
         .item("import.camera", "", .file, "Import from a Camera…", .browsing, .importFromCamera),
-        .item("dialog.export", "", .file, "Export…", .selection, .export),
+        // (the system's key for it; on the desktop it opens another app)
+        .item("dialog.export", "Cmd+Shift+E", .file, "Export…", .selection, .export),
         .item("app.exportPrevious", "Cmd+Alt+Shift+E", .file, "Export with Last Settings", .selection, .exportAgain),
         .item("dialog.print", "Cmd+P", .file, "Print…", .selection, .print),
         .item("photo.saveMetadataToFile", "Cmd+S", .file, "Save Metadata Beside the Files", .selection, call: Call("photo.saveMetadataToFile")),
@@ -274,8 +275,6 @@ nonisolated extension Shortcut {
     /// The desktop's fixed keys and aliases, and the iPad's own.
     static let secondKeys: [Shortcut] = [
         Shortcut("dialog.export", "Shift+E", .key(.selection, .act(.export))),
-        // (the system's key for it; on the desktop it opens another app)
-        Shortcut("dialog.export", "Cmd+Shift+E", .key(.selection, .act(.export))),
         Shortcut("app.exportPrevious", "Cmd+E", .key(.selection, .act(.exportAgain))),
         Shortcut("library.selectNone", "Cmd+D", .key(.grid, .act(.deselectAll))),
         Shortcut("view.zoomToggle", "Space", .key(.editor, .act(.zoom(.toggle)))),
