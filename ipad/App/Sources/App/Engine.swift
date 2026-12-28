@@ -10,6 +10,8 @@ nonisolated final class Engine: Sendable {
     private let commands = DispatchQueue(label: "engine.commands", qos: .userInitiated)
     private let loupes = DispatchQueue(label: "engine.loupe", qos: .userInteractive)
     private let thumbnails = OperationQueue()
+    /// Reading and importing a card takes minutes; everything else goes on meanwhile.
+    private let imports = DispatchQueue(label: "engine.import", qos: .userInitiated)
     /// What commands and background work change, merged while the main actor is busy. One reader: ``LibraryModel``.
     let events: AsyncStream<EngineEvent>
 
@@ -102,6 +104,27 @@ nonisolated final class Engine: Sendable {
                 done.resume(with: Result { try core.thumbnail(id: id, longEdge: UInt32(longEdge)).cgImage() })
             }
         }
+    }
+
+    /// What importing `paths` would add. Cancel it through its task.
+    func reviewImport(_ paths: [String]) async throws -> ImportReview {
+        try await on(imports) { [core] in try core.reviewImport(paths: paths) }
+    }
+
+    func candidateThumbnail(_ review: ImportReview, _ index: Int, longEdge: Int) async throws -> CGImage {
+        try await withCheckedThrowingContinuation { done in
+            thumbnails.addOperation { [core] in
+                done.resume(with: Result {
+                    try core.candidateThumbnail(review: review, index: UInt32(index), longEdge: UInt32(longEdge)).cgImage()
+                })
+            }
+        }
+    }
+
+    /// Returns when the last file is done; photos join the grid as they arrive. Cancel it through its task.
+    func importPhotos(_ options: ImportOptions, from review: ImportReview) async throws -> ImportSummary {
+        let json = String(decoding: try JSONEncoder().encode(options), as: UTF8.self)
+        return try await on(imports) { [core] in try core.importPhotos(params: json, review: review) }
     }
 
     func loupe(_ id: UInt64, fitting size: CGSize, draft: Bool) async throws -> CGImage {

@@ -16,11 +16,12 @@ struct LibraryView: View {
             }
             .overlay {
                 if model.engine != nil, model.photos.isEmpty {
-                    ContentUnavailableView("No Photos", systemImage: "photo.on.rectangle", description: Text("Import isn't built yet."))
+                    ContentUnavailableView("No Photos", systemImage: "photo.on.rectangle", description: Text("Import photos from a card, a drive or Files."))
                 }
             }
             .navigationTitle("Library")
             .navigationDestination(for: UInt64.self) { EditorView(photo: $0) }
+            .importsPhotos()
         }
         .alert("Something went wrong", isPresented: .constant(model.failure != nil)) {
             Button("OK") { model.failure = nil }
