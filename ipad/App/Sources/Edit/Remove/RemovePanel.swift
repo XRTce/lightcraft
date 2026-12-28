@@ -9,24 +9,27 @@ struct RemovePanel: View {
 
     var body: some View {
         @Bindable var tool = tool
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Text("Remove").font(.headline)
-                    Spacer()
-                    Button("Apple Pencil…", systemImage: "applepencil") { showsPencil = true }.labelStyle(.iconOnly)
-                        .frame(width: Design.row, height: Design.row)
-                }
-                modes
-                Text(hint).font(.footnote).foregroundStyle(.secondary)
-                if let note = tool.note { Label(note, systemImage: "info.circle").font(.footnote) }
-                if tool.mode.isEye { eyes } else { spot }
-                if !tool.mode.isEye {
-                    Divider()
-                    find
-                }
+        VStack(spacing: 0) {
+            HStack {
+                Text("Remove").font(.headline)
+                Spacer()
+                Button("Apple Pencil…", systemImage: "applepencil") { showsPencil = true }.labelStyle(.iconOnly).font(.title3)
+                    .frame(width: Design.row, height: Design.row, alignment: .trailing)
             }
-            .padding(Design.margin)
+            .padding(.horizontal, Design.margin)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    modes
+                    Text(hint).font(.footnote).foregroundStyle(.secondary)
+                    if let note = tool.note { Label(note, systemImage: "info.circle").font(.footnote) }
+                    if tool.mode.isEye { eyes } else { spot }
+                    if !tool.mode.isEye {
+                        Divider()
+                        find
+                    }
+                }
+                .padding([.horizontal, .bottom], Design.margin)
+            }
         }
         .sheet(isPresented: $showsPencil) { PencilSettingsView(pencil: editor.pencil) }
     }

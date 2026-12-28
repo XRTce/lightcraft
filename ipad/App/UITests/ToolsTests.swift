@@ -6,21 +6,23 @@ final class ToolsTests: XCTestCase {
     func testZoomToActualSizeAndBack() {
         let app = openAPhoto()
         let loupe = app.descendants(matching: .any)["loupe"]
-        let shown = expectation(for: NSPredicate { _, _ in MainActor.assumeIsolated { (loupe.value as? String)?.contains("%") == true } }, evaluatedWith: nil)
-        wait(for: [shown], timeout: 30)
-        let fitted = loupe.value as? String
+        var percent: Int? { (loupe.value as? String).flatMap { Int($0.filter(\.isNumber)) } }
+        func wait(_ what: String, until holds: @escaping @MainActor () -> Bool) {
+            let done = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in MainActor.assumeIsolated(holds) }, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [done], timeout: 30), .completed, "\(what), not \(loupe.value ?? "nothing")")
+        }
+        wait("the size is told") { percent != nil }
+        let fitted = percent
         loupe.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).doubleTap()
-        let actual = expectation(for: NSPredicate { _, _ in MainActor.assumeIsolated { loupe.value as? String == "100%" } }, evaluatedWith: nil)
-        wait(for: [actual], timeout: 30)
+        wait("actual size") { percent == 100 }
         keep("loupe-100")
         // One finger pans, two zoom; the photo is still there afterwards.
         drag(loupe, from: (0.7, 0.6), to: (0.4, 0.4))
         loupe.pinch(withScale: 2, velocity: 2)
-        expect(loupe, toLeave: "100%")
+        wait("closer") { (percent ?? 0) > 100 }
         keep("loupe-closer")
         loupe.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).doubleTap()
-        let back = expectation(for: NSPredicate { _, _ in MainActor.assumeIsolated { loupe.value as? String == fitted } }, evaluatedWith: nil)
-        wait(for: [back], timeout: 30)
+        wait("all of it again, \(fitted ?? 0) %") { percent == fitted }
         keep("loupe-fitted")
     }
 

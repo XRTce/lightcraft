@@ -26,6 +26,8 @@ nonisolated enum FindSubject {
     private static func find(_ image: CGImage, _ kind: FoundKind, _ point: Position?) throws -> Coverage {
         let handler = VNImageRequestHandler(cgImage: image)
         if kind == .people {
+            // (the segmentation marks something in photos without people, too: dandelions, eagles)
+            guard hasPeople(handler) else { throw NothingFound(kind: kind) }
             let request = VNGeneratePersonSegmentationRequest()
             request.qualityLevel = .accurate
             request.outputPixelFormat = kCVPixelFormatType_OneComponent8
@@ -49,6 +51,15 @@ nonisolated enum FindSubject {
             instances = one
         }
         return try read(CIImage(cvPixelBuffer: try found.generateScaledMaskForImage(forInstances: instances, from: handler)), kind)
+    }
+
+    /// Whether a person or a face is seen at all.
+    private static func hasPeople(_ handler: VNImageRequestHandler) -> Bool {
+        let bodies = VNDetectHumanRectanglesRequest(), faces = VNDetectFaceRectanglesRequest()
+        bodies.upperBodyOnly = true
+        // (if neither runs, the segmentation has the say)
+        guard (try? handler.perform([bodies, faces])) != nil else { return true }
+        return bodies.results?.isEmpty == false || faces.results?.isEmpty == false
     }
 
     /// The instance a point lies on: the mask holds its number there, and 0 where there is none.

@@ -82,7 +82,7 @@ final class MaskTool {
         case drawGradient(from: Position, at: CGPoint, radial: Bool, op: MaskOp?, component: Int, isMade: Bool)
         case handle(Gradient.Handle, Gradient, mask: Int, component: Int, from: Position, roll: PencilRoll?, hasMoved: Bool)
         case takeColors
-        case pin(Int)
+        case pin(Int, from: Position, at: CGPoint)
     }
     @ObservationIgnored private var action: Action?
     @ObservationIgnored private var wasSnapped = false
@@ -286,7 +286,7 @@ final class MaskTool {
                 let roll = touch.isPencil && handle == .body && PencilSettings.rollTurns ? touch.samples.last.map { PencilRoll($0.roll) } : nil
                 action = .handle(handle, gradient, mask: mask.id, component: componentIndex, from: p, roll: roll, hasMoved: false)
             } else if let pin = pin(at: touch.location) {
-                action = .pin(pin)
+                action = .pin(pin, from: p, at: touch.location)
             }
         }
     }
@@ -316,7 +316,16 @@ final class MaskTool {
             action = .handle(handle, start, mask: mask, component: component, from: from, roll: roll, hasMoved: true)
             live.step { .updateMask(mask, component: component, shape: shape.json) }
         case .takeColors: area?.to = touch.position
-        case .pin, nil: break
+        case .pin(let index, let from, let at):
+            // Pulled, a gradient's pin moves it, selected or not.
+            guard hypot(touch.location.x - at.x, touch.location.y - at.y) > 8, pins.indices.contains(index) else { return }
+            let pin = pins[index]
+            guard let shape = Gradient(pin.mask.components[pin.component].shape) else { return }
+            library.run(.selectMask(pin.mask.id))
+            component = pin.component
+            action = .handle(.body, shape, mask: pin.mask.id, component: pin.component, from: from, roll: nil, hasMoved: false)
+            move(touch)
+        case nil: break
         }
     }
 
@@ -338,7 +347,7 @@ final class MaskTool {
             }
             if done { hand = nil }
         case .handle(_, _, _, _, _, _, let hasMoved): if hasMoved { finishDrag(keep: done) }
-        case .pin(let index) where done:
+        case .pin(let index, _, _) where done:
             let pins = pins
             guard pins.indices.contains(index) else { return }
             library.run(.selectMask(pins[index].mask.id))

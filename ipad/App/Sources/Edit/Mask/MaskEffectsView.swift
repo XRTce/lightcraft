@@ -226,7 +226,9 @@ struct SelectionDisplayView: View {
             Toggle("All Masks", isOn: $display.all)
             Toggle("Pins", isOn: $display.pins)
         }
-        .frame(minWidth: 340, minHeight: 330)
+        .scrollContentBackground(.hidden)
+        .frame(minWidth: 340, minHeight: display.style.hasColor ? 390 : 230)
+        .presentationBackground(Design.panel)
     }
 
     private var own: Binding<Color> {
