@@ -45,7 +45,9 @@ final class EditorModel {
         didSet {
             guard tool != oldValue else { return }
             onTouch = nil
-            overlay = .none
+            adjust.aim = nil
+            trial = nil
+            overlay = adjust.restingOverlay
             invalidate()
         }
     }
@@ -53,6 +55,11 @@ final class EditorModel {
     var overlay = Overlay.none { didSet { if overlay != oldValue { invalidate() } } }
     /// The photo without its edits, while a finger holds the button.
     var showsBefore = false { didSet { if showsBefore != oldValue { invalidate() } } }
+    /// The unedited photo beside or over the edited one.
+    var compare = CompareMode.off { didSet { if compare != oldValue { invalidate() } } }
+    /// A look shown on the photo without applying it, while a pointer rests on it or its amount is dragged.
+    var trial: Look? { didSet { if trial != oldValue { invalidate() } } }
+    let adjust = AdjustState()
     /// Set by the tool's overlay while it is on screen; `nil`: one finger pans.
     var onTouch: ((LoupeTouch) -> Void)?
     /// The Pencil over the glass without touching, in the loupe's coordinates.
@@ -62,6 +69,9 @@ final class EditorModel {
     private(set) var picture: CGImage?
     /// The visible part, sharp, when zoomed in.
     private(set) var detail: (image: CGImage, part: Part)?
+    /// The unedited photo for ``compare``, in the same place and as sharp.
+    private(set) var before: CGImage?
+    private(set) var beforeDetail: (image: CGImage, part: Part)?
     /// 3 × 128 heights 0 to 1: red, green, blue.
     private(set) var histogram: [Float] = []
     /// Between the picture and the photo; for the crop tool's picture while that tool is in use.
@@ -79,6 +89,13 @@ final class EditorModel {
     init(library: LibraryModel) { self.library = library }
 
     var isCropping: Bool { tool == .crop }
+    /// The crop tool's picture has no counterpart to compare with.
+    var isComparing: Bool { compare != .off && !isCropping }
+
+    func showClipping(_ on: Bool) {
+        adjust.showsClipping = on
+        overlay = adjust.restingOverlay
+    }
 
     /// Show a photo; the engine makes it the active one, so the panels are its.
     func show(_ photo: UInt64) {
@@ -86,6 +103,9 @@ final class EditorModel {
         self.photo = photo
         picture = nil
         detail = nil
+        before = nil
+        beforeDetail = nil
+        trial = nil
         map = nil
         failure = nil
         if library.state.selection.active != photo || !library.state.selection.ids.contains(photo) { library.run(.select([photo])) }
@@ -114,6 +134,12 @@ final class EditorModel {
     func onPicture(_ p: CGPoint) -> Position {
         guard frame.width > 0, frame.height > 0 else { return Position(x: 0, y: 0) }
         return Position(x: (p.x - frame.minX) / frame.width, y: (p.y - frame.minY) / frame.height)
+    }
+
+    /// The part of the picture on screen, in the loupe's coordinates.
+    var visibleFrame: CGRect {
+        guard let v = visible else { return frame }
+        return CGRect(x: frame.minX + v.x * frame.width, y: frame.minY + v.y * frame.height, width: v.width * frame.width, height: v.height * frame.height)
     }
 
     /// Points of the photo (as commands take them) to points on screen, and back.
@@ -151,9 +177,22 @@ final class EditorModel {
         do {
             // The map belongs to the picture it comes with.
             let map = try await engine.photoMap(photo, cropped: !isCropping)
+            if let trial, !showsBefore {
+                let image = try await engine.tryLook(trial, on: photo, width: Int(pixels.width), height: Int(pixels.height), small: false)
+                if photo == self.photo, trial == self.trial { (self.map, picture, detail, failure) = (map, image, nil, nil) }
+                return
+            }
             let whole = try await engine.view(request)
             guard photo == self.photo else { return }
             (self.map, picture, histogram, failure) = (map, whole.image, whole.histogram, nil)
+            // (a drag changes only the edited side)
+            if isComparing, !draft || before == nil {
+                var plain = request
+                (plain.before, plain.overlay, plain.draft) = (true, .none, false)
+                let image = try await engine.view(plain).image
+                guard photo == self.photo else { return }
+                (before, beforeDetail) = (image, nil)
+            }
             guard let part = visible, !stale || draft else { return }
             // Never more pixels than the photo has.
             let scale = min(zoom, max(1, map.nativeLongEdge() / Double(max(pixels.width, pixels.height)) * 1.0))
@@ -161,7 +200,13 @@ final class EditorModel {
             request.maxHeight = UInt32(pixels.height * scale)
             request.part = part
             let sharp = try await engine.view(request)
-            if photo == self.photo, part == visible { detail = (sharp.image, part) }
+            guard photo == self.photo, part == visible else { return }
+            detail = (sharp.image, part)
+            if isComparing, !draft {
+                (request.before, request.overlay) = (true, .none)
+                let sharp = try await engine.view(request)
+                if photo == self.photo, part == visible { beforeDetail = (sharp.image, part) }
+            }
         } catch {
             if photo == self.photo { failure = text(of: error) }
         }

@@ -20,6 +20,8 @@ crate-type = ["staticlib", "cdylib", "lib"]
 
 [dependencies]
 lightcraft-engine = { path = "../../crates/engine", features = ["denoise"] }
+lightcraft-color = { path = "../../crates/color" }
+lightcraft-film = { path = "../../crates/film" }
 lightcraft-geom = { path = "../../crates/geom" }
 # HEIC is what iPads and iPhones write
 lightcraft-codecs = { path = "../../crates/codecs", features = ["heif"] }

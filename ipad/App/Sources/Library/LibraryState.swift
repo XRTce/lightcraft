@@ -107,4 +107,12 @@ nonisolated struct Edits: Decodable, Equatable, Sendable {
     var red_eye: [JSON]
     var disabled_sections: [String]
     var treatment: String
+    /// Read through ``Edits`` extensions; the engine leaves out what is neutral.
+    var hdr: JSON?
+    var detail: JSON?
+    var enhance: JSON?
+    var optics: JSON?
+    var lens_blur: JSON?
+    var negative: JSON?
+    var infrared: Bool?
 }

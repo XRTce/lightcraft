@@ -7,6 +7,7 @@ struct EditorView: View {
     @State private var editor: EditorModel
     @Environment(LibraryModel.self) private var library
     @Environment(\.dismiss) private var dismiss
+    @AppStorage("edit.grid") private var grid = PhotoGrid.none
 
     init(photo: UInt64, library: LibraryModel) {
         self.photo = photo
@@ -29,7 +30,7 @@ struct EditorView: View {
             let layout = wide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
             layout {
                 VStack(spacing: 0) {
-                    stage
+                    comparison
                     FilmstripView(editor: editor)
                 }
                 ToolPanel(editor: editor)
@@ -46,11 +47,29 @@ struct EditorView: View {
         .onChange(of: look) { editor.invalidate() }
         .onKeyPress(.leftArrow) { editor.step(-1); return .handled }
         .onKeyPress(.rightArrow) { editor.step(1); return .handled }
+        .onKeyPress("y") { editor.compare = editor.compare == .sideBySide ? .off : .sideBySide; return .handled }
+        .onKeyPress("j") { editor.showClipping(!editor.adjust.showsClipping); return .handled }
+    }
+
+    /// The unedited photo beside the edited one, or above it where the space is tall.
+    private var comparison: some View {
+        GeometryReader { space in
+            let isWide = space.size.width >= space.size.height
+            let layout = isWide ? AnyLayout(HStackLayout(spacing: 2)) : AnyLayout(VStackLayout(spacing: 2))
+            layout {
+                if editor.isComparing, editor.compare == .sideBySide {
+                    BeforePicture(editor: editor).clipped().overlay(alignment: .topLeading) { Text("Before").badge() }
+                }
+                stage
+            }
+        }
     }
 
     private var stage: some View {
         ZStack {
             LoupeView(editor: editor)
+            if editor.isComparing, editor.compare == .split { SplitCompare(editor: editor) }
+            if grid != .none, !editor.isCropping { GridOverlay(editor: editor, grid: grid) }
             Group {
                 switch editor.tool {
                 case .crop: CropOverlay(editor: editor)
@@ -133,6 +152,7 @@ private struct EditorToolbar: ToolbarContent {
         }
         ToolbarSpacer(.fixed, placement: .primaryAction)
         ToolbarItem(placement: .primaryAction) { BeforeButton(editor: editor) }
+        ToolbarItem(placement: .primaryAction) { ViewMenu(editor: editor) }
         ToolbarItem(placement: .primaryAction) { ExportButton(photos: editor.photo.map { [$0] } ?? []) }
     }
 }
