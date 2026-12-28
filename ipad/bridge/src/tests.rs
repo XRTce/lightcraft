@@ -272,3 +272,130 @@ fn freeing_memory_keeps_the_library_usable() {
     assert_eq!(lightcraft_engine::memory::budget(), budget);
     assert_eq!(core.loupe(id, 128, 128, false).unwrap().rgba, before.rgba);
 }
+
+/// `n` different photos in a new folder, as on a card.
+fn card(at: &std::path::Path, n: usize) -> Vec<std::path::PathBuf> {
+    std::fs::create_dir_all(at).unwrap();
+    let mut jpeg = std::fs::read(PHOTO).unwrap();
+    let end = jpeg.len();
+    let write = |i| {
+        jpeg.truncate(end);
+        jpeg.extend_from_slice(format!("{i}").as_bytes());
+        let path = at.join(format!("IMG_{i:04}.jpg"));
+        std::fs::write(&path, &jpeg).unwrap();
+        path
+    };
+    (0..n).map(write).collect()
+}
+
+/// Runs `then` once, after the first batch of an import is in the library.
+struct AfterFirstBatch<F: Fn() + Send + Sync>(F, AtomicBool);
+
+impl<F: Fn() + Send + Sync> ChangeListener for AfterFirstBatch<F> {
+    fn changed(&self, changes: Changes) {
+        if changes.grid && !self.1.swap(true, Ordering::Relaxed) {
+            (self.0)();
+        }
+    }
+    fn activity_changed(&self) {}
+}
+
+fn import(core: &Core, card: &std::path::Path) -> super::ImportSummary {
+    core.import_photos(json!({"paths": [card], "mode": "copy"}).to_string(), None).unwrap()
+}
+
+#[test]
+fn a_card_pulled_out_mid_import_leaves_the_finished_photos_and_a_second_run_completes() {
+    let dir = tempfile::tempdir().unwrap();
+    let (slot, pocket) = (dir.path().join("card"), dir.path().join("pocket"));
+    let files = card(&slot, 40);
+    let core = Core::open(dir.path().join("Library").to_string_lossy().into_owned()).unwrap();
+    let (from, to) = (slot.clone(), pocket.clone());
+    core.listen(Arc::new(AfterFirstBatch(move || std::fs::rename(&from, &to).unwrap(), AtomicBool::new(false))));
+
+    let first = import(&core, &slot);
+    assert!(!first.imported.is_empty() && !first.failed.is_empty(), "{first:?}");
+    assert_eq!(first.imported.len() + first.failed.len(), files.len(), "every file is accounted for");
+    assert_eq!(core.grid().len(), first.imported.len());
+    for p in paths(&core) {
+        assert!(p.exists(), "{p:?}");
+    }
+
+    std::fs::rename(&pocket, &slot).unwrap();
+    let second = import(&core, &slot);
+    assert_eq!(second.imported.len(), first.failed.len());
+    assert_eq!(second.duplicates as usize, first.imported.len());
+    assert_eq!(core.grid().len(), files.len());
+}
+
+#[test]
+fn an_import_leaves_the_app_usable_and_edits_made_meanwhile_keep_their_undo() {
+    let dir = tempfile::tempdir().unwrap();
+    card(&dir.path().join("card"), 40);
+    let core = Core::open(dir.path().join("Library").to_string_lossy().into_owned()).unwrap();
+    let other = core.clone();
+    core.listen(Arc::new(AfterFirstBatch(
+        move || {
+            assert!(matches!(other.import_photos(json!({"paths": ["/x"]}).to_string(), None), Err(CoreError::Command(_))), "one at a time");
+            run(&other, "library.select", json!({"ids": [other.grid()[0].id]}));
+            other.set_control("light.exposure".into(), 1.0).unwrap();
+        },
+        AtomicBool::new(false),
+    )));
+    import(&core, &dir.path().join("card"));
+    assert_eq!(core.grid().len(), 40);
+    let exposure = || core.develop().unwrap().controls.into_iter().find(|c| c.id == "light.exposure").unwrap().value;
+    assert!(exposure() > 0.5, "the selection and the edit stayed");
+    while exposure() > 0.5 {
+        run(&core, "edit.undo", Value::Null);
+    }
+    assert!(!core.grid().is_empty(), "undoing the edit does not take the whole import with it");
+}
+
+#[test]
+fn a_cancelled_import_keeps_what_it_has_as_one_undo_step() {
+    let dir = tempfile::tempdir().unwrap();
+    card(&dir.path().join("card"), 40);
+    let core = Core::open(dir.path().join("Library").to_string_lossy().into_owned()).unwrap();
+    let other = core.clone();
+    let cancel = move || assert!(other.cancel_task(other.tasks().iter().find(|t| t.kind == "import").unwrap().id));
+    core.listen(Arc::new(AfterFirstBatch(cancel, AtomicBool::new(false))));
+    let summary = import(&core, &dir.path().join("card"));
+    assert!(summary.cancelled && !summary.imported.is_empty() && summary.imported.len() < 40, "{summary:?}");
+    assert!(core.tasks().iter().all(|t| t.kind != "import"));
+    run(&core, "edit.undo", Value::Null);
+    assert!(core.grid().is_empty());
+}
+
+#[test]
+fn a_review_shows_pictures_and_tells_new_photos_from_known_ones() {
+    let dir = tempfile::tempdir().unwrap();
+    let slot = dir.path().join("card");
+    let files = card(&slot, 3);
+    let core = Core::open(dir.path().join("Library").to_string_lossy().into_owned()).unwrap();
+    core.import_photos(json!({"paths": [files[0]], "mode": "copy"}).to_string(), None).unwrap();
+    std::fs::write(slot.join("broken.jpg"), b"not a photo").unwrap();
+
+    let review = core.review_import(vec![slot.to_string_lossy().into_owned()]).unwrap();
+    let state = |name: &str| review.candidates().into_iter().find(|c| c.name.starts_with(name)).unwrap().state;
+    assert!(matches!(state("IMG_0000"), super::CandidateState::Duplicate { existing: Some(_) }));
+    assert_eq!(state("IMG_0001"), super::CandidateState::New);
+    assert!(matches!(state("broken"), super::CandidateState::Unreadable { .. }));
+    let new = review.candidates().iter().position(|c| c.state == super::CandidateState::New).unwrap();
+    assert!(core.candidate_thumbnail(&review, new as u32, 200).unwrap().width > 0);
+    assert!(matches!(core.candidate_thumbnail(&review, 99, 200), Err(CoreError::NoPhoto(_))));
+
+    let summary = core.import_photos(json!({"paths": [slot], "mode": "copy"}).to_string(), Some(review)).unwrap();
+    assert_eq!((summary.imported.len(), summary.duplicates, summary.failed.len()), (2, 1, 1), "{summary:?}");
+}
+
+#[test]
+fn copies_that_cannot_be_written_are_reported_and_add_no_photo() {
+    let dir = tempfile::tempdir().unwrap();
+    card(&dir.path().join("card"), 2);
+    let core = Core::open(dir.path().join("Library").to_string_lossy().into_owned()).unwrap();
+    std::fs::write(dir.path().join("Library/Originals"), b"in the way").unwrap();
+    let summary = import(&core, &dir.path().join("card"));
+    assert!(summary.imported.is_empty() && core.grid().is_empty(), "{summary:?}");
+    assert!(summary.stopped.is_some() || summary.failed.iter().all(|f| !f.reason.is_empty()) && summary.failed.len() == 2, "{summary:?}");
+}

@@ -12,11 +12,13 @@ use serde_json::{Value, json};
 
 mod changes;
 mod develop;
+mod import;
 mod library;
 mod tasks;
 
 pub use changes::{ChangeListener, Changes};
 pub use develop::{Develop, DevelopControl, EditHistory, SliderTrack};
+pub use import::{Candidate, CandidateState, ImportFailure, ImportReview, ImportSummary};
 pub use library::set_library_aside;
 pub use tasks::{BackgroundTask, Pace, TaskUnit};
 
