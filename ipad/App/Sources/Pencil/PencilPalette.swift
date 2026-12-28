@@ -39,10 +39,10 @@ struct PencilPalette<Extras: View>: View {
                 }
                 SizeSlider(size: $brush.size, onDrag: preview.hold)
                 ValueSlider(
-                    title: String(localized: "Feather"), value: brush.feather, range: 0...100, neutral: 50, onChange: { brush.feather = $0 }, onDrag: preview.hold)
+                    title: String(localized: "Feather"), value: brush.feather, range: 0...100, neutral: 50, fillsFromStart: true, onChange: { brush.feather = $0 }, onDrag: preview.hold)
                 if erases != nil {
                     ValueSlider(
-                        title: String(localized: "Flow"), value: brush.flow, range: 0...100, neutral: 100, onChange: { brush.flow = $0 }, onDrag: preview.hold)
+                        title: String(localized: "Flow"), value: brush.flow, range: 0...100, neutral: 100, fillsFromStart: true, onChange: { brush.flow = $0 }, onDrag: preview.hold)
                 }
                 extras().frame(minHeight: Design.row)
             }
