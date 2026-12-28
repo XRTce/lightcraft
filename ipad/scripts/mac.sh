@@ -13,9 +13,24 @@ xcodebuild -version >/dev/null 2>&1 || {
 command -v brew >/dev/null || { echo "Install Homebrew first: https://brew.sh" >&2; exit 1; }
 command -v xcodegen >/dev/null || brew install xcodegen
 [ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
-command -v rustup >/dev/null || { brew install rustup; export PATH="$(brew --prefix rustup)/bin:$PATH"; }
+export PATH="$PATH:$(brew --prefix)/opt/rustup/bin" # Homebrew does not link it
+command -v rustup >/dev/null || brew install rustup
 rustup toolchain list | grep -q '^stable' || rustup toolchain install stable --profile minimal
 export RUSTUP_TOOLCHAIN=stable
+
+# Keep the whole output; when something fails, put the part worth sending on the clipboard.
+mkdir -p build
+log=build/mac.log
+exec > >(tee "$log") 2>&1
+report() {
+  status=$?
+  [ $status = 0 ] && return
+  set +e
+  sleep 1 # let tee finish
+  { grep -E 'error(\[E[0-9]+\])?:|Testing failed|TEST FAILED' "$log" | sort -u | head -40; grep -Ev '^(Failed frontend|/Applications/)' "$log" | tail -15 | cut -c1-3000; } | pbcopy
+  echo "The errors are on your clipboard. Everything: ipad/$log"
+}
+trap report EXIT
 
 case $what in
   test)
