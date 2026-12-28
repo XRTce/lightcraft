@@ -55,11 +55,13 @@ final class PhotoCell: UICollectionViewCell {
         let bounds = contentView.bounds
         picture.frame = bounds
         problem.frame = bounds
-        let size = marks.sizeThatFits(bounds.size)
-        marks.frame = CGRect(x: 6, y: bounds.maxY - size.height - 6, width: min(size.width, bounds.width - 12), height: size.height)
+        if let contents { marks.show(contents, in: bounds.width) }
+        let (size, gap) = (marks.sizeThatFits(bounds.size), marks.gap)
+        marks.frame = CGRect(x: gap, y: bounds.maxY - size.height - gap, width: min(size.width, bounds.width - 2 * gap), height: size.height)
         stack.frame = CGRect(x: bounds.maxX - 44, y: 0, width: 44, height: 44)
         let mark = check.intrinsicContentSize
-        check.frame = CGRect(x: bounds.maxX - mark.width - 6, y: bounds.maxY - mark.height - 6, width: mark.width, height: mark.height)
+        // (at the top: the marks are at the bottom, and in a narrow photo they take its whole width)
+        check.frame = CGRect(x: 6, y: 6, width: mark.width, height: mark.height)
     }
 
     /// `onStack`: open or close the photo's stack.
@@ -72,7 +74,6 @@ final class PhotoCell: UICollectionViewCell {
                 picture.image = Thumbnails.shared.last(contents.photo.id)
                 problem.isHidden = true
             }
-            marks.show(contents)
             stack.isHidden = !contents.isStacked
             picture.alpha = contents.photo.flag == .reject ? 0.35 : 1
             describe()
@@ -164,19 +165,32 @@ private final class MarksLabel: UILabel {
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not in a storyboard") }
 
-    func show(_ contents: PhotoCell.Contents) {
+    /// Around it and in it; less where there is little room.
+    private(set) var gap = 6.0
+
+    /// Where a star for each does not fit, as in the filmstrip, one star and a number say the rating.
+    func show(_ contents: PhotoCell.Contents, in width: Double) {
+        gap = 6
+        show(contents, isShort: false)
+        guard !isHidden, sizeThatFits(.zero).width > width - 2 * gap else { return }
+        gap = 4
+        show(contents, isShort: true)
+    }
+
+    private func show(_ contents: PhotoCell.Contents, isShort: Bool) {
         let photo = contents.photo
         var symbols: [(String, UIColor)] = []
         if photo.flag == .pick { symbols.append(("flag.fill", .white)) }
         if photo.flag == .reject { symbols.append(("flag.slash.fill", .systemRed)) }
-        symbols += Array(repeating: ("star.fill", .white), count: Int(min(photo.rating, 5)))
+        let stars = Int(min(photo.rating, 5))
+        symbols += Array(repeating: ("star.fill", .white), count: isShort ? min(stars, 1) : stars)
         if let label = photo.label { symbols.append(("circle.fill", UIColor.label(label))) }
-        if photo.edited { symbols.append(("slider.horizontal.3", .white)) }
+        if photo.edited, !isShort { symbols.append(("slider.horizontal.3", .white)) }
         if photo.video { symbols.append(("video.fill", .white)) }
         if contents.isMissing { symbols.append(("questionmark.folder.fill", .systemYellow)) }
         isHidden = symbols.isEmpty
         guard !symbols.isEmpty else { return }
-        let key = symbols.map(\.0).joined() + (photo.label ?? "")
+        let key = symbols.map(\.0).joined() + (photo.label ?? "") + (isShort ? "\(stars)" : "")
         attributedText = Self.made[key] ?? {
             let text = NSMutableAttributedString()
             let size = UIImage.SymbolConfiguration(pointSize: 10, weight: .semibold)
@@ -184,6 +198,9 @@ private final class MarksLabel: UILabel {
                 guard let image = UIImage(systemName: name, withConfiguration: size)?.withTintColor(color, renderingMode: .alwaysOriginal) else { continue }
                 if text.length > 0 { text.append(NSAttributedString(string: "\u{2009}")) }
                 text.append(NSAttributedString(attachment: NSTextAttachment(image: image)))
+                if isShort, stars > 1, name == "star.fill" {
+                    text.append(NSAttributedString(string: "\(stars)", attributes: [.font: UIFont.systemFont(ofSize: 11, weight: .bold), .foregroundColor: UIColor.white]))
+                }
             }
             Self.made[key] = text
             return text
@@ -192,7 +209,7 @@ private final class MarksLabel: UILabel {
 
     override func sizeThatFits(_ size: CGSize) -> CGSize {
         let text = super.sizeThatFits(size)
-        return CGSize(width: text.width + 12, height: text.height + 6)
+        return CGSize(width: text.width + 2 * gap, height: text.height + 6)
     }
 }
 

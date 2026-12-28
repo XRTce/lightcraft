@@ -43,6 +43,8 @@ nonisolated struct LibraryFolder: Decodable, Identifiable, Equatable, Sendable {
     let own: Int
     /// `false`: only opens, as showing it would show other disks too.
     let selectable: Bool
+    /// `red`…
+    var label: String? = nil
     var id: String { path }
 }
 

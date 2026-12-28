@@ -7,6 +7,11 @@ nonisolated extension Call {
         if let rejectBelow { p["rejectBelow"] = JSON(rejectBelow) }
         return on(ids, "photo.analyze", p)
     }
+
+    // Look-alike shots, put right by hand:
+    static func makeBestOfBurst(_ ids: [UInt64]?) -> Call { on(ids, "photo.moveToBurst", ["index": 0]) }
+    static func newBurst(_ ids: [UInt64]?) -> Call { on(ids, "photo.moveToBurst", ["burst": "new"]) }
+    static func takeOutOfBurst(_ ids: [UInt64]?) -> Call { on(ids, "photo.moveToBurst", ["burst": .null]) }
 }
 
 nonisolated enum CullPlan {

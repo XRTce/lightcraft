@@ -3,9 +3,10 @@
 
 use std::path::{Path, PathBuf};
 
-use lightcraft_engine::catalog::{Op, Source};
+use lightcraft_engine::catalog::{Op, PhotoId, Source};
 use lightcraft_engine::cmd::crop_aspects::CropAspects;
-use lightcraft_engine::{EngineError, Session, memory};
+use lightcraft_engine::{EngineError, Selection, Session, memory};
+use serde_json::Value;
 
 use crate::CoreError;
 
@@ -51,6 +52,23 @@ pub(crate) fn save_aspects(s: &Session) -> Result<(), EngineError> {
     std::fs::write(&new, text)
         .and_then(|()| std::fs::rename(&new, &file))
         .map_err(|e| EngineError::Other(format!("can't write {}: {e}", file.display())))
+}
+
+/// Run a command. One that names its photos works on those, also while no photo is selected: many of the engine's commands
+/// refuse to start without a selection, whatever photos they were given.
+pub(crate) fn execute(s: &mut Session, command: &str, params: &Value) -> Result<Value, EngineError> {
+    let named: Vec<PhotoId> = params["ids"].as_array().into_iter().flatten().filter_map(Value::as_u64).map(PhotoId).collect();
+    if named.is_empty() || s.selection != Selection::default() || command == "library.select" {
+        return s.execute(command, params);
+    }
+    let lent = Selection { active: named.first().copied(), ids: named };
+    s.selection = lent.clone();
+    let result = s.execute(command, params);
+    // (a command that chose photos itself keeps its choice)
+    if s.selection == lent {
+        s.selection = Selection::default();
+    }
+    result
 }
 
 fn failed(e: EngineError) -> CoreError {
