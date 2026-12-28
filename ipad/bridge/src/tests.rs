@@ -402,6 +402,9 @@ fn copies_that_cannot_be_written_are_reported_and_add_no_photo() {
 
 /// A library with `n` photos imported from a card.
 pub(crate) fn library_of(dir: &std::path::Path, n: usize) -> Arc<Core> {
+    // (the processor and the GPU round differently: a picture made before the GPU is ready is not the one made after)
+    lightcraft_engine::gpu::warm_up();
+    lightcraft_engine::gpu::wait_warm_up(std::time::Duration::from_secs(60));
     let core = Core::open(dir.join("Library").to_string_lossy().into_owned()).unwrap();
     card(&dir.join("card"), n);
     assert_eq!(import(&core, &dir.join("card")).imported.len(), n);
