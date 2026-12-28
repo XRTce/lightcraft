@@ -75,7 +75,7 @@ struct FolderChooser: View {
                     Button("Move") { Task { await move() } }.disabled(chosen == nil || isMoving).accessibilityIdentifier("folder-move")
                 }
                 ToolbarItem(placement: .bottomBar) {
-                    Button("New Folder…", systemImage: "folder.badge.plus") { name = ""; naming = true }.labelStyle(.titleAndIcon)
+                    Button("New Folder…") { name = ""; naming = true }
                 }
             }
             .alert("New Folder", isPresented: $naming) {

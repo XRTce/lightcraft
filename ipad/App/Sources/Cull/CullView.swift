@@ -13,6 +13,7 @@ struct CullView: View {
     @State private var cull: CullModel
     @AppStorage("cull.advance") private var advance = true
     @AppStorage("cull.hint") private var showsHint = true
+    @FocusState private var hasKeys: Bool
     let onEdit: (UInt64) -> Void
 
     init(library: LibraryModel, photos: [UInt64], onEdit: @escaping (UInt64) -> Void) {
@@ -24,12 +25,18 @@ struct CullView: View {
         NavigationStack {
             GeometryReader { window in
                 VStack(spacing: 0) {
-                    photos
+                    photos.focusable(interactions: .edit).focusEffectDisabled().focused($hasKeys)
                     bar(isCompact: window.size.width < 520)
+                }
+                // (as shortcuts alone, the arrows often only moved the system's focus from button to button)
+                .onKeyPress(keys: [.leftArrow, .rightArrow], phases: [.down, .repeat]) { key in
+                    guard key.modifiers.isDisjoint(with: [.command, .option, .control, .shift]) else { return .ignored }
+                    cull.step(key.key == .rightArrow ? 1 : -1)
+                    return .handled
                 }
             }
             .background(Design.surround)
-            .overlay { if showsHint { CullHint { showsHint = false } } }
+            .overlay { if showsHint { CullHint { showsHint = false; hasKeys = true } } }
             .overlay(alignment: .top) { NoticeView() }
             .background { keys }
             .navigationTitle(title)
@@ -44,7 +51,7 @@ struct CullView: View {
         }
         .onChange(of: library.state.selection.active) { cull.follow() }
         .onChange(of: library.photos) { cull.follow() }
-        .onAppear { cull.start() }
+        .onAppear { cull.start(); hasKeys = !showsHint }
         .onDisappear { if cull.mode != .single { library.run(.select(cull.shown, active: cull.current)) } }
     }
 

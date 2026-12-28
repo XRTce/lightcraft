@@ -143,6 +143,7 @@ struct FilterPanel: View {
                 }
                 Spacer()
                 chip(String(localized: "No Label"), "circle", filter["unlabeled"].bool == true) { set(["unlabeled": JSON(filter["unlabeled"].bool != true)]) }
+                    .labelStyle(.titleOnly)
             }
         }
         .buttonStyle(.borderless)

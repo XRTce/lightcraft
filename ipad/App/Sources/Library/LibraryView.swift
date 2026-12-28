@@ -275,7 +275,7 @@ private struct SelectionBar: View {
                     .labelStyle(.iconOnly)
                     .frame(minWidth: Design.row, minHeight: Design.row)
                     .popover(isPresented: $adjusting) {
-                        QuickAdjustView().presentationBackgroundInteraction(.enabled).presentationDetents([.medium, .large])
+                        QuickAdjustView().presentationBackground(.regularMaterial).presentationBackgroundInteraction(.enabled).presentationDetents([.medium, .large])
                     }
                     .accessibilityIdentifier("quick-adjust")
                 Menu("Actions", systemImage: "ellipsis.circle") {
@@ -294,6 +294,8 @@ private struct SelectionBar: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 4)
+        // (over photos, glass alone is too clear to read on)
+        .background(.regularMaterial, in: .capsule)
         .glassEffect(in: .capsule)
         .padding(.horizontal, Design.margin)
         .padding(.bottom, 8)

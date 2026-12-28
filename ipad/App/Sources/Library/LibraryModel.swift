@@ -95,8 +95,10 @@ final class LibraryModel {
         guard folder == nil, wanted > 0 else { return }
         while true {
             let ids = try await engine.grid().map(\.id)
-            guard !ids.isEmpty, ids.count < wanted else { return }
+            guard let first = ids.first, ids.count < wanted else { return }
             try await engine.run(.virtualCopy(Array(ids.prefix(wanted - ids.count))))
+            // (new copies are selected, all of them)
+            try await engine.run(.select([first]))
         }
     }
 

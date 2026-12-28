@@ -8,7 +8,7 @@ final class LibraryScaleTests: XCTestCase {
         app.launchArguments = ["-demo", "-photos", "20000", "-grid.style", "justified", "-grid.size", "200"]
         app.launch()
         XCTAssertTrue(app.descendants(matching: .any)["photo-cell"].firstMatch.waitForExistence(timeout: 120))
-        XCTAssertTrue(app.staticTexts["20,000 photos"].firstMatch.waitForExistence(timeout: 120))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label LIKE '20?000 photos'")).firstMatch.waitForExistence(timeout: 120))
         let grid = app.collectionViews["photo-grid"]
         let options = XCTMeasureOptions()
         options.iterationCount = 3
@@ -35,9 +35,16 @@ final class LibraryScaleTests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["photo-cell"].firstMatch.waitForExistence(timeout: 60))
         app.buttons["cull"].firstMatch.tap()
         XCTAssertTrue(app.descendants(matching: .any)["cull-photo"].firstMatch.waitForExistence(timeout: 30))
+        // (slower than the engine's answers, and faster)
+        for place in 2...7 {
+            app.typeKey(.rightArrow, modifierFlags: [])
+            XCTAssertTrue(app.navigationBars["\(place) of 24"].waitForExistence(timeout: 10), "every key press goes one photo on: \(place)")
+        }
         let options = XCTMeasureOptions()
         options.iterationCount = 5
         let next = XCTOSSignpostMetric(subsystem: "io.github.xrtce.LightCraftPad", category: "culling", name: "NextPhoto")
         measure(metrics: [next], options: options) { app.typeKey(.rightArrow, modifierFlags: []) }
+        // (a first run comes before the five that are measured)
+        XCTAssertTrue(app.navigationBars["13 of 24"].waitForExistence(timeout: 10), "every key press goes one photo on")
     }
 }
