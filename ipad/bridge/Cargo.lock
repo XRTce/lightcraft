@@ -2979,6 +2979,8 @@ dependencies = [
  "lightcraft-immich",
  "lightcraft-merge",
  "lightcraft-preview",
+ "lightcraft-raster",
+ "lightcraft-slideshow",
  "serde",
  "serde_json",
  "tempfile",

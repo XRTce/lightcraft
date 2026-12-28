@@ -7,10 +7,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use lightcraft_engine::activity::{Cancel, TaskGuard};
 use lightcraft_engine::catalog::PhotoId;
 use lightcraft_engine::export::write_file;
+use lightcraft_engine::slide_template::SlideLook;
+use lightcraft_engine::slide_title::Title;
 use lightcraft_engine::{contact_sheet, guard, import, print, rename};
 use serde_json::{Value, json};
 
-use crate::{Core, CoreError, Pixels};
+use crate::{Core, CoreError, Part, Pixels};
 
 /// Enough to judge a page on screen.
 const PREVIEW_PPI: f32 = 96.0;
@@ -89,16 +91,62 @@ impl Core {
         write_file(&path, &document.bytes).map_err(CoreError::Command)
     }
 
-    /// Photo `id` as a slide of `width` by `height` pixels, with the library's slideshow layout and overlays.
-    pub fn slide(&self, id: u64, width: u32, height: u32) -> Result<Pixels, CoreError> {
-        let job = {
+    /// Photo `id` as a slide of `width` by `height` pixels, with the library's slideshow layout and overlays, or those
+    /// of `template` (`slideshow.templates.list`).
+    pub fn slide(&self, id: u64, width: u32, height: u32, template: Option<String>) -> Result<Slide, CoreError> {
+        let (width, height) = (width as usize, height as usize);
+        let (job, look) = {
             let mut s = self.lock();
-            let layout = s.slide_layout.clone();
-            s.slide_job_with(&layout, PhotoId(id), width as usize, height as usize, None, false).ok_or(CoreError::NoPhoto(id))?
+            let look = match template {
+                Some(id) => s.slide_template(&id).map_err(CoreError::Command)?.look.clone(),
+                None => SlideLook::of(&s),
+            };
+            let job = s.slide_job_look(&look.layout, &look.overlays, PhotoId(id), width, height, None, false).ok_or(CoreError::NoPhoto(id))?;
+            (job, look)
         };
         let result = job.run();
         self.lock().accept(&result);
+        let photo = result.slide_photo;
         let image = result.rendered.map_err(CoreError::Render)?.image;
-        Ok(Pixels { width: image.width as u32, height: image.height as u32, rgba: image.data.into_flattened() })
+        // (overlays are drawn into the slide and can cross the photo's edge: then all of it moves)
+        let moving = photo.filter(|[w, h]| *w > 0 && *h > 0 && !look.overlays.any()).map(|[w, h]| {
+            let v = lightcraft_slideshow::layout(&look.layout, w as f64 / h as f64, image.width, image.height).visible;
+            let (w, h) = (image.width as f64, image.height as f64);
+            Part { x: v.x0 / w, y: v.y0 / h, width: v.width() / w, height: v.height() / h }
+        });
+        let pixels = Pixels { width: image.width as u32, height: image.height as u32, rgba: image.data.into_flattened() };
+        Ok(Slide { pixels, moving: moving.unwrap_or(Part { x: 0.0, y: 0.0, width: 1.0, height: 1.0 }) })
     }
+
+    /// The screen before the first slide, or after the last one (`slideshow.titles`), also while it is off.
+    pub fn slide_title(&self, ending: bool, width: u32, height: u32) -> Pixels {
+        let compose = self.lock().title_compose(if ending { Title::Ending } else { Title::Intro }, width as usize, height as usize);
+        let image = compose.compose();
+        Pixels { width: image.width as u32, height: image.height as u32, rgba: image.data.into_flattened() }
+    }
+}
+
+/// A slide and what of it pan and zoom moves.
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct Slide {
+    pub pixels: Pixels,
+    pub moving: Part,
+}
+
+/// The windows of a photo pan and zoom begins and ends with.
+#[derive(Debug, Clone, Copy, uniffi::Record)]
+pub struct SlideMotion {
+    pub start: Part,
+    pub end: Part,
+}
+
+/// The way of a slide. The same `key` gives the same one; `amount` is `slideshow.playback`'s `panAndZoomAmount`.
+#[uniffi::export]
+pub fn slide_motion(key: u64, amount: f64) -> SlideMotion {
+    let motion = lightcraft_slideshow::Motion::new(key, amount);
+    let part = |view: lightcraft_slideshow::View| {
+        let (x0, y0, x1, y1) = view.window();
+        Part { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }
+    };
+    SlideMotion { start: part(motion.start), end: part(motion.end) }
 }

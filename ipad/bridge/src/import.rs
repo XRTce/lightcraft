@@ -104,8 +104,12 @@ pub struct ImportSummary {
     /// Files the library had already.
     pub duplicates: u64,
     pub failed: Vec<ImportFailure>,
-    /// Imported, but without the backup copy that was asked for, or (when moving) with the original left in place.
-    pub incomplete: Vec<ImportFailure>,
+    /// Second copies that were made and compared with their original.
+    pub backed_up: u64,
+    /// Imported, but without the second copy that was asked for.
+    pub no_backup: Vec<ImportFailure>,
+    /// Imported, but the original was not removed from the source as asked: its copies were not all proven good.
+    pub kept: Vec<ImportFailure>,
     pub cancelled: bool,
     /// Why the import ended before its last file.
     pub stopped: Option<String>,
@@ -120,8 +124,9 @@ impl ImportSummary {
         for f in report["failed"].as_array().into_iter().flatten() {
             self.failed.push(failure(&f[0], &f[1]));
         }
-        for f in ["kept", "backupFailed"].iter().flat_map(|k| report[*k].as_array().into_iter().flatten()) {
-            self.incomplete.push(failure(&f["path"], &f["reason"]));
+        self.backed_up += report["backups"].as_array().map_or(0, |b| b.len() as u64);
+        for (key, list) in [("backupFailed", &mut self.no_backup), ("kept", &mut self.kept)] {
+            list.extend(report[key].as_array().into_iter().flatten().map(|f| failure(&f["path"], &f["reason"])));
         }
     }
 }
@@ -258,7 +263,7 @@ impl Core {
             (cleanup.job(s), None)
         });
         if let Some(clean) = clean {
-            summary.incomplete.extend(clean().into_iter().map(|(path, reason)| ImportFailure { path, reason }));
+            summary.kept.extend(clean().into_iter().map(|(path, reason)| ImportFailure { path, reason }));
         }
         Ok(summary)
     }
