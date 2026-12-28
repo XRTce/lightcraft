@@ -143,7 +143,7 @@ fn half(v: f32) -> u16 {
         ((((exponent as u32) << 23 | mantissa) + 0x1000) >> 13).min(0x7bff) as u16
     } else if exponent > -11 {
         let shift = (14 - exponent) as u32;
-        ((mantissa | 0x80_0000) + (1 << (shift - 1)) >> shift) as u16
+        (((mantissa | 0x80_0000) + (1 << (shift - 1))) >> shift) as u16
     } else {
         0
     }
@@ -239,7 +239,8 @@ mod tests {
 
     #[test]
     fn half_floats_are_the_nearest() {
-        for (v, h) in [(0.0, 0), (1.0, 0x3c00), (0.5, 0x3800), (2.0, 0x4000), (65504.0, 0x7bff), (1e9, 0x7bff), (6.0e-8, 1), (-1.0, 0), (f32::NAN, 0)] {
+        for (v, h) in [(0.0, 0), (1.0, 0x3c00), (0.5, 0x3800), (2.0, 0x4000), (65504.0, 0x7bff), (1e9, 0x7bff), (6.0e-8, 1), (-1.0, 0), (f32::NAN, 0)]
+        {
             assert_eq!(half(v), h, "{v}");
         }
         let mut last = 0;

@@ -177,7 +177,11 @@ impl Core {
         // (a failed command can have changed something before it failed)
         self.change(|s| {
             let done = s.execute(command, params);
-            let kept = if command.starts_with("crop.customAspect.") || command.starts_with("crop.builtinAspect.") { library::save_aspects(s) } else { Ok(()) };
+            let kept = if command.starts_with("crop.customAspect.") || command.starts_with("crop.builtinAspect.") {
+                library::save_aspects(s)
+            } else {
+                Ok(())
+            };
             (done.and_then(|v| kept.map(|()| v)), None)
         })
         .map_err(|e| CoreError::Command(e.to_string()))

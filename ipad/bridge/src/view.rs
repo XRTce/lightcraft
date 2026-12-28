@@ -175,7 +175,8 @@ impl Core {
         let mut real = None;
         let (job, hdr) = {
             let mut s = self.lock();
-            let hdr = hdr && !request.before && matches!(request.overlay, Overlay::None) && s.catalog.photo(id).is_some_and(|p| p.develop.hdr.enabled);
+            let hdr =
+                hdr && !request.before && matches!(request.overlay, Overlay::None) && s.catalog.photo(id).is_some_and(|p| p.develop.hdr.enabled);
             let job = if request.before || request.part.is_some() {
                 let (w, h) = frame(&s, id, request.cropped, PhotoSpace::Image).ok_or_else(missing)?.fit(w, h);
                 let window = match request.part {
