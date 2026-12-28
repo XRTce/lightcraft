@@ -25,6 +25,8 @@ lightcraft-film = { path = "../../crates/film" }
 lightcraft-geom = { path = "../../crates/geom" }
 # the engine's content hash
 lightcraft-preview = { path = "../../crates/preview" }
+# the histogram of an HDR picture
+lightcraft-raster = { path = "../../crates/raster" }
 # HEIC is what iPads and iPhones write
 lightcraft-codecs = { path = "../../crates/codecs", features = ["heif"] }
 # the client alone: the engine's own list of servers keeps API keys in a file

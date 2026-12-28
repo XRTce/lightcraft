@@ -376,7 +376,7 @@ fn a_found_subject_is_a_mask_every_render_uses_and_one_undo_step() {
     let values = (0..64 * 32).map(|i| if i % 64 < 32 { 255 } else { 0 }).collect();
     let found = super::Coverage { width: 64, height: 32, values };
     for (kind, inside) in [(super::FoundKind::Subject, true), (super::FoundKind::Background, false)] {
-        core.add_found_mask(id, kind, "Found".into(), found.clone()).unwrap();
+        core.add_found_mask(id, kind, None, None, "Found".into(), found.clone()).unwrap();
         // the same settings in another session, as the desktop reads them
         let develop = run(&core, "develop.get", json!({}));
         let mask = develop["masks"][0].clone();
@@ -404,7 +404,58 @@ fn a_found_subject_is_a_mask_every_render_uses_and_one_undo_step() {
         assert_eq!(run(&core, "develop.get", json!({}))["masks"].as_array().map_or(0, Vec::len), 0);
     }
     let nothing = super::Coverage { width: 2, height: 2, values: vec![0; 4] };
-    assert!(core.add_found_mask(id, super::FoundKind::People, "Found".into(), nothing).is_err());
+    assert!(core.add_found_mask(id, super::FoundKind::People, None, None, "Found".into(), nothing).is_err());
+
+    // Taken from a mask over everything, only the rest is left.
+    run(&core, "mask.add", json!({"kind": "luminanceRange", "lo": 0.0, "hi": 1.0}));
+    core.add_found_mask(id, super::FoundKind::Background, Some("intersect".into()), None, String::new(), found).unwrap();
+    let mask = run(&core, "develop.get", json!({}))["masks"][0].clone();
+    assert_eq!((&mask["components"][1]["op"], &mask["components"][1]["invert"]), (&json!("intersect"), &json!(true)));
+    run(&core, "edit.undo", json!({}));
+    assert_eq!(run(&core, "develop.get", json!({}))["masks"][0]["components"].as_array().unwrap().len(), 1);
+}
+
+/// Every kind of mask the app makes, exported by the app and by the engine alone as `lightcraft-cli` runs it: the same file.
+#[test]
+fn masks_made_here_render_the_same_in_the_desktop_app() {
+    let dir = tempfile::tempdir().unwrap();
+    let card_dir = dir.path().join("card");
+    std::fs::create_dir_all(&card_dir).unwrap();
+    let file = card(&card_dir, 1).remove(0);
+    let import = json!({"paths": [text(&file)], "mode": "add"});
+    let options = json!({"format": "png", "longEdge": 200});
+    let export = |core: &Core, id: u64, name: &str| {
+        let to = dir.path().join(name);
+        std::fs::create_dir_all(&to).unwrap();
+        let summary = core.export_photos(vec![id], options.to_string(), text(&to)).unwrap();
+        std::fs::read(&summary.files[0]).unwrap()
+    };
+
+    let core = open(&dir.path().join("ipad"));
+    let id = run(&core, "library.import", import.clone())["imported"][0].as_u64().unwrap();
+    run(&core, "library.select", json!({"ids": [id]}));
+    let plain = export(&core, id, "plain");
+    let values = (0..64 * 32).map(|i| if i % 64 < 20 { 255 } else { 0 }).collect();
+    core.add_found_mask(id, super::FoundKind::Subject, None, None, "Subject".into(), super::Coverage { width: 64, height: 32, values }).unwrap();
+    run(&core, "mask.adjust", json!({"values": {"exposure": 2.0}}));
+    let subject = export(&core, id, "subject");
+    assert!(subject != plain);
+    run(&core, "mask.add", json!({"kind": "linear", "start": [0.5, 0.2], "end": [0.5, 0.8]}));
+    run(&core, "mask.adjust", json!({"values": {"saturation": -80.0}}));
+    run(&core, "mask.brushStroke", json!({"points": [[0.2, 0.2], [0.7, 0.6]], "size": 0.1, "feather": 60, "flow": 100, "density": 100}));
+    let here = export(&core, id, "here");
+    let masks = run(&core, "develop.get", json!({}))["masks"].clone();
+
+    let mut desktop = lightcraft_engine::Session::new().with_fs();
+    let id = desktop.execute("library.import", &import).unwrap()["imported"][0].as_u64().unwrap();
+    let photo = lightcraft_engine::catalog::PhotoId(id);
+    desktop.execute("library.select", &json!({"ids": [id]})).unwrap();
+    let mut settings = desktop.catalog.photo(photo).unwrap().develop.clone();
+    Arc::make_mut(&mut settings).masks = serde_json::from_value(masks).unwrap();
+    desktop.commit("Masks", lightcraft_engine::catalog::Op::SetDevelop { id: photo, settings, label: "Masks".into(), edited: None }).unwrap();
+    let options = lightcraft_engine::export::ExportOptions::from_params(&options).unwrap();
+    let there = lightcraft_engine::export::export_photo(&mut desktop, photo, &options, 1).unwrap();
+    assert!(here == there.bytes && here != subject);
 }
 
 const SERVER_KEY: &str = "not-for-the-library";

@@ -7,10 +7,12 @@ use lightcraft_engine::memory;
 use lightcraft_engine::segment::SUBJECT_PROMPT;
 use serde_json::json;
 
-use crate::{Core, CoreError, Pixels};
+use crate::{Core, CoreError, Pixels, Position};
 
 /// Finer than what Vision finds, half the most the engine takes.
 const SIDE: usize = 512;
+/// How the engine is asked for people.
+const PEOPLE: &str = "person";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
 pub enum FoundKind {
@@ -18,6 +20,8 @@ pub enum FoundKind {
     /// Everything but the subject.
     Background,
     People,
+    /// What was tapped.
+    Object,
 }
 
 /// How much of each pixel is selected, 0 to 255, row by row from the top left corner of [`Core::mask_source`]'s picture.
@@ -70,8 +74,17 @@ impl Core {
         self.finish(memory::in_background(|| job.run()))
     }
 
-    /// Add a mask over what was found in the selected photo. One undo step.
-    pub fn add_found_mask(&self, photo: u64, kind: FoundKind, name: String, found: Coverage) -> Result<(), CoreError> {
+    /// Add a mask over what was found in the selected photo, or with `op` (`add`, `subtract`, `intersect`) a part of the
+    /// selected mask. `at`: where an object was tapped, on [`Core::mask_source`]'s picture. One undo step.
+    pub fn add_found_mask(
+        &self,
+        photo: u64,
+        kind: FoundKind,
+        op: Option<String>,
+        at: Option<Position>,
+        name: String,
+        found: Coverage,
+    ) -> Result<(), CoreError> {
         if found.width == 0 || found.height == 0 || found.values.len() != found.width as usize * found.height as usize {
             return Err(CoreError::Command("The selection has the wrong size.".into()));
         }
@@ -80,18 +93,38 @@ impl Core {
             return Err(CoreError::Command("Nothing was found in this photo.".into()));
         }
         let seg = SegMask::from_logits(SIDE, &logits(&found));
-        let text = if kind == FoundKind::People { "person" } else { SUBJECT_PROMPT };
+        let mut mask = match kind {
+            FoundKind::Object => {
+                let p = at.unwrap_or(Position { x: 0.5, y: 0.5 });
+                json!({"kind": "object", "points": [[p.x, p.y]], "seg": seg})
+            }
+            FoundKind::People => json!({"kind": "prompt", "text": PEOPLE, "seg": seg}),
+            FoundKind::Subject | FoundKind::Background => json!({"kind": "prompt", "text": SUBJECT_PROMPT, "seg": seg}),
+        };
+        let inverted = kind == FoundKind::Background;
         self.change(|s| {
             // (the person can have gone on to another photo while Vision was looking)
             if s.active() != Some(PhotoId(photo)) {
                 return (Err(CoreError::Command("Another photo is open now, so no mask was added.".into())), None);
             }
-            let added = s.execute("mask.add", &json!({"kind": "prompt", "text": text, "seg": seg, "name": name}));
-            let done = added.and_then(|_| if kind == FoundKind::Background { s.execute("mask.invert", &json!({})) } else { Ok(json!(null)) });
-            if done.is_ok() && kind == FoundKind::Background {
-                s.merge_undo(2, "Add Mask");
-            }
-            (done.map(|_| ()).map_err(|e| CoreError::Command(e.to_string())), None)
+            let done = if let Some(op) = op {
+                mask["op"] = json!(op);
+                mask["invert"] = json!(inverted);
+                s.execute("mask.addComponent", &mask)
+            } else {
+                mask["name"] = json!(name);
+                let added = s.execute("mask.add", &mask);
+                if inverted && added.is_ok() {
+                    let done = s.execute("mask.component", &json!({"component": 0, "action": "invert"}));
+                    if done.is_ok() {
+                        s.merge_undo(2, "Add Mask");
+                    }
+                    done
+                } else {
+                    added
+                }
+            };
+            (done.map(drop).map_err(|e| CoreError::Command(e.to_string())), None)
         })
     }
 }

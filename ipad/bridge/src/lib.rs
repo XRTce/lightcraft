@@ -25,6 +25,7 @@ mod people;
 mod segment;
 mod server;
 mod storage;
+mod surface;
 mod tasks;
 mod view;
 
@@ -42,6 +43,7 @@ pub use people::Person;
 pub use segment::{Coverage, FoundKind};
 pub use server::{PhotoServer, ServerAlbum, ServerError, ServerPage, ServerPhoto};
 pub use storage::DrivePhoto;
+pub use surface::{Frame, FrameSource, ViewFrame};
 pub use tasks::{BackgroundTask, Pace, TaskUnit};
 pub use view::{Overlay, Part, PhotoMap, PhotoSpace, Position, RenderedView, ViewRequest};
 
@@ -135,6 +137,7 @@ struct Watch {
 
 impl Core {
     fn new(session: Session) -> Arc<Self> {
+        surface::offer_device();
         Arc::new(Self { session: Mutex::new(session), watch: Mutex::new(None) })
     }
 
