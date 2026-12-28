@@ -109,6 +109,78 @@ final class LibraryActionsTests: XCTestCase {
     }
 
     @MainActor
+    private func selected(_ app: XCUIApplication) -> Int {
+        app.collectionViews["photo-grid"].cells.matching(NSPredicate(format: "selected == YES")).count
+    }
+
+    /// Hold, then move: everything passed is chosen, also when the menu was open already.
+    @MainActor
+    func testHoldAndDragSelectsARange() {
+        let app = launch()
+        let cells = app.collectionViews["photo-grid"].cells
+        for hold in [0.45, 1.3] {
+            cells.element(boundBy: 1).press(forDuration: hold, thenDragTo: cells.element(boundBy: 5), withVelocity: .slow, thenHoldForDuration: 0.5)
+            XCTAssertTrue(app.staticTexts["5 Selected"].firstMatch.waitForExistence(timeout: 10), "after a hold of \(hold) s")
+            XCTAssertEqual(selected(app), 5)
+            XCTAssertFalse(app.buttons["Color Label"].exists, "no menu")
+            keep("sweep-\(hold)")
+            app.buttons["select"].firstMatch.tap()
+            XCTAssertTrue(app.staticTexts["5 Selected"].firstMatch.waitForNonExistence(timeout: 10))
+        }
+    }
+
+    /// What was chosen stays, and a drag from a chosen photo takes it out.
+    @MainActor
+    func testDragsWhileSelecting() {
+        let app = launch()
+        app.buttons["select"].firstMatch.tap()
+        let cells = app.collectionViews["photo-grid"].cells
+        cells.element(boundBy: 0).tap()
+        XCTAssertTrue(app.staticTexts["1 Selected"].firstMatch.waitForExistence(timeout: 10))
+        cells.element(boundBy: 2).press(forDuration: 0.6, thenDragTo: cells.element(boundBy: 4), withVelocity: .slow, thenHoldForDuration: 0.3)
+        XCTAssertTrue(app.staticTexts["4 Selected"].firstMatch.waitForExistence(timeout: 10))
+        cells.element(boundBy: 0).press(forDuration: 0.05, thenDragTo: cells.element(boundBy: 1), withVelocity: .slow, thenHoldForDuration: 0.3)
+        XCTAssertTrue(app.staticTexts["3 Selected"].firstMatch.waitForExistence(timeout: 10))
+    }
+
+    /// At the lower edge the grid moves on under the finger.
+    @MainActor
+    func testSweepScrollsAtTheEdge() {
+        let app = launch(["-photos", "400"])
+        XCTAssertTrue(app.staticTexts["400 photos"].firstMatch.waitForExistence(timeout: 60))
+        let grid = app.collectionViews["photo-grid"]
+        let onScreen = grid.cells.count
+        grid.cells.element(boundBy: 1).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(
+            forDuration: 0.6, thenDragTo: grid.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.97)), withVelocity: .default, thenHoldForDuration: 3)
+        let title = app.staticTexts.matching(NSPredicate(format: "label MATCHES '[0-9]+ Selected'")).firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 10))
+        XCTAssertGreaterThan(Int(title.label.prefix { $0.isNumber }) ?? 0, onScreen + 10)
+        keep("sweep-scrolled")
+    }
+
+    @MainActor
+    func testChosenPhotosGoIntoAnAlbum() {
+        let app = launch()
+        if !app.buttons["add-album"].firstMatch.exists { app.buttons["Show Sidebar"].firstMatch.tap() }
+        app.buttons["add-album"].firstMatch.tap()
+        app.buttons["New Album"].firstMatch.tap()
+        let name = app.alerts.textFields.firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        name.typeText("Swept")
+        app.buttons["OK"].firstMatch.tap()
+        let album = app.descendants(matching: .any)["album-Swept"].firstMatch
+        XCTAssertTrue(album.waitForExistence(timeout: 10))
+        app.buttons["select"].firstMatch.tap()
+        let cells = app.collectionViews["photo-grid"].cells
+        cells.element(boundBy: 1).tap()
+        cells.element(boundBy: 2).tap()
+        XCTAssertTrue(app.staticTexts["2 Selected"].firstMatch.waitForExistence(timeout: 10))
+        cells.element(boundBy: 2).press(forDuration: 1, thenDragTo: album)
+        let filled = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'album-Swept' AND (label CONTAINS '2' OR value CONTAINS '2')"))
+        XCTAssertTrue(filled.firstMatch.waitForExistence(timeout: 10), "both photos are in the album: \(album.debugDescription)")
+    }
+
+    @MainActor
     func testDeletedAlbumComesBackWithUndo() {
         let app = launch()
         if !app.buttons["add-album"].firstMatch.exists { app.buttons["Show Sidebar"].firstMatch.tap() }

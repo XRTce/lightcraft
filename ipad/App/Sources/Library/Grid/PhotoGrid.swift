@@ -41,7 +41,7 @@ struct PhotoGrid: UIViewControllerRepresentable {
 }
 
 final class PhotoGridController: UICollectionViewController, UICollectionViewDataSourcePrefetching, UICollectionViewDragDelegate,
-    UICollectionViewDropDelegate {
+    UICollectionViewDropDelegate, UIGestureRecognizerDelegate {
     private let library: LibraryModel
     private let layout = PhotoLayout()
     private var grid: PhotoGrid?
@@ -73,6 +73,14 @@ final class PhotoGridController: UICollectionViewController, UICollectionViewDat
         collectionView.dragInteractionEnabled = true
         collectionView.accessibilityIdentifier = "photo-grid"
         collectionView.addGestureRecognizer(UIPinchGestureRecognizer(target: self, action: #selector(pinched)))
+        let hold = HoldGesture()
+        hold.cancelsTouchesInView = false
+        hold.delegate = self
+        hold.onHold = { [weak self] in self?.startsHold() ?? false }
+        hold.onMove = { [weak self] in self?.holdMoved() }
+        hold.onEnd = { [weak self] in self?.holdEnded() }
+        collectionView.addGestureRecognizer(hold)
+        self.hold = hold
 
         let cell = UICollectionView.CellRegistration<PhotoCell, UInt64> { [weak self] cell, _, id in self?.fill(cell, with: id) }
         let header = UICollectionView.SupplementaryRegistration<PhotoHeader>(elementKind: PhotoLayout.header) { [weak self] view, _, path in
@@ -157,6 +165,7 @@ final class PhotoGridController: UICollectionViewController, UICollectionViewDat
         } else {
             source?.applySnapshotUsingReloadData(snapshot)
         }
+        restartSweep()
     }
 
     private func aspect(_ photo: GridPhoto) -> Double {
@@ -224,6 +233,7 @@ final class PhotoGridController: UICollectionViewController, UICollectionViewDat
 
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
+        endSweep()
         grid?.onCovered()
         rest()
     }
@@ -315,10 +325,11 @@ final class PhotoGridController: UICollectionViewController, UICollectionViewDat
     /// Sent to the engine and not yet seen in its answers: older answers must not undo a tap.
     private var awaited: Set<UInt64>?
     private var sending: Task<Void, Never>?
+    private var settling: Task<Void, Never>?
     private var lastTouched: UInt64?
 
     private func showSelection(_ selection: LibraryState.Selection) {
-        guard let grid, sending == nil else { return }
+        guard let grid, sending == nil, settling == nil, !isSweeping else { return }
         let engineIDs = Set(selection.ids)
         if let awaited, awaited != engineIDs { return }
         awaited = nil
@@ -334,8 +345,22 @@ final class PhotoGridController: UICollectionViewController, UICollectionViewDat
 
     private func selectionChanged(_ touched: UInt64?) {
         lastTouched = touched ?? lastTouched
+        settling?.cancel()
+        settling = nil
+        if isSweeping {
+            // (a finger on its way passes many photos: the engine hears of them when it rests)
+            settling = Task {
+                guard (try? await Task.sleep(for: .milliseconds(150))) != nil else { return }
+                settling = nil
+                sendSelection()
+            }
+        } else {
+            sendSelection()
+        }
+    }
+
+    private func sendSelection() {
         guard sending == nil else { return }
-        // (a drag over many photos calls this for each of them: the engine hears of it a few times a second)
         sending = Task {
             try? await Task.sleep(for: .milliseconds(60))
             let ids = (collectionView.indexPathsForSelectedItems ?? []).sorted().compactMap { source?.itemIdentifier(for: $0) }
@@ -391,18 +416,153 @@ final class PhotoGridController: UICollectionViewController, UICollectionViewDat
         return collectionView.cellForItem(at: path)
     }
 
-    override func collectionView(_ collectionView: UICollectionView, shouldBeginMultipleSelectionInteractionAt indexPath: IndexPath) -> Bool { true }
+    // MARK: Choosing with a moving finger
+
+    private var hold: HoldGesture?
+    /// The finger or Pencil that is down, or was last; a mouse is not one.
+    private var isTouch = false
+    private var isHolding = false
+    private var sweep: (range: PhotoSweep, photo: UInt64, before: Set<UInt64>)?
+    /// The system's own way, with two fingers or sideways.
+    private var isSystemSweeping = false
+    /// Once the menu is open the system takes the touch away, and lets it go on only as a drag. Then this drag, which carries nothing, is
+    /// the finger.
+    private var chooser: (any UIDragSession)?
+    /// Where that drag was picked up, and what was chosen then.
+    private var lifted: (photo: UInt64, before: Set<UInt64>)?
+    private var isSweeping: Bool { sweep != nil || isSystemSweeping }
+    private var scrolling: CADisplayLink?
+
+    /// Whether a hold on it moves the chosen photos instead of choosing more.
+    private func isChosen(_ path: IndexPath) -> Bool {
+        collectionView.isEditing && collectionView.indexPathsForSelectedItems?.contains(path) == true
+    }
+
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        isTouch = touch.type == .direct || touch.type == .pencil
+        return isTouch
+    }
+
+    private func startsHold() -> Bool {
+        guard let hold, !isPinching, !collectionView.isDragging,
+            let path = collectionView.indexPathForItem(at: hold.location(in: collectionView)), !isChosen(path)
+        else { return false }
+        isHolding = true
+        // (from now on the finger chooses, it does not scroll)
+        collectionView.panGestureRecognizer.isEnabled = false
+        return true
+    }
+
+    private func holdMoved() {
+        guard sweep == nil, let hold, hold.way > 10, let place = layout.geometry.place(at: collectionView.convert(hold.start, from: nil)),
+            ids.indices.contains(place)
+        else { return }
+        beginSweep(from: ids[place], before: chosen)
+    }
+
+    private func holdEnded() {
+        isHolding = false
+        collectionView.panGestureRecognizer.isEnabled = true
+        if chooser == nil { endSweep() }
+    }
+
+    /// Outside of choosing only the active photo is marked, and that does not count.
+    private var chosen: Set<UInt64> {
+        collectionView.isEditing ? Set((collectionView.indexPathsForSelectedItems ?? []).compactMap { source?.itemIdentifier(for: $0) }) : []
+    }
+
+    private func beginSweep(from photo: UInt64, before: Set<UInt64>) {
+        guard sweep == nil, let place = places[photo] else { return }
+        sweep = (PhotoSweep(from: place), photo, before)
+        library.pace = .pause
+        UIImpactFeedbackGenerator(style: .light, view: collectionView).impactOccurred()
+        if !collectionView.isEditing {
+            // (only the active photo is marked outside of choosing)
+            for path in collectionView.indexPathsForSelectedItems ?? [] { collectionView.deselectItem(at: path, animated: false) }
+            collectionView.isEditing = true
+            grid?.onSelecting(true)
+        }
+        choose([place], true)
+        selectionChanged(photo)
+        let link = CADisplayLink(target: self, selector: #selector(followAndScroll))
+        link.add(to: .main, forMode: .common)
+        scrolling = link
+    }
+
+    private var finger: CGPoint? { chooser?.location(in: collectionView) ?? (isHolding ? hold?.location(in: collectionView) : nil) }
+
+    private func followFinger() {
+        guard var sweep, let finger, let place = layout.geometry.place(at: finger), place != sweep.range.last else { return }
+        let change = sweep.range.move(to: place)
+        self.sweep = sweep
+        choose(change.added, true)
+        choose(change.removed.filter { !sweep.before.contains(ids[$0]) }, false)
+        selectionChanged(ids[place])
+    }
+
+    private func choose(_ places: [Int], _ on: Bool) {
+        for path in places.compactMap(layout.path) {
+            if on { collectionView.selectItem(at: path, animated: false, scrollPosition: []) } else { collectionView.deselectItem(at: path, animated: false) }
+        }
+    }
+
+    @objc private func followAndScroll(_ link: CADisplayLink) {
+        guard let finger else { return }
+        followFinger()
+        let inset = collectionView.adjustedContentInset, offset = collectionView.contentOffset.y
+        let seen = collectionView.bounds.inset(by: inset)
+        guard seen.height > 0 else { return }
+        let speed = PhotoSweep.scrollSpeed(at: finger.y, seen: seen.minY...seen.maxY)
+        guard speed != 0 else { return }
+        let end = max(-inset.top, layout.geometry.height + inset.bottom - collectionView.bounds.height)
+        let next = (offset + speed * (link.targetTimestamp - link.timestamp)).clamped(to: -inset.top...end)
+        guard next != offset else { return }
+        collectionView.contentOffset.y = next
+        followFinger()
+    }
+
+    /// Photos came or went under the finger: the range goes on from its first photo.
+    private func restartSweep() {
+        guard let old = sweep else { return }
+        guard let place = places[old.photo] else { return endSweep() }
+        sweep = (PhotoSweep(from: place), old.photo, old.before)
+        choose((old.before.compactMap { places[$0] }) + [place], true)
+        followFinger()
+    }
+
+    private func endSweep() {
+        guard sweep != nil else { return }
+        scrolling?.invalidate()
+        scrolling = nil
+        sweep = nil
+        settle()
+        rest()
+    }
+
+    /// The finger is up: what the engine has not heard yet goes to it now.
+    private func settle() {
+        if settling != nil { selectionChanged(nil) } else if let selection = grid?.contents.selection { showSelection(selection) }
+    }
+
+    /// (a hold that moves is ours)
+    override func collectionView(_ collectionView: UICollectionView, shouldBeginMultipleSelectionInteractionAt indexPath: IndexPath) -> Bool { !isHolding }
 
     override func collectionView(_ collectionView: UICollectionView, didBeginMultipleSelectionInteractionAt indexPath: IndexPath) {
+        isSystemSweeping = true
         guard !collectionView.isEditing else { return }
         collectionView.isEditing = true
         grid?.onSelecting(true)
     }
 
+    override func collectionViewDidEndMultipleSelectionInteraction(_ collectionView: UICollectionView) {
+        isSystemSweeping = false
+        settle()
+    }
+
     override func collectionView(
         _ collectionView: UICollectionView, contextMenuConfigurationForItemsAt indexPaths: [IndexPath], point: CGPoint
     ) -> UIContextMenuConfiguration? {
-        guard let grid, let path = collectionView.indexPathForItem(at: point) ?? indexPaths.first, let id = source?.itemIdentifier(for: path) else { return nil }
+        guard sweep == nil, let grid, let path = collectionView.indexPathForItem(at: point) ?? indexPaths.first, let id = source?.itemIdentifier(for: path) else { return nil }
         // The menu of a chosen photo is for all of them.
         let isChosen = grid.contents.isSelecting && grid.contents.selection.ids.contains(id)
         let sections = grid.menu(isChosen ? nil : [id], id)
@@ -425,15 +585,40 @@ final class PhotoGridController: UICollectionViewController, UICollectionViewDat
 
     func collectionView(_ collectionView: UICollectionView, itemsForBeginning session: any UIDragSession, at indexPath: IndexPath) -> [UIDragItem] {
         guard let contents = grid?.contents, let id = source?.itemIdentifier(for: indexPath) else { return [] }
+        // A finger that holds and moves chooses photos; it takes along those that are chosen.
+        if isTouch, !isChosen(indexPath) {
+            guard sweep == nil else { return [] }
+            lifted = (id, chosen)
+            let nothing = UIDragItem(itemProvider: NSItemProvider())
+            nothing.previewProvider = { nil }
+            return [nothing]
+        }
         return [dragItem(contents.isSelecting && contents.selection.ids.contains(id) ? contents.selection.ids : [id])]
     }
 
     func collectionView(
         _ collectionView: UICollectionView, itemsForAddingTo session: any UIDragSession, at indexPath: IndexPath, point: CGPoint
     ) -> [UIDragItem] {
-        guard let id = source?.itemIdentifier(for: indexPath), !session.items.contains(where: { ($0.localObject as? [UInt64])?.contains(id) == true })
+        guard chooser == nil, let id = source?.itemIdentifier(for: indexPath), !session.items.contains(where: { ($0.localObject as? [UInt64])?.contains(id) == true })
         else { return [] }
         return [dragItem([id])]
+    }
+
+    func collectionView(_ collectionView: UICollectionView, dragSessionWillBegin session: any UIDragSession) {
+        guard let lifted, session.items.allSatisfy({ $0.localObject == nil }) else { return }
+        chooser = session
+        beginSweep(from: lifted.photo, before: lifted.before)
+    }
+
+    func collectionView(_ collectionView: UICollectionView, dragSessionDidEnd session: any UIDragSession) {
+        lifted = nil
+        guard chooser != nil else { return }
+        chooser = nil
+        endSweep()
+    }
+
+    func collectionView(_ collectionView: UICollectionView, dragSessionIsRestrictedToDraggingApplication session: any UIDragSession) -> Bool {
+        session.items.allSatisfy { $0.localObject == nil }
     }
 
     private func dragItem(_ ids: [UInt64]) -> UIDragItem {
@@ -461,5 +646,60 @@ final class PhotoGridController: UICollectionViewController, UICollectionViewDat
         let before = coordinator.destinationIndexPath.flatMap { source?.itemIdentifier(for: $0) }
         guard !ids.isEmpty, before.map(ids.contains) != true else { return }
         library.run(.move(ids, before: before, inAlbum: album))
+    }
+}
+
+/// A finger or Pencil that stays where it came down and then moves. It never "recognizes" anything: the menu of a cell asks for its
+/// content long before it opens, and that alone ends every other hold on the same touch. So this one only watches and calls back.
+private final class HoldGesture: UIGestureRecognizer {
+    /// The touch has been down long enough; `false` lets it go.
+    var onHold: () -> Bool = { false }
+    var onMove: () -> Void = {}
+    var onEnd: () -> Void = {}
+    private(set) var start = CGPoint.zero
+    private var timer: Task<Void, Never>?
+    private var isHeld = false
+
+    override func canBePrevented(by preventingGestureRecognizer: UIGestureRecognizer) -> Bool { false }
+
+    /// How far the touch is from where it came down, on screen.
+    var way: CGFloat {
+        let now = location(in: view?.window)
+        return hypot(now.x - start.x, now.y - start.y)
+    }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        guard numberOfTouches == 1 else { return stop() }
+        start = location(in: view?.window)
+        timer = Task { [weak self] in
+            guard (try? await Task.sleep(for: .milliseconds(350))) != nil, let self else { return }
+            isHeld = onHold()
+            if !isHeld { stop() }
+        }
+    }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+        if isHeld { onMove() } else if way > 10 { stop() }
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { stop() }
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { stop() }
+
+    override func reset() {
+        super.reset()
+        finish()
+    }
+
+    private func stop() {
+        finish()
+        state = .failed
+    }
+
+    private func finish() {
+        timer?.cancel()
+        timer = nil
+        guard isHeld else { return }
+        isHeld = false
+        onEnd()
     }
 }

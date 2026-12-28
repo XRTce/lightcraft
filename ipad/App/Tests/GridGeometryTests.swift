@@ -37,4 +37,35 @@ struct GridGeometryTests {
         let grid = GridGeometry(width: 800, aspects: Array(aspects.prefix(5)), sections: [3, 9], style: .square, size: 150)
         #expect(grid.frames.count == 5)
     }
+
+    @Test(arguments: GridStyle.allCases)
+    func everyPointIsNearAPhoto(style: GridStyle) {
+        let grid = GridGeometry(width: 800, aspects: aspects, sections: [100, 400], style: style, size: 150)
+        for (place, frame) in grid.frames.enumerated() { #expect(grid.place(at: CGPoint(x: frame.midX, y: frame.midY)) == place) }
+        #expect(grid.place(at: CGPoint(x: 400, y: -500)).map { $0 < 20 } == true)
+        #expect(grid.place(at: CGPoint(x: 5000, y: grid.height + 500)) == 499)
+        // In the second date: next to it are the last photo before and the first after.
+        let header = grid.sections[1].top
+        #expect(grid.place(at: CGPoint(x: 5000, y: header + 1)) == 99)
+        #expect(grid.place(at: CGPoint(x: 0, y: header + grid.header - 1)) == 100)
+    }
+
+    @Test func aSweepFollowsTheFingerBothWays() {
+        var sweep = PhotoSweep(from: 10)
+        var chosen: Set = [10]
+        for place in [14, 12, 3, 10, 0, 40] {
+            let change = sweep.move(to: place)
+            #expect(chosen.isDisjoint(with: change.added) && chosen.isSuperset(of: change.removed))
+            chosen.formUnion(change.added)
+            chosen.subtract(change.removed)
+            #expect(chosen == Set(min(10, place)...max(10, place)))
+        }
+    }
+
+    @Test func aSweepScrollsOnlyNearTheEdges() {
+        let speed = { PhotoSweep.scrollSpeed(at: $0, seen: 100...900) }
+        #expect(speed(500) == 0)
+        #expect(speed(110) < speed(150) && speed(150) < 0)
+        #expect(speed(890) > speed(850) && speed(850) > 0)
+    }
 }
