@@ -86,6 +86,8 @@ private struct PrintSetup: View {
                     ForEach(model.templates) { template in Button(template.name, role: .destructive) { model.delete(template) } }
                 }
             }
+            Divider()
+            Button("Reset Print Settings", systemImage: "arrow.counterclockwise", role: .destructive) { model.reset() }
         }
         .accessibilityIdentifier("print-templates")
     }

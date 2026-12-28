@@ -60,7 +60,7 @@ struct ImportOptionsView: View {
                     Button("New Metadata Preset…") { addingMetadata = true }
                     TextField("Keywords, separated by commas", text: $importer.choices.keywords)
                 }
-                if !importer.isStaged {
+                if importer.canRemoveOriginals {
                     Section {
                         Toggle("Remove from Source After Import", isOn: $importer.choices.removesOriginals)
                             .accessibilityIdentifier("import-removes")
