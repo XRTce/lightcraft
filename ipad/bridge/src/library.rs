@@ -2,11 +2,17 @@
 //! suspension, low memory, and a catalog that cannot be opened.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
+use lightcraft_engine::activity::Cancel;
 use lightcraft_engine::catalog::{Op, Source};
-use lightcraft_engine::{EngineError, Session, memory};
+use lightcraft_engine::lightroom_job::{LightroomImport, LightroomJob};
+use lightcraft_engine::{EngineError, Session, guard, memory};
+use serde_json::{Value, json};
 
-use crate::CoreError;
+use crate::import::{ImportFailure, with_progress};
+use crate::{Core, CoreError};
 
 /// Holds the library's own path as of its last opening. In the library folder, so it travels with it.
 pub(crate) const LAST_PATH: &str = "last-path.txt";
@@ -128,4 +134,142 @@ pub fn set_library_aside(dir: String) -> Result<String, CoreError> {
     let aside = free.ok_or_else(|| failed(std::io::ErrorKind::AlreadyExists.into()))?;
     std::fs::rename(&dir, &aside).map_err(failed)?;
     Ok(aside)
+}
+
+/// The engine's demo library, with what it lacks: places (two towns close together, one far away, and photos without any),
+/// two people and a face without a name.
+pub(crate) fn demo() -> Session {
+    let mut s = Session::with_demo();
+    let photos: Vec<_> = s.catalog.photos().map(|p| (p.id, p.meta.clone())).collect();
+    for (i, (id, mut meta)) in photos.into_iter().enumerate() {
+        let (lat, lon) = [(46.62, 8.04), (46.60, 7.91), (59.91, 10.75)][i % 3];
+        meta.gps = (i % 5 != 4).then_some((lat + i as f64 * 0.0011, lon + i as f64 * 0.0013));
+        let face = |x: f64, name: Option<&str>| json!({"rect": {"x0": x, "y0": 0.35, "x1": x + 0.2, "y1": 0.65}, "kind": "Face", "name": name});
+        let faces = match i {
+            0 => json!([face(0.2, Some("Ada")), face(0.6, None)]),
+            1 => json!([face(0.4, Some("Berta"))]),
+            3 => json!([face(0.3, Some("Ada"))]),
+            _ => json!([]),
+        };
+        meta.regions = serde_json::from_value(faces).unwrap_or_default();
+        // (as the demo is made: no undo step)
+        let _ = s.catalog.apply(Op::SetMeta { id, meta: Box::new(meta) });
+    }
+    s
+}
+
+/// What came over from another app's catalog.
+#[derive(Debug, Clone, Default, PartialEq, Eq, uniffi::Record)]
+pub struct CatalogSummary {
+    /// Photos of the catalog that are in the library now.
+    pub photos: u64,
+    /// Of these the ones that were not in it before.
+    pub added: u64,
+    pub albums: u64,
+    /// Photos whose edits here were kept.
+    pub kept_edits: u64,
+    /// Where the catalog says originals are that cannot be reached. Their photos are in the library, to be found later.
+    pub missing: Vec<String>,
+    pub failed: Vec<ImportFailure>,
+    pub warnings: Vec<String>,
+    /// Photos with a setting that LightCraft has nothing like.
+    pub partly_edited: u64,
+    /// What was read before is there; importing again goes on.
+    pub cancelled: bool,
+}
+
+impl CatalogSummary {
+    fn of(report: &Value) -> Self {
+        let number = |key: &str| report[key].as_u64().unwrap_or_default();
+        let size = |v: &Value| v.as_array().map_or_else(|| v.as_object().map_or(0, serde_json::Map::len), Vec::len) as u64;
+        let texts = |key: &str| report[key].as_array().into_iter().flatten().map(|v| v.as_str().map_or_else(|| v.to_string(), str::to_owned)).collect();
+        let failed = report["failed"].as_array().into_iter().flatten().map(|f| ImportFailure {
+            path: f[0].as_str().unwrap_or_default().into(),
+            reason: f[1].as_str().unwrap_or_default().into(),
+        });
+        Self {
+            photos: number("photos"),
+            added: number("imported"),
+            albums: number("collections"),
+            kept_edits: number("preservedExistingEdits"),
+            missing: texts("missing"),
+            failed: failed.collect(),
+            warnings: texts("warnings"),
+            partly_edited: size(&report["unmapped"]),
+            cancelled: report["cancelled"] == true,
+        }
+    }
+}
+
+#[uniffi::export]
+impl Core {
+    /// Add the photos of a Lightroom catalog (`.lrcat`, or a backup of one, `.zip`) with their ratings, keywords, collections
+    /// and edits. The originals stay where they are, and the catalog is only read. `replace_edits`: also of photos the library has
+    /// and that were edited here. Give it a thread of its own; everything else goes on meanwhile. Cancel it through its task.
+    pub fn import_catalog(&self, path: String, replace_edits: bool) -> Result<CatalogSummary, CoreError> {
+        let failed = |e: EngineError| CoreError::Command(e.to_string());
+        let cancel = Arc::new(AtomicBool::new(false));
+        let (mut job, task) = {
+            let mut s = self.lock();
+            if s.activity.any_of(&["import", "restore"]) {
+                return Err(CoreError::Command("Another import is still running.".into()));
+            }
+            let job = LightroomJob::new(&mut s, path.into(), replace_edits).map_err(failed)?;
+            (job, s.activity.start("import", "Reading catalog", Cancel::Flag(cancel.clone())))
+        };
+        let progress = job.progress();
+        with_progress(&task, || ((progress.fraction() * 1000.0) as usize, 1000), || {
+            guard::catch("the catalog import", || {
+                let start = job.start(&cancel)?;
+                let mut import = LightroomImport::begin(&self.lock(), start)?;
+                let mut stopped = None;
+                while let Some(batch) = job.next_batch(&cancel) {
+                    let index = batch.and_then(|batch| {
+                        self.change(|s| {
+                            let selection = s.selection.clone();
+                            let mut index = None;
+                            let added = s.execute_fn("library.importLightroom", |s| {
+                                index = import.commit(s, batch)?;
+                                Ok(Value::Null)
+                            });
+                            s.selection = selection;
+                            // (the index names photos that must be on disk before it)
+                            (added.and_then(|_| if index.is_some() { s.persist().and_then(|()| s.flush_log()) } else { Ok(()) }).map(|()| index), None)
+                        })
+                    });
+                    match index {
+                        Ok(Some(index)) => index.finish()?,
+                        Ok(None) => {}
+                        Err(e) => {
+                            stopped = Some(e);
+                            break;
+                        }
+                    }
+                }
+                let cancelled = cancel.load(Ordering::Relaxed);
+                task.set_cancellable(false);
+                // (what was added stays also after an error, as one undo step)
+                let complete = stopped.is_none() && !cancelled;
+                let mut index = None;
+                let report = self.change(|s| {
+                    let report = s.execute_fn("library.importLightroom", |s| {
+                        let done = import.finish(s, complete)?;
+                        index = Some(done.finalization);
+                        Ok(done.report)
+                    });
+                    let saved = s.persist().and_then(|()| s.flush_log());
+                    (saved.and(report), None)
+                })?;
+                if let Some(index) = index {
+                    index.finish()?;
+                }
+                match stopped {
+                    Some(e) if !cancelled => Err(e),
+                    _ => Ok(CatalogSummary::of(&report)),
+                }
+            })
+        })
+        .map_err(CoreError::Command)?
+        .map_err(failed)
+    }
 }

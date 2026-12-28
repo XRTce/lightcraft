@@ -28,17 +28,17 @@ mod storage;
 mod tasks;
 mod view;
 
-pub use backup::{BackupInfo, BackupSummary, RestoreSummary, backup_info};
+pub use backup::{BackupInfo, BackupSummary, Rescue, RestoreSummary, backup_info};
 pub use changes::{ChangeListener, Changes};
 pub use curve::point_curve;
 pub use develop::{Develop, DevelopControl, EditHistory, FilmChoices, SliderTrack, film_choices};
 pub use export::{ExportFailure, ExportSample, ExportSummary};
 pub use import::{Candidate, CandidateState, ImportFailure, ImportReview, ImportSummary};
-pub use info::{InfoField, InfoKeyword, PhotoInfo, Place};
-pub use library::set_library_aside;
+pub use info::{InfoField, InfoKeyword, KeywordMarks, PhotoInfo, Place, TrackLine};
+pub use library::{CatalogSummary, set_library_aside};
 pub use look::Look;
 pub use output::name_example;
-pub use people::Person;
+pub use people::{FaceBox, Person};
 pub use segment::{Coverage, FoundKind};
 pub use server::{PhotoServer, ServerAlbum, ServerError, ServerPage, ServerPhoto};
 pub use storage::DrivePhoto;
@@ -185,7 +185,7 @@ impl Core {
     /// The generated demo library, in memory: nothing is saved. For previews and UI tests.
     #[uniffi::constructor]
     pub fn demo() -> Arc<Self> {
-        Self::new(Session::with_demo().with_fs().with_system_clock())
+        Self::new(library::demo().with_fs().with_system_clock())
     }
 
     /// Open the library in the folder `dir` (absolute), creating it if needed.
