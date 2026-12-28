@@ -49,7 +49,7 @@ struct DataPictures {
         defer { window.isHidden = true }
         try await TestMedia.wait { section.sizeThatFits(in: CGSize(width: 340, height: 5000)).height > 100 }
         await library.run(.select([id])).value
-        try await keep(InfoPanel().background(Design.panel).environment(\.colorScheme, .dark), library, "info-recipe", CGSize(width: 340, height: 1700))
+        try await keep(InfoPanel().background(Design.panel).environment(\.colorScheme, .dark), library, "info-recipe", CGSize(width: 340, height: 2200))
     }
 
     @Test func aFaceModelFromAFile() async throws {

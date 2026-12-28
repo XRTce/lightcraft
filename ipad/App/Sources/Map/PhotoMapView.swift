@@ -141,7 +141,7 @@ struct PhotoMapView: View {
             .frame(height: 100)
         }
         .padding()
-        .glassEffect(in: .rect(cornerRadius: 24))
+        .background(.regularMaterial, in: .rect(cornerRadius: 24))
         .padding()
     }
 }
