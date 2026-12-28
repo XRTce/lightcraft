@@ -134,4 +134,14 @@ nonisolated enum DeviceLimit {
         if !charging, let battery, battery < 0.2 { return .pause }
         return saving ? .light : wanted
     }
+
+    /// How pictures are drawn while a finger moves a slider: at which part of the screen's resolution, and how often at most.
+    /// The picture that follows when it rests is always whole.
+    static func drafts(heat: ProcessInfo.ThermalState, isSaving: Bool) -> (scale: Double, perSecond: Double) {
+        switch heat {
+        case .nominal where !isSaving: (1, 60)
+        case .nominal, .fair: (0.7, 40)
+        default: (0.5, 25)
+        }
+    }
 }

@@ -2,6 +2,7 @@ import Foundation
 import LightCraftBridge
 import Testing
 import UIKit
+import os
 @testable import LightCraftPad
 
 /// The editor's model on a real library, without a screen.
@@ -57,6 +58,34 @@ struct EditorTests {
         await library.run(.undo).value
         try await wait("then the first") { library.develop?.control("light.exposure")?.value == 0 }
         try await wait { library.history.undo == nil }
+    }
+
+    /// As the color wheel, the curve and the sliders do it, with a pause the test ends instead of half a second.
+    @Test func keysPressedInARowAreOneUndoStep() async throws {
+        let (library, _) = try await editing()
+        let hasStopped = OSAllocatedUnfairLock(initialState: false)
+        let keys = KeyRun { while !hasStopped.withLock({ $0 }), !Task.isCancelled { try? await Task.sleep(for: .milliseconds(5)) } }
+        func press(_ value: Double) {
+            keys.press { library.beginDrag() } ended: { library.endDrag() }
+            library.set("light.exposure", to: value)
+        }
+        func exposure() -> Double? { library.develop?.control("light.exposure")?.value }
+        for value in [0.1, 0.2, 0.3, 0.4] {
+            press(value)
+            // (each has its turn, as with a person's keys)
+            try await wait("the key works") { exposure() == value }
+        }
+        #expect(keys.isOn && library.isDragging)
+        hasStopped.withLock { $0 = true }
+        try await wait("the run ends with the pause") { !keys.isOn && !library.isDragging }
+        press(0.5)
+        keys.end()
+        try await wait("the next press is in") { exposure() == 0.5 && !library.isDragging }
+        await library.run(.undo).value
+        try await wait("the press after the pause is a step of its own") { exposure() == 0.4 }
+        await library.run(.undo).value
+        try await wait("the four before it are one") { exposure() == 0 }
+        try await wait("and nothing is left to undo") { library.history.undo == nil }
     }
 
     @Test func beforeIsShownAtTheSameZoomAndPlace() async throws {

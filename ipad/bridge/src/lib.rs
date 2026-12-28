@@ -138,6 +138,7 @@ pub struct Core {
     session: Mutex<Session>,
     /// Lock order: `session` before `watch`.
     watch: Mutex<Option<Watch>>,
+    stages: view::Stages,
 }
 
 struct Watch {
@@ -149,7 +150,7 @@ struct Watch {
 impl Core {
     fn new(session: Session) -> Arc<Self> {
         surface::offer_device();
-        Arc::new(Self { session: Mutex::new(session), watch: Mutex::new(None) })
+        Arc::new(Self { session: Mutex::new(session), watch: Mutex::new(None), stages: view::Stages::default() })
     }
 
     /// Run `f` on the session, then tell the listener what it changed, with no lock held.
@@ -224,6 +225,7 @@ impl Core {
 
     /// Call on a memory warning: empties the caches.
     pub fn free_memory(&self) {
+        self.stages.clear();
         library::free_memory(&mut self.lock());
     }
 

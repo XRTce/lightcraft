@@ -24,8 +24,7 @@ struct ValueSlider: View {
     @State private var dragged: Double?
     @State private var place = 0.0
     @State private var last: CGFloat?
-    /// Ends a run of key presses.
-    @State private var nudging: Task<Void, Never>?
+    @State private var nudging = KeyRun()
     @State private var width = 1.0
     @State private var typing = false
     @State private var typed = ""
@@ -83,7 +82,7 @@ struct ValueSlider: View {
         }
         .onDisappear {
             if last != nil { end() }
-            if nudging != nil { endNudging() }
+            nudging.end()
         }
         .sensoryFeedback(.alignment, trigger: dragged == neutral) { $1 }
         .accessibilityRepresentation {
@@ -103,30 +102,23 @@ struct ValueSlider: View {
     /// A run of presses is one drag, so it is one undo step.
     private func nudge(_ steps: Double) {
         guard last == nil else { return }
-        if nudging == nil { onDrag(true) }
-        nudging?.cancel()
+        nudging.press {
+            onDrag(true)
+        } ended: {
+            onDrag(false)
+            settle()
+        }
         let new = onStep(shown + steps * step)
         if new != shown {
             dragged = new
             onChange(new)
         }
-        nudging = Task {
-            try? await Task.sleep(for: .milliseconds(500))
-            if !Task.isCancelled { endNudging() }
-        }
-    }
-
-    private func endNudging() {
-        nudging?.cancel()
-        nudging = nil
-        onDrag(false)
-        settle()
     }
 
     // MARK: Dragging
 
     private func begin() {
-        if nudging != nil { endNudging() }
+        nudging.end()
         place = place(of: shown)
         last = 0
         onDrag(true)
@@ -156,13 +148,13 @@ struct ValueSlider: View {
         guard !arrived() else { return }
         Task {
             try? await Task.sleep(for: .seconds(1))
-            if last == nil, nudging == nil { dragged = nil }
+            if last == nil, !nudging.isOn { dragged = nil }
         }
     }
 
     @discardableResult
     private func arrived() -> Bool {
-        guard last == nil, nudging == nil, let dragged, abs(dragged - value) < step / 2 else { return false }
+        guard last == nil, !nudging.isOn, let dragged, abs(dragged - value) < step / 2 else { return false }
         self.dragged = nil
         return true
     }

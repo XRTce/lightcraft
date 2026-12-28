@@ -250,8 +250,9 @@ final class LibraryModel {
         if changes.allPhotos || changes.renders { version += 1 }
         for id in changes.photos { versions[id, default: 0] += 1 }
         if isDragging {
-            libraryIsStale = true
-            state = try await engine.ask(.libraryState)
+            // (every step of a slider: only what can have changed)
+            if changes.grid || changes.allPhotos || !changes.photos.isEmpty || changes.history { libraryIsStale = true }
+            if changes.selection { state = try await engine.ask(.libraryState) }
         } else if changes.grid || changes.allPhotos || !changes.photos.isEmpty {
             try await refreshLibrary(engine)
         } else if changes.selection || changes.history {

@@ -135,3 +135,48 @@ fn preset_groups_stay_while_empty_and_can_be_favorites() {
     let groups = core.preset_groups();
     assert_eq!((groups.created, groups.favorites), (vec!["Weddings".to_owned()], vec!["Weddings".to_owned()]));
 }
+
+/// Every step of a slider reuses what came before it; the picture is the one a fresh start would give. The key says when a
+/// picture is still right.
+#[test]
+fn reused_stages_give_the_same_picture_as_fresh_ones() {
+    use crate::view::{Overlay, Part, ViewRequest};
+    let (core, photo) = editing();
+    let part = Some(Part { x: 0.25, y: 0.25, width: 0.25, height: 0.25 });
+    let whole = ViewRequest {
+        photo,
+        max_width: 400,
+        max_height: 400,
+        draft: false,
+        cropped: true,
+        before: false,
+        overlay: Overlay::None,
+        part: None,
+        proof: None,
+    };
+    let requests = [whole.clone(), ViewRequest { part, max_width: 1600, max_height: 1600, ..whole.clone() }];
+    let mut last = 0;
+    for (command, params) in [
+        ("develop.set", json!({"control": "light.exposure", "value": 0.7})),
+        ("develop.set", json!({"control": "effects.clarity", "value": 40})),
+        ("develop.set", json!({"control": "grain.amount", "value": 30})),
+        ("mask.add", json!({"kind": "radial", "values": {"exposure": 1.0}})),
+        ("develop.set", json!({"control": "color.vibrance", "value": 20})),
+        ("crop.set", json!({"rect": [0.1, 0.1, 0.9, 0.8]})),
+        ("develop.treatment", json!({"bw": true})),
+    ] {
+        run(&core, command, params);
+        for request in &requests {
+            let reused = core.view(request.clone()).unwrap();
+            core.stages.clear();
+            assert!(reused.pixels.rgba == core.view(request.clone()).unwrap().pixels.rgba, "{command}");
+        }
+        let key = core.view_key(whole.clone(), false).unwrap();
+        assert_ne!(key, last, "{command}");
+        assert_eq!(key, core.view(whole.clone()).unwrap().key);
+        last = key;
+    }
+    run(&core, "photo.rate", json!({"ids": [photo], "rating": 3}));
+    assert_eq!(core.view_key(whole.clone(), false).unwrap(), last, "stars are not in the picture");
+    assert_ne!(core.view_key(ViewRequest { draft: true, ..whole }, false).unwrap(), last);
+}

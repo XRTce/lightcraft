@@ -106,8 +106,7 @@ struct ColorWheel: View {
     /// Ahead of the engine's answer.
     @State private var dragged: (hue: Double, saturation: Double)?
     @State private var start: (point: CGPoint, onRim: Bool)?
-    /// Ends a run of key presses.
-    @State private var nudging: Task<Void, Never>?
+    @State private var nudging = KeyRun()
     @State private var hasKeys = false
 
     private var shown: (hue: Double, saturation: Double) { dragged ?? (hue, saturation) }
@@ -140,7 +139,7 @@ struct ColorWheel: View {
         .aspectRatio(1, contentMode: .fit)
         .holdsPanel(start != nil)
         .onChange(of: [hue, saturation]) { arrived() }
-        .onDisappear { endNudging() }
+        .onDisappear { nudging.end() }
         .overlay { Circle().stroke(Color.accentColor, lineWidth: hasKeys ? 2 : 0).padding(-4) }
         .background { ArrowKeys(isOn: $hasKeys) { press($0, large: $1) } }
         .focusable(interactions: .edit)
@@ -162,7 +161,7 @@ struct ColorWheel: View {
 
     private func drag(_ radius: Double) -> PanelDrag {
         PanelDrag { down in
-            endNudging()
+            nudging.end()
             let from = hypot(down.x - radius, down.y - radius)
             let now = shown
             start = (point: point(now.hue, now.saturation, radius), onRim: from > radius * 0.88 && now.saturation > 0 && now.saturation < 80)
@@ -192,21 +191,13 @@ struct ColorWheel: View {
     /// A run of key presses is one drag, so it is one undo step.
     private func change(_ hue: Double, _ saturation: Double) {
         guard start == nil else { return }
-        if nudging == nil { onDrag(true) }
-        nudging?.cancel()
-        set(hue, saturation)
-        nudging = Task {
-            try? await Task.sleep(for: .milliseconds(500))
-            if !Task.isCancelled { endNudging() }
+        nudging.press {
+            onDrag(true)
+        } ended: {
+            onDrag(false)
+            settle()
         }
-    }
-
-    private func endNudging() {
-        guard nudging != nil else { return }
-        nudging?.cancel()
-        nudging = nil
-        onDrag(false)
-        settle()
+        set(hue, saturation)
     }
 
     /// Keeps the handle still until the engine's values arrive; for a second, in case the engine made them others.
@@ -214,13 +205,13 @@ struct ColorWheel: View {
         guard !arrived() else { return }
         Task {
             try? await Task.sleep(for: .seconds(1))
-            if start == nil, nudging == nil { dragged = nil }
+            if start == nil, !nudging.isOn { dragged = nil }
         }
     }
 
     @discardableResult
     private func arrived() -> Bool {
-        guard start == nil, nudging == nil, let dragged, abs(dragged.hue - hue) < 0.5, abs(dragged.saturation - saturation) < 0.5 else { return false }
+        guard start == nil, !nudging.isOn, let dragged, abs(dragged.hue - hue) < 0.5, abs(dragged.saturation - saturation) < 0.5 else { return false }
         self.dragged = nil
         return true
     }

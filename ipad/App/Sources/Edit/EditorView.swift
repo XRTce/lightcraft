@@ -10,19 +10,20 @@ struct EditorView: View {
     @AppStorage("edit.grid") private var grid = GuideGrid.none
     @AppStorage("edit.showsFocus") private var showsFocus = false
 
-    init(photo: UInt64, library: LibraryModel) {
+    init(photo: UInt64, library: LibraryModel) { self.init(photo: photo, editor: EditorModel(library: library)) }
+
+    init(photo: UInt64, editor: EditorModel) {
         self.photo = photo
-        _editor = State(initialValue: EditorModel(library: library))
+        _editor = State(initialValue: editor)
     }
 
     /// What the picture depends on, beside the loupe itself.
-    private struct Look: Equatable { let version: Int; let values: [Double]; let edits: Edits?; let dragging: Bool }
+    private struct Look: Equatable { let version: Int; let values: [Double]; let edits: Edits? }
     private var look: Look {
         let shown = editor.photo ?? photo
         let develop = library.develop?.photo == shown ? library.develop : nil
         return Look(
-            version: library.version(of: shown), values: develop?.controls.map(\.value) ?? [], edits: develop == nil ? nil : library.edits,
-            dragging: library.isDragging)
+            version: library.version(of: shown), values: develop?.controls.map(\.value) ?? [], edits: develop == nil ? nil : library.edits)
     }
 
     /// The engine edits photos only: a video is played, and cut into new files.
@@ -62,6 +63,8 @@ struct EditorView: View {
         .toolbarColorScheme(.dark, for: .navigationBar)
         .task(id: photo) { editor.show(photo) }
         .onChange(of: look) { editor.invalidate() }
+        // (the draft on screen becomes a whole picture; the beginning of a drag changes nothing yet)
+        .onChange(of: library.isDragging) { if !library.isDragging { editor.invalidate() } }
         .onKeyPress(.leftArrow) { step(-1) }
         .onKeyPress(.rightArrow) { step(1) }
         .onKeyPress("y") { editor.compare = editor.compare == .sideBySide ? .off : .sideBySide; return .handled }

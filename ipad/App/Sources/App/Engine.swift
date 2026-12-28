@@ -184,21 +184,26 @@ nonisolated final class Engine: Sendable {
     }
 
     /// The editor's picture of a photo, in Display P3.
-    func view(_ request: ViewRequest) async throws -> (image: CGImage, histogram: [Float]) {
+    func view(_ request: ViewRequest) async throws -> (image: CGImage, histogram: [Float], key: UInt64) {
         try await on(loupes) { [core] in
             let view = try core.view(request: request)
-            return (try view.pixels.cgImage(space: CGColorSpace.displayP3), view.histogram)
+            return (try view.pixels.cgImage(space: CGColorSpace.displayP3), view.histogram, view.key)
         }
     }
 
+    /// Stands for the picture ``frame(_:hdr:asImage:)`` would give now: while it is the same, the one on screen is still right.
+    func viewKey(_ request: ViewRequest, hdr: Bool) async throws -> UInt64 {
+        try await on(loupes) { [core] in try core.viewKey(request: request, hdr: hdr) }
+    }
+
     /// The same for the loupe, without a copy where the engine renders on the GPU. `part`: the one asked for, in whole pixels.
-    func frame(_ request: ViewRequest, hdr: Bool, asImage: Bool = false) async throws -> (picture: LoupePicture, histogram: [Float], part: Part?) {
+    func frame(_ request: ViewRequest, hdr: Bool, asImage: Bool = false) async throws -> (picture: LoupePicture, histogram: [Float], part: Part?, key: UInt64) {
         let timing = LoupeTiming(request.draft ? "draft" : "final")
         return try await on(loupes) { [core] in
             let view = try core.frame(request: request, hdr: hdr)
             let picture = try LoupePicture(view.frame, timing: timing)
             if asImage { _ = picture.image }
-            return (picture, view.histogram, view.part)
+            return (picture, view.histogram, view.part, view.key)
         }
     }
 
