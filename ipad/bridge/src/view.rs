@@ -32,9 +32,10 @@ pub struct ViewRequest {
 #[derive(Debug, Clone, uniffi::Enum)]
 pub enum Overlay {
     None,
-    /// Where mask `id` works, tinted red.
+    /// Where mask `id` works, in the colour `tint` (`0xRRGGBB`).
     Mask {
         id: u16,
+        tint: u32,
     },
     /// Clipped highlights red, clipped shadows blue.
     Clipping,
@@ -56,7 +57,10 @@ impl Overlay {
     fn for_engine(&self) -> pipeline::Overlay {
         match self {
             Self::None => pipeline::Overlay::None,
-            Self::Mask { id } => pipeline::Overlay::Mask { id: *id, view: Default::default(), color: [255, 40, 40], opacity: 50 },
+            Self::Mask { id, tint } => {
+                let [_, r, g, b] = tint.to_be_bytes();
+                pipeline::Overlay::Mask { id: *id, view: Default::default(), color: [r, g, b], opacity: 50 }
+            }
             Self::Clipping => pipeline::Overlay::ClipWarnings { shadows: true, highlights: true },
             Self::Control { id } => pipeline::Overlay::for_control(id).unwrap_or_default(),
             Self::Spots { threshold } => pipeline::Overlay::Spots(*threshold),
@@ -95,6 +99,8 @@ pub enum PhotoSpace {
     Image,
     /// Masks, which stay on the subject when lens corrections move it.
     Mask,
+    /// Perspective guides, which stay on the photo when the perspective is corrected.
+    Guide,
 }
 
 /// Our id for the iPad's screen in the engine's render keys.
@@ -107,7 +113,7 @@ fn frame(s: &Session, id: PhotoId, cropped: bool, space: PhotoSpace) -> Option<F
     let d = &p.develop;
     let frame = Frame::with_lens(p.width.max(1) as usize, p.height.max(1) as usize, d, cropped, p.embedded_lens.as_deref());
     Some(match space {
-        PhotoSpace::Image => frame,
+        PhotoSpace::Image | PhotoSpace::Guide => frame,
         PhotoSpace::Mask => frame.for_mask(true).into_owned(),
     })
 }
@@ -205,7 +211,11 @@ impl PhotoMap {
             .into_iter()
             .map(|p| {
                 let on_photo = map.apply(Point::new(p.x, p.y));
-                let q = if space == PhotoSpace::Mask { self.mask.norm_to_mask(on_photo) } else { on_photo };
+                let q = match space {
+                    PhotoSpace::Image => on_photo,
+                    PhotoSpace::Mask => self.mask.norm_to_mask(on_photo),
+                    PhotoSpace::Guide => self.image.transformed_to_corrected(on_photo),
+                };
                 Position { x: q.x, y: q.y }
             })
             .collect()
@@ -219,7 +229,11 @@ impl PhotoMap {
             .into_iter()
             .map(|p| {
                 let p = Point::new(p.x, p.y);
-                let q = if space == PhotoSpace::Mask { of_mask(p)? } else { map.apply(p) };
+                let q = match space {
+                    PhotoSpace::Image => map.apply(p),
+                    PhotoSpace::Mask => of_mask(p)?,
+                    PhotoSpace::Guide => map.apply(self.image.corrected_to_transformed(p)),
+                };
                 Some(Position { x: q.x, y: q.y })
             })
             .collect()

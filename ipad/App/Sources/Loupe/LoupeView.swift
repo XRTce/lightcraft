@@ -24,6 +24,7 @@ final class LoupeUIView: UIScrollView, UIScrollViewDelegate, UIGestureRecognizer
     private var photo: UInt64?
     private var fitted = CGSize.zero
     private var settle: Task<Void, Never>?
+    private var pencil: PencilGestures?
     private lazy var tool = ToolTouchRecognizer { [weak self] in self?.pass($0, $1, $2) }
 
     init(editor: EditorModel) {
@@ -52,6 +53,7 @@ final class LoupeUIView: UIScrollView, UIScrollViewDelegate, UIGestureRecognizer
         tool.isEnabled = false
         tool.cancelsTouchesInView = false
         addGestureRecognizer(tool)
+        pencil = PencilGestures(editor.pencil, on: self)
 
         isAccessibilityElement = true
         accessibilityIdentifier = "loupe"
@@ -80,8 +82,21 @@ final class LoupeUIView: UIScrollView, UIScrollViewDelegate, UIGestureRecognizer
 
     func setToolInUse(_ on: Bool) {
         tool.isEnabled = on
-        panGestureRecognizer.minimumNumberOfTouches = on ? 2 : 1
+        if !on { panGestureRecognizer.minimumNumberOfTouches = 1 }
         pinchGestureRecognizer?.cancelsTouchesInView = true
+    }
+
+    private func inLoupe(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x - contentOffset.x, y: p.y - contentOffset.y) }
+
+    /// Decides at each touch whether it is the tool's or pans.
+    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        guard gesture === tool, !tool.isTracking else { return true }
+        let isPencil = touch.type == .pencil
+        // (the second finger of a pan)
+        if !isPencil, panGestureRecognizer.numberOfTouches > 0, panGestureRecognizer.minimumNumberOfTouches == 1 { return false }
+        let takes = (isPencil || !editor.isDrawing || !PencilSettings.onlyPencilDraws) && editor.grabs?(inLoupe(touch.preciseLocation(in: self))) ?? true
+        panGestureRecognizer.minimumNumberOfTouches = takes && !isPencil ? 2 : 1
+        return takes
     }
 
     override func layoutSubviews() {
@@ -139,7 +154,7 @@ final class LoupeUIView: UIScrollView, UIScrollViewDelegate, UIGestureRecognizer
 
     /// Between fitting and 100 %, around the finger.
     @objc private func toggleZoom(_ tap: UITapGestureRecognizer) {
-        guard !tool.isEnabled else { return }
+        guard !tool.isEnabled || editor.grabs?(inLoupe(tap.location(in: self))) == false else { return }
         guard zoomScale < 1.01, let map = editor.map else { return setZoomScale(1, animated: true) }
         let long = max(fitted.width, fitted.height) * traitCollection.displayScale
         let scale = min(maximumZoomScale, max(2, map.nativeLongEdge() / long))
@@ -151,10 +166,18 @@ final class LoupeUIView: UIScrollView, UIScrollViewDelegate, UIGestureRecognizer
     @objc private func hovered(_ hover: UIHoverGestureRecognizer) {
         let p = hover.location(in: self)
         let on = hover.state == .began || hover.state == .changed
+        if hover.zOffset > 0 { editor.pencil.showed(.hover) }
         editor.hover = on ? CGPoint(x: p.x - contentOffset.x, y: p.y - contentOffset.y) : nil
     }
 
     private func pass(_ phase: LoupeTouch.Phase, _ touch: UITouch, _ event: UIEvent?) {
+        if touch.type == .pencil {
+            // While it draws, the hand resting beside it does nothing.
+            let isDown = phase == .began || phase == .moved
+            if panGestureRecognizer.isEnabled == isDown { panGestureRecognizer.isEnabled = !isDown }
+            if pinchGestureRecognizer?.isEnabled == isDown { pinchGestureRecognizer?.isEnabled = !isDown }
+            pencil?.saw(touch)
+        }
         let at = touch.preciseLocation(in: self)
         let predicted = event?.predictedTouches(for: touch) ?? []
         let seen = event?.coalescedTouches(for: touch) ?? [touch]
@@ -182,6 +205,7 @@ final class LoupeUIView: UIScrollView, UIScrollViewDelegate, UIGestureRecognizer
 private final class ToolTouchRecognizer: UIGestureRecognizer {
     private let handler: (LoupeTouch.Phase, UITouch, UIEvent?) -> Void
     private var touch: UITouch?
+    var isTracking: Bool { touch != nil }
 
     init(handler: @escaping (LoupeTouch.Phase, UITouch, UIEvent?) -> Void) {
         self.handler = handler
@@ -193,6 +217,12 @@ private final class ToolTouchRecognizer: UIGestureRecognizer {
             // (a resting palm must not stop the Pencil)
             guard touch.type != .pencil else { return touches.forEach { ignore($0, for: event) } }
             handler(.cancelled, touch, event)
+            // The palm was down first: the Pencil takes over.
+            if let pencil = touches.first(where: { $0.type == .pencil }) {
+                self.touch = pencil
+                handler(.began, pencil, event)
+                return
+            }
             self.touch = nil
             state = .cancelled
         } else if touches.count == 1, event.touches(for: self)?.count == 1, let first = touches.first {

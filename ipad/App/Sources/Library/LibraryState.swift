@@ -73,6 +73,16 @@ nonisolated struct Edits: Decodable, Equatable, Sendable {
         /// Slider values by the engine's names, plus settings that are no numbers.
         var adjust: [String: JSON]
         var components: [Component]
+        /// The rest is absent while it is neutral.
+        var refine: Double?
+        /// Of `tone`, `color`, `pointColor`, `effects`, `detail`: kept, but not applied.
+        var disabled_sections: [String]?
+        var point_colors: [PointColor]?
+    }
+
+    struct Geometry: Decodable, Equatable, Sendable {
+        /// Lines the person drew, each from its first to its second point.
+        var guides: [[Point]]
     }
 
     /// `size` and `source_offset` are parts of the photo's long edge and of its size.
@@ -100,6 +110,9 @@ nonisolated struct Edits: Decodable, Equatable, Sendable {
     }
 
     var crop: Crop
+    var geometry: Geometry
+    /// `Normal`, `Rotate90`… of the stored picture.
+    var orientation: String?
     var masks: [Mask]
     var spots: [Spot]
     var curve: Curve

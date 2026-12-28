@@ -92,9 +92,15 @@ final class LibraryModel {
     /// Run a command from a button or gesture; a failure is shown. Commands run in the order they are given.
     @discardableResult
     func run(_ call: Call) -> Task<Void, Never> {
-        let engine = engine
-        return Task { await report { try await engine?.run(call) } }
+        let engine = engine, previous = last
+        let task = Task {
+            await previous?.value
+            await report { try await engine?.run(call) }
+        }
+        last = task
+        return task
     }
+    private var last: Task<Void, Never>?
 
     /// Ask the engine; `nil` after a failure, which is shown.
     func ask<T: Decodable & Sendable>(_ call: Call, as type: T.Type = T.self) async -> T? {
@@ -111,18 +117,26 @@ final class LibraryModel {
     private var waiting: [String: Double] = [:]
     private var sending: Task<Void, Never>?
 
-    func beginDrag() {
-        guard !isDragging else { return }
+    /// The grid and the sidebar were not brought up to date during the drag.
+    private var libraryIsStale = false
+
+    @discardableResult
+    func beginDrag() -> Task<Void, Never> {
+        guard !isDragging else { return Task {} }
         isDragging = true
-        run(.beginInteraction)
+        return run(.beginInteraction)
     }
 
-    func endDrag() {
-        guard isDragging else { return }
-        Task {
+    @discardableResult
+    func endDrag() -> Task<Void, Never> {
+        guard isDragging else { return Task {} }
+        return Task {
             await sending?.value
             await run(.endInteraction).value
             isDragging = false
+            guard libraryIsStale, let engine else { return }
+            libraryIsStale = false
+            await report { try await refreshLibrary(engine) }
         }
     }
 
@@ -145,7 +159,10 @@ final class LibraryModel {
     private func apply(_ changes: Changes, _ engine: Engine) async throws {
         if changes.allPhotos || changes.renders { version += 1 }
         for id in changes.photos { versions[id, default: 0] += 1 }
-        if changes.grid || changes.allPhotos || !changes.photos.isEmpty {
+        if isDragging {
+            libraryIsStale = true
+            state = try await engine.ask(.libraryState)
+        } else if changes.grid || changes.allPhotos || !changes.photos.isEmpty {
             try await refreshLibrary(engine)
         } else if changes.selection || changes.history {
             // (every library change is an undo step, also one that shows only in the sidebar)

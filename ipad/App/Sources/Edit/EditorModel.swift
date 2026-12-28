@@ -44,7 +44,11 @@ final class EditorModel {
     var tool = EditTool.adjust {
         didSet {
             guard tool != oldValue else { return }
+            previousTool = oldValue
             onTouch = nil
+            grabs = nil
+            isDrawing = false
+            pencil.onAction = nil
             overlay = .none
             invalidate()
         }
@@ -55,11 +59,23 @@ final class EditorModel {
     var showsBefore = false { didSet { if showsBefore != oldValue { invalidate() } } }
     /// Set by the tool's overlay while it is on screen; `nil`: one finger pans.
     var onTouch: ((LoupeTouch) -> Void)?
+    /// Whether the tool wants a touch that begins there; one it does not want pans. `nil`: it wants all.
+    @ObservationIgnored var grabs: ((CGPoint) -> Bool)?
+    /// The tool draws on the photo, so the Pencil can have it for itself (``PencilSettings/onlyPencilDraws``).
+    var isDrawing = false
+    private(set) var previousTool = EditTool.adjust
+    @ObservationIgnored let pencil = PencilControl()
+    @ObservationIgnored private(set) lazy var crop = CropTool(editor: self)
+    @ObservationIgnored private(set) lazy var masks = MaskTool(editor: self)
+    @ObservationIgnored private(set) lazy var remover = RemoveTool(editor: self)
+
     /// The Pencil over the glass without touching, in the loupe's coordinates.
     var hover: CGPoint?
 
     /// The whole picture. The crop tool shows the photo uncropped and not turned.
     private(set) var picture: CGImage?
+    /// ``picture`` is the one for the crop tool.
+    private(set) var isWholePhoto = false
     /// The visible part, sharp, when zoomed in.
     private(set) var detail: (image: CGImage, part: Part)?
     /// 3 × 128 heights 0 to 1: red, green, blue.
@@ -67,6 +83,13 @@ final class EditorModel {
     /// Between the picture and the photo; for the crop tool's picture while that tool is in use.
     private(set) var map: PhotoMap?
     private(set) var failure: String?
+
+    /// The size of the photo, turned as it is shown but uncropped.
+    var photoSize: CGSize? {
+        guard let row = library.photos.first(where: { $0.id == photo }), row.width > 0, row.height > 0 else { return nil }
+        let isTurned = ["Transpose", "Rotate90", "Transverse", "Rotate270"].contains(library.edits?.orientation)
+        return isTurned ? CGSize(width: Int(row.height), height: Int(row.width)) : CGSize(width: Int(row.width), height: Int(row.height))
+    }
 
     /// Where the picture is in the loupe, with zoom and pan. The loupe keeps it current.
     var frame = CGRect.zero
@@ -144,23 +167,23 @@ final class EditorModel {
 
     private func render() async {
         guard let engine = library.engine, let photo, pixels.width > 0 else { return }
-        let draft = library.isDragging
-        var request = ViewRequest(
-            photo: photo, maxWidth: UInt32(pixels.width), maxHeight: UInt32(pixels.height), draft: draft, cropped: !isCropping,
-            before: showsBefore, overlay: overlay, part: nil)
+        let draft = library.isDragging, cropped = !isCropping
+        func request(_ size: CGSize, _ part: Part?) -> ViewRequest {
+            ViewRequest(
+                photo: photo, maxWidth: UInt32(size.width), maxHeight: UInt32(size.height), draft: draft, cropped: cropped, before: showsBefore,
+                overlay: overlay, part: part)
+        }
         do {
             // The map belongs to the picture it comes with.
-            let map = try await engine.photoMap(photo, cropped: !isCropping)
-            let whole = try await engine.view(request)
-            guard photo == self.photo else { return }
+            let map = try await engine.photoMap(photo, cropped: cropped)
+            let whole = try await engine.view(request(pixels, nil))
+            guard photo == self.photo, cropped == !isCropping else { return }
+            isWholePhoto = !cropped
             (self.map, picture, histogram, failure) = (map, whole.image, whole.histogram, nil)
             guard let part = visible, !stale || draft else { return }
             // Never more pixels than the photo has.
             let scale = min(zoom, max(1, map.nativeLongEdge() / Double(max(pixels.width, pixels.height)) * 1.0))
-            request.maxWidth = UInt32(pixels.width * scale)
-            request.maxHeight = UInt32(pixels.height * scale)
-            request.part = part
-            let sharp = try await engine.view(request)
+            let sharp = try await engine.view(request(CGSize(width: pixels.width * scale, height: pixels.height * scale), part))
             if photo == self.photo, part == visible { detail = (sharp.image, part) }
         } catch {
             if photo == self.photo { failure = text(of: error) }
