@@ -246,6 +246,11 @@ nonisolated final class Engine: Sendable {
         try await on(commands) { [core] in try core.addFoundMask(photo: photo, kind: kind, name: name, found: found) }
     }
 
+    /// The cameras, lenses, people… of the library, most frequent first. `field` is one of `library.filter`'s.
+    func facetValues(_ field: String) async throws -> [FacetValue] {
+        try await on(commands) { [core] in try core.facetValues(field: field) }
+    }
+
     /// Everyone who has a name.
     func people() async throws -> [Person] {
         try await on(commands) { [core] in core.people() }
