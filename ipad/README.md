@@ -15,7 +15,7 @@ Files, drives and Photos, Apple Pencil, background work, and HDR display.
 
 ## Build
 
-On a Mac with Xcode 26 or later, [rustup](https://rustup.rs) and `brew install xcodegen`:
+On a Mac with Xcode 27 (CI uses the `xcode-27` image), [rustup](https://rustup.rs) and `brew install xcodegen`:
 
 ```sh
 ipad/scripts/generate.sh sim        # or: device, all
