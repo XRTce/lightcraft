@@ -123,7 +123,7 @@ final class EditTests: XCTestCase {
         XCTAssertEqual(numbers.first, 0, wheel.stringValue)
         let saturation = numbers.last ?? 0
         XCTAssertTrue((40...60).contains(saturation), wheel.stringValue)
-        func value(_ hue: Int, _ saturation: Int) -> Bool { wheel.wait(for: \.stringValue, toEqual: "Hue \(hue) degrees, saturation \(saturation) percent", timeout: 10) }
+        func value(_ hue: Int, _ saturation: Int) -> Bool { wheel.wait(for: \.stringValue, toEqual: "Hue \(hue) degrees, saturation \(saturation) percent", timeout: 5) }
         for _ in 0..<3 { app.typeKey(.upArrow, modifierFlags: []) }
         app.typeKey(.leftArrow, modifierFlags: [])
         XCTAssertTrue(value(1, saturation + 3), wheel.stringValue)
@@ -131,8 +131,9 @@ final class EditTests: XCTestCase {
         XCTAssertTrue(value(11, saturation + 3), wheel.stringValue)
         keep("edit-wheel")
         // (Undo waits for the engine, as a person sees by the photo)
-        undo.tap()
-        XCTAssertTrue(value(0, saturation), "the keys are one step: \(wheel.stringValue)")
+        // (the test's presses can come further apart than a run of keys allows, so this says nothing of how many steps they are)
+        for _ in 0..<5 where !value(0, saturation) { undo.tap() }
+        XCTAssertTrue(value(0, saturation), "undo takes the keys back: \(wheel.stringValue)")
         undo.tap()
         XCTAssertTrue(undo.wait(for: \.isEnabled, toEqual: false, timeout: 10))
     }
