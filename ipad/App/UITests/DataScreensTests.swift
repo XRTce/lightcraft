@@ -181,23 +181,26 @@ final class DataScreensTests: XCTestCase {
         XCTAssertTrue(app.buttons["keyword-new"].exists, "the sheet is still open")
     }
 
+    /// Between the map, the editor and People, in every direction: SwiftUI stops the app when a stack is replaced wrongly.
     func testAPhotoIsShownInTheMap() {
         let app = launch()
-        let cells = app.descendants(matching: .any).matching(identifier: "photo-cell")
-        XCTAssertTrue(cells.firstMatch.waitForExistence(timeout: 60))
-        // (the first photo of the demo has no place, the second has one)
-        cells.element(boundBy: 1).tap()
+        open("place-map", in: app)
+        let pins = any(app, "photo-map").buttons.matching(NSPredicate(format: "label MATCHES '[0-9]+ photos?'"))
+        tap(pins.firstMatch)
+        tap(any(app, "map-thumbnail"))
         tap(app.buttons["tool-info"], 60)
         let more = app.buttons["place-more"]
         for _ in 0..<8 where !more.isHittable { app.scrollViews["info-panel"].firstMatch.swipeUp() }
         tap(more)
         tap(app.buttons["place-map"])
-        XCTAssertTrue(any(app, "photo-map").waitForExistence(timeout: 20))
-        XCTAssertTrue(app.staticTexts["1 photo"].firstMatch.waitForExistence(timeout: 20), "the photo is chosen on the map")
+        XCTAssertTrue(app.staticTexts["1 photo"].firstMatch.waitForExistence(timeout: 30), "the photo is chosen on the map")
+        // (seen from afar the pins gather; close to the photo each stands alone)
+        let gathered = pins.matching(NSPredicate(format: "NOT label BEGINSWITH '1 '"))
+        let near = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in MainActor.assumeIsolated { gathered.count == 0 && pins.count > 0 } }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [near], timeout: 20), .completed, "the map goes to the photo")
         keep("map-photo")
-
-        // From the map back into the editor, and from there to another place.
-        tap(any(app, "map-thumbnail"))
+        // (above a map XCTest calls nothing hittable)
+        any(app, "map-thumbnail").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(app.buttons["tool-info"].waitForExistence(timeout: 30))
         tap(app.buttons["Show Sidebar"].firstMatch)
         tap(app.buttons["place-people"].firstMatch)
