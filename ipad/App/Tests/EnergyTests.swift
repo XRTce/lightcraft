@@ -13,8 +13,9 @@ final class EnergyTests {
 
     init() async throws {
         // (`-photos`: the demo library many times over, for the test that asks for it)
-        if Test.current?.name.contains("LargeLibrary") == true { UserDefaults.standard.set(10_000, forKey: "photos") }
-        defer { UserDefaults.standard.removeObject(forKey: "photos") }
+        // (registered, so it is never written to disk: the app of the UI tests has the same settings)
+        UserDefaults.standard.register(defaults: ["photos": Test.current?.name.contains("LargeLibrary") == true ? 10_000 : 0])
+        defer { UserDefaults.standard.register(defaults: ["photos": 0]) }
         editor = EditorModel(library: library)
         library.start()
         for _ in 0..<1500 where library.photos.isEmpty { try await Task.sleep(for: .milliseconds(20)) }
@@ -23,7 +24,8 @@ final class EnergyTests {
         let window = UIWindow(windowScene: scene)
         window.frame = CGRect(x: 0, y: 0, width: 1000, height: 1300)
         window.rootViewController = UIHostingController(
-            rootView: EditorView(photo: photo, editor: editor).environment(library).environment(ExportModel(library: library)).environment(Router()))
+            rootView: EditorView(photo: photo, editor: editor).environment(library).environment(ExportModel(library: library))
+                .environment(StorageModel(library: library)).environment(Router()))
         window.isHidden = false
         self.window = window
         for _ in 0..<1500 where editor.picture == nil { try await Task.sleep(for: .milliseconds(20)) }
@@ -129,6 +131,11 @@ final class EnergyTests {
         await library.run(Call("mask.add", ["kind": "radial"])).value
         try await rest()
         #expect(try await cost("exposure with a mask") { try await drag("light.exposure", from: 0, by: 0.01) } <= most)
+        editor.overlay = .mask(id: nil, view: .color, tint: 0xFF2828, opacity: 50)
+        try await rest()
+        #expect(try await cost("exposure under the mask's tint") { try await drag("light.exposure", from: 0, by: 0.01) } <= most)
+        editor.overlay = .none
+        try await rest()
         editor.loupeChanged(pixels: CGSize(width: 1300, height: 2000), visible: Part(x: 0.3, y: 0.3, width: 0.4, height: 0.4))
         try await rest()
         // (zoomed in, the histogram has a small picture of its own, and the whole one follows at the end)

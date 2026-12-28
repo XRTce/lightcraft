@@ -17,15 +17,6 @@ struct EditorView: View {
         _editor = State(initialValue: editor)
     }
 
-    /// What the picture depends on, beside the loupe itself.
-    private struct Look: Equatable { let version: Int; let values: [Double]; let edits: Edits? }
-    private var look: Look {
-        let shown = editor.photo ?? photo
-        let develop = library.develop?.photo == shown ? library.develop : nil
-        return Look(
-            version: library.version(of: shown), values: develop?.controls.map(\.value) ?? [], edits: develop == nil ? nil : library.edits)
-    }
-
     /// The engine edits photos only: a video is played, and cut into new files.
     private var video: GridPhoto? {
         let shown = editor.photo ?? photo
@@ -62,9 +53,9 @@ struct EditorView: View {
         // (the bar lies on the dark editor, whatever the rest of the app is)
         .toolbarColorScheme(.dark, for: .navigationBar)
         .task(id: photo) { editor.show(photo) }
-        .onChange(of: look) { editor.invalidate() }
-        // (the draft on screen becomes a whole picture; the beginning of a drag changes nothing yet)
-        .onChange(of: library.isDragging) { if !library.isDragging { editor.invalidate() } }
+        .onAppear { library.editorAppeared() }
+        .onDisappear { library.editorDisappeared() }
+        .background { PictureFollower(editor: editor) }
         .onKeyPress(.leftArrow) { step(-1) }
         .onKeyPress(.rightArrow) { step(1) }
         .onKeyPress("y") { editor.compare = editor.compare == .sideBySide ? .off : .sideBySide; return .handled }
@@ -106,14 +97,46 @@ struct EditorView: View {
                 case .presets, .history, .info: EmptyView()
                 }
             }
-            if editor.picture == nil, editor.failure == nil { ProgressView() }
-            if let failure = editor.failure {
-                ContentUnavailableView("This Photo Can't Be Shown", systemImage: "exclamationmark.triangle", description: Text(failure))
-            }
+            PictureState(editor: editor)
         }
         .clipped()
         .overlay(alignment: .topLeading) { if editor.showsBefore { Text("Before").badge() } }
         .overlay(alignment: .bottom) { if editor.isProofing, !editor.isCropping { ProofBar(editor: editor) } }
+    }
+}
+
+/// Draws the photo again when its edits change. Apart from the editor, which would otherwise be laid out anew, with its
+/// toolbar and menus, at every step of a slider.
+private struct PictureFollower: View {
+    let editor: EditorModel
+    @Environment(LibraryModel.self) private var library
+
+    /// What the picture depends on, beside the loupe itself.
+    private struct Look: Equatable { let version: Int; let values: [Double]; let edits: Edits? }
+    private var look: Look {
+        let develop = library.develop?.photo == editor.photo ? library.develop : nil
+        return Look(
+            version: editor.photo.map(library.version(of:)) ?? 0, values: develop?.controls.map(\.value) ?? [], edits: develop == nil ? nil : library.edits)
+    }
+
+    var body: some View {
+        Color.clear
+            .onChange(of: look) { editor.invalidate() }
+            // (the draft on screen becomes a whole picture; the beginning of a drag changes nothing yet)
+            .onChange(of: library.isDragging) { if !library.isDragging { editor.invalidate() } }
+    }
+}
+
+/// Instead of a photo that is not there yet, or cannot be shown.
+private struct PictureState: View {
+    let editor: EditorModel
+
+    var body: some View {
+        if let failure = editor.failure {
+            ContentUnavailableView("This Photo Can't Be Shown", systemImage: "exclamationmark.triangle", description: Text(failure))
+        } else if editor.picture == nil {
+            ProgressView()
+        }
     }
 }
 

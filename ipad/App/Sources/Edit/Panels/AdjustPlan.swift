@@ -1,5 +1,6 @@
 import Foundation
 import LightCraftBridge
+import os
 
 /// The sections of the Edit panel, in order.
 nonisolated enum AdjustSection: String, CaseIterable, Identifiable, Sendable {
@@ -80,9 +81,19 @@ nonisolated struct AdjustPlace: Hashable, Sendable {
     ]
 
     init(of control: String) {
-        let row = Self.table.first { control.hasPrefix($0.0) }
-        (section, part) = (row?.1 ?? .other, row?.2 ?? .main)
+        self = Self.known.withLock { known in
+            if let place = known[control] { return place }
+            let row = Self.table.first { control.hasPrefix($0.0) }
+            let place = Self(section: row?.1 ?? .other, part: row?.2 ?? .main)
+            known[control] = place
+            return place
+        }
     }
+
+    init(section: AdjustSection, part: Part = .main) { (self.section, self.part) = (section, part) }
+
+    /// (the panel asks for every slider at every step of a drag)
+    private static let known = OSAllocatedUnfairLock<[String: Self]>(initialState: [:])
 }
 
 nonisolated extension Develop {
@@ -91,6 +102,15 @@ nonisolated extension Develop {
     }
 
     func controls(_ section: AdjustSection) -> [DevelopControl] { controls.filter { AdjustPlace(of: $0.id).section == section } }
+
+    /// Everything but the sliders.
+    var withoutControls: Develop {
+        Develop(
+            photo: photo, controls: [], blackAndWhite: blackAndWhite, whiteBalance: whiteBalance, profile: profile, profileName: profileName,
+            vignetteStyle: vignetteStyle, removeChromaticAberration: removeChromaticAberration, lensCorrections: lensCorrections,
+            embeddedLensProfile: embeddedLensProfile, previewOnly: previewOnly, upright: upright, constrainCrop: constrainCrop,
+            outdatedProcess: outdatedProcess, autoSync: autoSync)
+    }
 
     func control(_ id: String) -> DevelopControl? { controls.first { $0.id == id } }
 

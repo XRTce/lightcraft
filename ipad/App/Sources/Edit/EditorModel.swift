@@ -223,7 +223,8 @@ final class EditorModel {
     private func render() async {
         guard let engine = library.engine, let photo, pixels.width > 0 else { return }
         let draft = library.isDragging, cropped = !isCropping, hdr = showsHDR && cropped
-        let quality = draft ? Self.drafts.scale : 1
+        // (what lies over the picture is made by the processor, from pixels the GPU has to hand back: three times the work)
+        let quality = !draft ? 1 : overlay == .none ? Self.drafts.scale : min(Self.drafts.scale, 0.6)
         func request(scale: Double = 1, _ part: Part? = nil, before: Bool = false) -> ViewRequest {
             let scale = before ? scale : scale * quality
             return ViewRequest(
