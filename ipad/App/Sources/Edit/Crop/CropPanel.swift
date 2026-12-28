@@ -76,7 +76,7 @@ struct CropPanel: View {
                 Button("Turn Crop", systemImage: "rectangle.portrait.rotate") { library.run(.turnCrop) }
                 Button("New Aspect…", systemImage: "plus") { newAspect = true }
             }
-            .labelStyle(.iconOnly)
+            .labelStyle(.iconOnly).buttonStyle(PanelIconStyle())
             .frame(minHeight: Design.row)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 86), spacing: 8)], spacing: 8) {
                 ForEach(tool.aspects) { aspect in

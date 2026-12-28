@@ -23,7 +23,7 @@ struct HistoryPanel: View {
                         name = Date.now.formatted(date: .abbreviated, time: .shortened)
                         isNaming = true
                     }
-                    .labelStyle(.iconOnly).frame(width: Design.row, height: Design.row)
+                    .labelStyle(.iconOnly).buttonStyle(PanelIconStyle())
                     .accessibilityIdentifier("version-add")
                 }
                 Divider()

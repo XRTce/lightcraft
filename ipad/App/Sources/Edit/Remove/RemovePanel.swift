@@ -14,8 +14,7 @@ struct RemovePanel: View {
                 HStack {
                     Text("Remove").font(.headline)
                     Spacer()
-                    Button("Apple Pencil…", systemImage: "applepencil") { showsPencil = true }.labelStyle(.iconOnly)
-                        .frame(width: Design.row, height: Design.row)
+                    Button("Apple Pencil…", systemImage: "applepencil") { showsPencil = true }.labelStyle(.iconOnly).buttonStyle(PanelIconStyle())
                 }
                 modes
                 Text(hint).font(.footnote).foregroundStyle(.secondary)

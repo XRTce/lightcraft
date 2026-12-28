@@ -54,6 +54,8 @@ private struct AdjustActions: View {
         HStack(spacing: 8) {
             Button("Auto", systemImage: "wand.and.sparkles") { library.run(.autoSettings([develop.photo])) }
                 .buttonStyle(.bordered)
+                .lineLimit(1)
+                .fixedSize()
             Picker("Treatment", selection: Binding { develop.blackAndWhite } set: { library.run(.blackAndWhite($0)) }) {
                 Text("Color").tag(false)
                 Text("B&W").tag(true)

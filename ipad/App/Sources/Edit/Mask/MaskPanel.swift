@@ -86,7 +86,7 @@ struct MaskPanel: View {
                 Button("Delete All Masks", systemImage: "trash", role: .destructive) { confirmsDeletion = true }.disabled(tool.masks.isEmpty)
             }
             .labelStyle(.iconOnly)
-            Menu("New Mask", systemImage: "plus") { kinds(nil) }.labelStyle(.iconOnly).accessibilityIdentifier("mask-add")
+            Menu("New Mask", systemImage: "plus") { kinds(nil) }.labelStyle(.iconOnly).menuStyle(.button).buttonStyle(PanelIconStyle()).accessibilityIdentifier("mask-add")
         }
         .font(.title3)
         .frame(minHeight: Design.row)
