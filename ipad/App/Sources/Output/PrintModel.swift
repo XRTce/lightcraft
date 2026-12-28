@@ -179,6 +179,16 @@ final class PrintModel {
         }
     }
 
+    /// Back to how a first print is set up. Templates stay.
+    func reset() {
+        guard let engine = library.engine else { return }
+        Task {
+            await library.report { try await engine.run(.resetPrint) }
+            (settings, page, chosen) = (PageSettings(), 0, nil)
+            refresh()
+        }
+    }
+
     // MARK: Templates
 
     private func listTemplates() async { templates = await library.ask(.printTemplates, as: Templates.self)?.templates ?? templates }
