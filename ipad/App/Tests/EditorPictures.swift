@@ -90,4 +90,34 @@ final class EditorPictures {
         try await show(NavigationStack { EditorView(photo: photo, library: library) }, CGSize(width: 375, height: 1000))
         try keep("editor-slide-over-curve")
     }
+
+    /// The palette at the Pencil's tip, which nothing but a Pencil opens, and the dab beside it.
+    @Test func theBrushAndItsPalette() async throws {
+        defer { close() }
+        let editor = EditorModel(library: library), tool = editor.masks
+        editor.show(library.photos[0].id)
+        editor.tool = .mask
+        tool.add(.brush, op: nil)
+        let kept = tool.brush
+        defer { tool.brush = kept }
+        let view = HStack(spacing: 0) {
+            ZStack { LoupeView(editor: editor); MaskOverlay(editor: editor) }.clipped()
+            MaskPanel(editor: editor).frame(width: 340).background(Design.panel)
+        }
+        .background(Design.surround).environment(\.colorScheme, .dark).environment(editor)
+        try await show(view, CGSize(width: 1194, height: 780))
+        tool.preview.hold(true)
+        tool.brush = Brush(size: 0.08, feather: 70, flow: 100)
+        try await Task.sleep(for: .seconds(1))
+        try keep("brush-preview-soft")
+        tool.brush = Brush(size: 0.05, feather: 5, flow: 50)
+        tool.palette = CGPoint(x: 420, y: 380)
+        try await Task.sleep(for: .seconds(1))
+        try keep("brush-preview-palette")
+        tool.brush = Brush(size: 0.2, feather: 50, flow: 100)
+        try await Task.sleep(for: .seconds(1))
+        try keep("brush-preview-large")
+        tool.preview.hold(false)
+        try await wait { !tool.preview.isShown }
+    }
 }

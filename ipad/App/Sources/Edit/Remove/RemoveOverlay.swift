@@ -13,13 +13,14 @@ struct RemoveOverlay: View {
             StrokeCanvasView(canvas: canvas, editor: editor)
             Group {
                 if !tool.painter.isPainting { if tool.mode.isEye { eyes } else { spots } }
-                if tool.palette == nil, let tip = tool.painter.tip ?? editor.hover {
+                if tool.palette == nil, !tool.preview.isShown, let tip = tool.painter.tip ?? editor.hover {
                     BrushRing(at: tip, radius: (tool.painter.isPainting ? tool.painter.size : tool.brush.size) * editor.longEdgeOnScreen, feather: tool.brush.feather)
                 }
+                BrushPreviewMark(preview: tool.preview, editor: editor, brush: tool.brush, painter: tool.painter, palette: tool.palette)
             }
             .allowsHitTesting(false)
             if let palette = tool.palette {
-                PencilPalette(at: palette, brush: $tool.brush, close: { tool.palette = nil }) {
+                PencilPalette(at: palette, brush: $tool.brush, preview: tool.preview, close: { tool.palette = nil }) {
                     Picker("Method", selection: Binding { tool.mode } set: { tool.setMode($0) }) {
                         ForEach(RemoveMode.allCases) { Text($0.title).tag($0) }
                     }

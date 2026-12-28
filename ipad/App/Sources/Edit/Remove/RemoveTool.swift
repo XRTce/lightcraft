@@ -16,7 +16,11 @@ final class RemoveTool {
 
     var mode = RemoveMode.remove
     /// Size and feather of the next spot.
-    var brush = Brush(size: 0.015, feather: 50)
+    var brush = Brush(size: 0.015, feather: 50) {
+        // (a selected spot shows its own size)
+        didSet { if brush != oldValue, selected == nil || palette != nil { preview.changed() } }
+    }
+    let preview = BrushPreview()
     var opacity = 100.0
     /// Small marks stand out: 0 to 100, `nil` shows the photo as it is.
     var threshold: Double?

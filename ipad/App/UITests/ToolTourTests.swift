@@ -52,6 +52,9 @@ final class ToolTourTests: XCTestCase {
         app.buttons["mask-more"].tap()
         app.buttons["Apple Pencil…"].tap()
         XCTAssertTrue(app.switches["pencil-only"].waitForExistence(timeout: 10))
+        let field = app.descendants(matching: .any)["pencil-try"]
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.7))
+            .press(forDuration: 0.05, thenDragTo: field.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.4)))
         keep("pencil-settings")
         app.swipeUp()
         XCTAssertTrue(app.staticTexts["Squeeze"].firstMatch.waitForExistence(timeout: 10))
@@ -91,6 +94,9 @@ final class ToolTourTests: XCTestCase {
         XCTAssertTrue(exposure.waitForExistence(timeout: 30))
         exposure.dragThumb(by: 0.2)
         keep("mask-radial")
+        // Its colour is off while an effect is judged, and there again while its edge is changed.
+        keep("mask-feather-live") { app.sliders["Feather"].drag(by: -0.35, holding: 2) }
+        keep("mask-feather-after")
         app.buttons["mask-effects"].tap()
         app.buttons["effect-save"].tap()
         let name = app.textFields["effect-name"]
@@ -148,6 +154,24 @@ final class ToolTourTests: XCTestCase {
     private func expect(_ element: XCUIElement, toLeave value: String?) {
         let changed = expectation(for: NSPredicate { _, _ in MainActor.assumeIsolated { element.value as? String != value } }, evaluatedWith: nil)
         wait(for: [changed], timeout: 30)
+    }
+
+    /// A picture taken while something is held.
+    @MainActor
+    private func keep(_ name: String, during work: () -> Void) {
+        nonisolated(unsafe) var picture: XCUIScreenshot?
+        let taken = expectation(description: "a picture")
+        DispatchQueue.global().asyncAfter(deadline: .now() + 2) {
+            picture = XCUIScreen.main.screenshot()
+            taken.fulfill()
+        }
+        work()
+        wait(for: [taken], timeout: 20)
+        guard let picture else { return XCTFail("no picture") }
+        let shot = XCTAttachment(screenshot: picture)
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
     }
 
     @MainActor
