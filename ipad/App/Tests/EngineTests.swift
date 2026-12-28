@@ -24,6 +24,7 @@ struct EngineTests {
         model.start()
         try await wait { !model.photos.isEmpty }
         let photo = try #require(model.photos.first)
+        try await wait { model.develop != nil } // of the photo the library opens with, before any event
         let version = model.version(of: photo.id)
 
         let engine = try #require(model.engine)
