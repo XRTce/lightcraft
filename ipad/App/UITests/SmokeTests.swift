@@ -17,6 +17,7 @@ final class SmokeTests: XCTestCase {
 
         cell.tap()
         XCTAssertTrue(app.descendants(matching: .any)["loupe"].waitForExistence(timeout: 60))
+        XCTAssertTrue(app.sliders["Exposure"].waitForExistence(timeout: 30))
         app.sliders["Exposure"].adjust(toNormalizedSliderPosition: 0.7)
         keep("editor")
     }

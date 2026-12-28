@@ -27,7 +27,7 @@ report() {
   [ $status = 0 ] && return
   set +e
   sleep 1 # let tee finish
-  { grep -E 'error(\[E[0-9]+\])?:|Testing failed|TEST FAILED' "$log" | sort -u | head -40; grep -Ev '^(Failed frontend|/Applications/)' "$log" | tail -15 | cut -c1-3000; } | pbcopy
+  { grep -E 'error(\[E[0-9]+\])?:|Testing failed|TEST FAILED|"testFailures"' "$log" | cut -c1-6000 | sort -u | head -40; grep -Ev '^(Failed frontend|/Applications/)' "$log" | tail -15 | cut -c1-3000; } | pbcopy
   echo "The errors are on your clipboard. Everything: ipad/$log"
 }
 trap report EXIT

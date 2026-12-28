@@ -44,6 +44,8 @@ final class LibraryModel {
         guard let engine else { return }
         await report {
             photos = try await engine.grid()
+            // (selecting the photo that is active already is no change, so no event would bring this)
+            develop = try await engine.develop()
             history = try await engine.history()
             let notices = try await engine.notices()
             if !notices.isEmpty { failure = notices.joined(separator: "\n\n") }
