@@ -10,6 +10,8 @@ struct FilmstripView: View {
 
     var body: some View {
         let library = editor.library
+        // (read here, so that a new version alone also updates the strip)
+        let (all, each) = (library.version, library.versions)
         VStack(spacing: 0) {
             HStack {
                 if let photo = library.photos.first(where: { $0.id == editor.photo }) {
@@ -27,7 +29,7 @@ struct FilmstripView: View {
             .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
             if isShown {
                 Filmstrip(
-                    photos: library.photos, current: editor.photo, engine: library.engine, version: library.version(of:), onSelect: editor.show
+                    photos: library.photos, current: editor.photo, engine: library.engine, version: { all + each[$0, default: 0] }, onSelect: editor.show
                 )
                 .frame(height: Filmstrip.height + 8)
             }

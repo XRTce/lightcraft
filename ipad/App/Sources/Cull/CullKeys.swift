@@ -84,7 +84,7 @@ struct CullBar: View {
                 // The star that is set already takes the rating away.
                 Button { run(.rate(photo.rating == star ? 0 : star, ids, advance: advance && photo.rating != star)) } label: {
                     Image(systemName: star <= photo.rating ? "star.fill" : "star")
-                        .foregroundStyle(star <= photo.rating ? .white : .secondary)
+                        .foregroundStyle(star <= photo.rating ? Color.white : .secondary)
                         .frame(width: isCompact ? 34 : Design.row, height: Design.row)
                         .contentShape(.rect)
                 }

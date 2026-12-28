@@ -62,9 +62,11 @@ struct LibraryView: View {
     }
 
     private var contents: PhotoGrid.Contents {
-        PhotoGrid.Contents(
+        // (read here, so that a new version alone also updates the grid)
+        let (all, each) = (library.version, library.versions)
+        return PhotoGrid.Contents(
             engine: library.engine, photos: library.photos, groups: library.groups, selection: library.state.selection, source: PhotoSource(library.state),
-            version: library.version(of:), stacked: stacked, missing: missing, orderedAlbum: library.ordinaryAlbum, style: style, size: size,
+            version: { all + each[$0, default: 0] }, stacked: stacked, missing: missing, orderedAlbum: library.ordinaryAlbum, style: style, size: size,
             isSelecting: isSelecting)
     }
 
@@ -283,7 +285,7 @@ private struct LibrarySearch: ViewModifier {
                 library.run(.filter(["text": JSON(text)]))
             }
             .onChange(of: sought) { if !isPresented, text != sought { text = sought } }
-            .onChange(of: isPresented) { if isPresented { Task { keywords = (await library.ask(.keywords) ?? []).flatMap(\.all) } } }
+            .onChange(of: isPresented) { if isPresented { Task { keywords = (await library.ask(.keywords, as: [FilterPanel.Keyword].self) ?? []).flatMap(\.all) } } }
     }
 
     private var suggestions: [FilterPanel.Keyword] {

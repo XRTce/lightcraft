@@ -15,7 +15,7 @@ struct AssistedCullingView: View {
     @State private var found: Found?
 
     private struct Found { var picked = 0, rejected = 0, groups = 0, failed = 0, seen = 0 }
-    private struct Answer: Decodable, Sendable { var picked: Int; var rejected: Int; var groups: Int; var failed: [JSON]; var photos: [JSON] }
+    private nonisolated struct Answer: Decodable, Sendable { var picked: Int; var rejected: Int; var groups: Int; var failed: [JSON]; var photos: [JSON] }
 
     var body: some View {
         NavigationStack {
