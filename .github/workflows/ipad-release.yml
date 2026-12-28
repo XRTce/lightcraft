@@ -21,21 +21,12 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with: { workspaces: ipad/bridge }
       - run: brew install xcodegen
-      - run: ipad/scripts/generate.sh device
       - name: Version
         run: |
           echo "BUILD=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
           case "$GITHUB_REF_NAME" in ipad-v*) v=${GITHUB_REF_NAME#ipad-v} ;; *) v=0.1.0 ;; esac
           echo "VERSION=$v" >> "$GITHUB_ENV"
-      - name: Unsigned .ipa
-        working-directory: ipad
-        run: |
-          xcodebuild build -project App/LightCraftPad.xcodeproj -scheme LightCraftPad -configuration Release \
-            -destination 'generic/platform=iOS' -derivedDataPath build/DerivedData \
-            MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD" CODE_SIGNING_ALLOWED=NO -quiet
-          mkdir -p build/ipa/Payload
-          cp -R build/DerivedData/Build/Products/Release-iphoneos/LightCraftPad.app build/ipa/Payload/
-          (cd build/ipa && zip -qry ../LightCraftPad-unsigned.ipa Payload)
+      - run: ipad/scripts/build-ipa.sh "$VERSION" "$BUILD"
       - uses: actions/upload-artifact@v7
         with:
           name: LightCraftPad-unsigned
