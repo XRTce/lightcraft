@@ -17,10 +17,11 @@ struct ImportTests {
             try #require(picture.jpegData(compressionQuality: 0.9)).write(to: folder.appending(path: "IMG_\(index).jpg"))
         }
 
-        let library = LibraryModel()
+        let home = URL.temporaryDirectory.appending(path: "Library \(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let library = LibraryModel(folder: home)
         library.start()
-        try await wait { !library.photos.isEmpty }
-        let before = library.photos.count
+        try await wait { library.engine != nil }
         let importer = ImportModel(library: library)
 
         await importer.open([folder])
@@ -34,7 +35,7 @@ struct ImportTests {
         await importer.startImport()
         #expect(importer.result?.imported.count == 2, "only what was chosen")
         #expect(library.failure == nil && !importer.isBusy)
-        try await wait { library.photos.count == before + 2 }
+        try await wait { library.photos.count == 2 }
 
         await importer.open([folder])
         #expect(importer.chosen.count == 1, "only the photo that is still new")

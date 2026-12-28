@@ -18,6 +18,10 @@ final class LibraryModel {
     /// `.pause` while the person draws or scrolls.
     var pace = Pace.normal
 
+    private let folder: URL?
+
+    init(folder: URL? = Engine.libraryFolder) { self.folder = folder }
+
     func version(of photo: UInt64) -> Int { version + versions[photo, default: 0] }
 
     /// Why the library did not open.
@@ -31,7 +35,7 @@ final class LibraryModel {
         openFailure = nil
         following = Task {
             do {
-                engine = try await Engine.open()
+                engine = try await Engine.open(folder)
                 await follow()
             } catch {
                 openFailure = error
@@ -64,9 +68,9 @@ final class LibraryModel {
 
     /// Put the library that does not open aside, under another name in Files, and start an empty one.
     func startNewLibrary() async {
+        guard let path = folder?.path(percentEncoded: false) else { return }
         do {
-            let folder = Engine.libraryFolder.path(percentEncoded: false)
-            _ = try await Task.detached { try setLibraryAside(dir: folder) }.value
+            _ = try await Task.detached { try setLibraryAside(dir: path) }.value
             start()
         } catch {
             openFailure = error

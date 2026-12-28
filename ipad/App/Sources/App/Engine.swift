@@ -24,16 +24,18 @@ nonisolated final class Engine: Sendable {
         thumbnails.qualityOfService = .utility
     }
 
-    /// The person's library, visible in Files.
-    static var libraryFolder: URL { .documentsDirectory.appending(path: "LightCraft Library") }
+    /// The person's library, visible in Files. `nil` with `-demo` (UI tests, previews): a generated library in memory,
+    /// which photos cannot be copied into.
+    static var libraryFolder: URL? {
+        ProcessInfo.processInfo.arguments.contains("-demo") ? nil : .documentsDirectory.appending(path: "LightCraft Library")
+    }
 
-    /// `-demo` (UI tests, previews) opens the generated in-memory library instead of the person's own.
-    static func open() async throws -> Engine {
+    static func open(_ folder: URL? = libraryFolder) async throws -> Engine {
         try await withCheckedThrowingContinuation { done in
             DispatchQueue.global(qos: .userInitiated).async {
                 done.resume(with: Result {
-                    if ProcessInfo.processInfo.arguments.contains("-demo") { return Engine(core: Core.demo()) }
-                    return Engine(core: try Core.open(dir: libraryFolder.path(percentEncoded: false)))
+                    guard let folder else { return Engine(core: Core.demo()) }
+                    return Engine(core: try Core.open(dir: folder.path(percentEncoded: false)))
                 })
             }
         }
