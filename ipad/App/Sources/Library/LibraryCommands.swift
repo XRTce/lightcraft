@@ -67,6 +67,17 @@ nonisolated extension Call {
         on(ids, "photo.label", ["label": JSON(label), "advance": JSON(advance)])
     }
 
+    /// None, pick, reject, none.
+    static func cycleFlag(_ ids: [UInt64]? = nil, advance: Bool = false) -> Call { on(ids, "photo.cycleFlag", ["advance": JSON(advance)]) }
+    static func stepFlag(up: Bool, _ ids: [UInt64]? = nil, advance: Bool = false) -> Call {
+        on(ids, up ? "photo.increaseFlag" : "photo.decreaseFlag", ["advance": JSON(advance)])
+    }
+    static func stepRating(up: Bool, _ ids: [UInt64]? = nil, advance: Bool = false) -> Call {
+        on(ids, up ? "photo.increaseRating" : "photo.decreaseRating", ["advance": JSON(advance)])
+    }
+    /// Among the photos in view.
+    static func selectBy(_ what: [String: JSON]) -> Call { Call("library.selectBy", what) }
+
     // MARK: Photos
 
     static func delete(_ ids: [UInt64]?) -> Call { on(ids, "photo.delete") }
@@ -78,12 +89,10 @@ nonisolated extension Call {
     static func virtualCopy(_ ids: [UInt64]?) -> Call { on(ids, "photo.virtualCopy") }
     /// Photos whose file is not where it was: `[{id, path}]`.
     static let missingPhotos = Call("library.missing")
-    static let stackedPhotos = Call(
-        "catalog.query", ["filter": ["ruleSet": ["match": "all", "rules": [["field": "stacked", "op": "is", "value": true]]]], "limit": 1_000_000])
 
     // MARK: Stacks
 
-/// The active photo comes on top.
+    /// The active photo comes on top.
     static func stack(_ ids: [UInt64]?) -> Call { on(ids, "stack.group") }
     static func unstack(_ ids: [UInt64]?) -> Call { on(ids, "stack.ungroup") }
     static func takeOutOfStack(_ ids: [UInt64]?) -> Call { on(ids, "stack.remove") }
@@ -91,6 +100,8 @@ nonisolated extension Call {
     /// These two: the active photo.
     static let topOfStack = Call("stack.setTop")
     static let splitStack = Call("stack.split")
+    static let moveUpInStack = Call("stack.moveUp")
+    static let moveDownInStack = Call("stack.moveDown")
     /// Photos taken at most `gap` seconds apart.
     static func autoStack(gap: Int) -> Call { Call("stack.auto", ["gap": JSON(gap)]) }
     static let expandStacks = Call("stack.expandAll")

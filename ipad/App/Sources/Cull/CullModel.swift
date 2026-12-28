@@ -2,6 +2,7 @@ import CoreGraphics
 import Foundation
 import LightCraftBridge
 import Observation
+import os
 
 /// Going through photos full screen: one after the other, two against each other, or several side by side.
 @Observable
@@ -56,13 +57,32 @@ final class CullModel {
     func marks(of photo: UInt64) -> GridPhotoMarks? { library.photos.first { $0.id == photo }.map(GridPhotoMarks.init) }
     var place: Int? { library.photos.firstIndex { $0.id == current } }
 
+    // MARK: Measuring
+
+    /// `NextPhoto`: from asking for another photo until it is on screen. With the photo loaded ahead that is one frame.
+    private static let signposter = OSSignposter(subsystem: "io.github.xrtce.LightCraftPad", category: "culling")
+    @ObservationIgnored private var awaited: (photo: UInt64, interval: OSSignpostIntervalState)?
+
+    private func expect(_ photo: UInt64) {
+        if let awaited { Self.signposter.endInterval("NextPhoto", awaited.interval, "skipped") }
+        awaited = (photo, Self.signposter.beginInterval("NextPhoto", "ready: \(self.pictures[photo] != nil)"))
+    }
+
+    /// The view shows this photo's picture now.
+    func appeared(_ photo: UInt64) {
+        guard let awaited, awaited.photo == photo else { return }
+        Self.signposter.endInterval("NextPhoto", awaited.interval)
+        self.awaited = nil
+    }
+
     // MARK: Moving
 
     func step(_ by: Int) {
         dropDetails()
         switch mode {
         case .single:
-            if let next = neighbour(of: current, by) { select(next) }
+            guard let next = neighbour(of: current, by) else { return }
+            select(next)
         case .compare(let kept, let candidate):
             guard var next = neighbour(of: candidate, by) else { return }
             if next == kept { guard let after = neighbour(of: next, by) else { return }; next = after }
@@ -71,7 +91,9 @@ final class CullModel {
         case .survey(let photos):
             guard let at = photos.firstIndex(of: current) else { return }
             current = photos[(at + by + photos.count) % photos.count]
+            return load()
         }
+        expect(current)
         load()
     }
 

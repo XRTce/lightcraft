@@ -24,6 +24,12 @@ struct CullKeys: View {
                 Button(PhotoActions.title(ofLabel: label)) { run(.label(label, ids, advance: advance)) }
                     .keyboardShortcut(KeyEquivalent(Character("\(index + 6)")), modifiers: [])
             }
+            Button("Next Flag") { run(.cycleFlag(ids, advance: advance)) }.keyboardShortcut("`", modifiers: [])
+            Button("Flag Up") { run(.stepFlag(up: true, ids, advance: advance)) }.keyboardShortcut(.upArrow)
+            Button("Flag Down") { run(.stepFlag(up: false, ids, advance: advance)) }.keyboardShortcut(.downArrow)
+            Button("One Star More") { run(.stepRating(up: true, ids, advance: advance)) }.keyboardShortcut("]", modifiers: [])
+            Button("One Star Less") { run(.stepRating(up: false, ids, advance: advance)) }.keyboardShortcut("[", modifiers: [])
+            Button("Add to Target Album") { library.toggleTarget(ids) }.keyboardShortcut("b", modifiers: [])
         }
         .invisibleKeys()
     }

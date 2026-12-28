@@ -88,7 +88,8 @@ nonisolated extension [LibraryFolder] {
             if folder.own == 0, folder.children.count == 1 { return folder.children.shortened }
             return [
                 LibraryFolder(
-                    name: folder.name, path: folder.path, count: folder.count, children: folder.children.shortened, own: folder.own, selectable: true)
+                    name: folder.name, path: folder.path, count: folder.count, children: folder.children.shortened, own: folder.own, selectable: true,
+                    label: folder.label)
             ]
         }
     }

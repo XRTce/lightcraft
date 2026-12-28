@@ -30,6 +30,7 @@ struct CullView: View {
             }
             .background(Design.surround)
             .overlay { if showsHint { CullHint { showsHint = false } } }
+            .overlay(alignment: .top) { NoticeView() }
             .background { keys }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
@@ -190,6 +191,7 @@ private struct CullPhoto: View {
         .overlay { if !isAlone, cull.current == photo { Rectangle().strokeBorder(Color.accentColor, lineWidth: 3).allowsHitTesting(false) } }
         .overlay { if isAlone { verdict } }
         .contentShape(.rect)
+        .onChange(of: cull.pictures[photo] != nil, initial: true) { _, isShown in if isShown { cull.appeared(photo) } }
         .gesture(magnify)
         .simultaneousGesture(drag(fitted))
         .gesture(SpatialTapGesture(count: 2).onEnded { toggleZoom(at: $0.location, frame) }.exclusively(before: TapGesture().onEnded { cull.focus(photo) }))
@@ -211,13 +213,14 @@ private struct CullPhoto: View {
 
     @ViewBuilder
     private var corner: some View {
-        if let marks = cull.marks(of: photo) {
+        let isSurvey = if case .survey = cull.mode { true } else { false }
+        if let marks = cull.marks(of: photo), isSurvey || marks.flag != "none" || marks.rating > 0 {
             HStack(spacing: 4) {
                 if marks.flag != "none" {
                     Image(systemName: marks.flag == "pick" ? "flag.fill" : "flag.slash.fill").foregroundStyle(marks.flag == "pick" ? Color.white : .red)
                 }
                 if marks.rating > 0 { Text(String(repeating: "★", count: marks.rating)) }
-                if case .survey = cull.mode {
+                if isSurvey {
                     Button("Take Away", systemImage: "xmark") { cull.remove(photo) }
                         .labelStyle(.iconOnly)
                         .frame(width: Design.row, height: Design.row)
@@ -226,6 +229,7 @@ private struct CullPhoto: View {
             }
             .font(.footnote)
             .padding(.leading, 10)
+            .padding(.trailing, isSurvey ? 0 : 10)
             .frame(minHeight: 28)
             .background(.black.opacity(0.5), in: .capsule)
             .padding(6)
