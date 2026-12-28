@@ -13,8 +13,14 @@ struct CropOverlay: View {
                 PerspectiveGuides(editor: editor)
             } else if editor.isWholePhoto, let picture = editor.picture?.image, let crop = tool.crop {
                 CropStage(tool: tool, picture: picture, crop: crop)
-                AngleDial(value: tool.seenAngle, onChange: tool.setAngle) { $0 ? tool.beginTurn() : tool.endTurn() }
-                    .padding(.bottom, 8)
+                if tool.drawsBox {
+                    Label("Drag over the part to keep.", systemImage: "hand.draw").font(.footnote.bold()).foregroundStyle(.white)
+                        .padding(.horizontal, 14).padding(.vertical, 10).background(.black.opacity(0.6), in: .capsule).padding(.bottom, 16)
+                        .allowsHitTesting(false)
+                } else {
+                    AngleDial(value: tool.seenAngle, onChange: tool.setAngle) { $0 ? tool.beginTurn() : tool.endTurn() }
+                        .padding(.bottom, 8)
+                }
             }
         }
         .task(id: editor.photo) {
@@ -34,7 +40,8 @@ private struct CropStage: View {
         GeometryReader { space in
             // (room for the handles, and for the dial below)
             let stage = CGRect(x: 28, y: 28, width: max(space.size.width - 56, 40), height: max(space.size.height - 56 - 64, 40))
-            let fitted = CropFrame(crop, photo: CGSize(width: picture.width, height: picture.height), in: stage)
+            let photo = CGSize(width: picture.width, height: picture.height)
+            let fitted = tool.drawsBox ? CropFrame(wholeOf: crop, photo: photo, in: stage) : CropFrame(crop, photo: photo, in: stage)
             let frame = tool.held ?? fitted
             let rect = frame.rect(crop.geometry.rect)
             // While the photo is moved its crop stands still; while a side is pulled the photo does.
@@ -179,6 +186,17 @@ private struct CropTouches: UIViewRepresentable {
 
         @objc func pan(_ pan: UIPanGestureRecognizer) {
             let tool = touches.tool
+            if tool.drawsBox {
+                switch pan.state {
+                case .began:
+                    from = down
+                    tool.beginBox(touches.layout)
+                case .changed: tool.drawBox(from: from, to: pan.location(in: pan.view))
+                case .ended, .cancelled, .failed: tool.endDrag()
+                default: break
+                }
+                return
+            }
             switch pan.state {
             case .began:
                 // (the gesture begins some points after the finger did)
@@ -197,6 +215,7 @@ private struct CropTouches: UIViewRepresentable {
 
         /// Pinch and rotation make one change together.
         private func follow(_ gesture: UIGestureRecognizer, _ change: () -> Void) {
+            guard !touches.tool.drawsBox else { return }
             switch gesture.state {
             case .began:
                 fingers += 1

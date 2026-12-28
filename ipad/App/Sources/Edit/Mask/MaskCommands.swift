@@ -83,6 +83,7 @@ nonisolated extension Call {
         if alike { p["photos"] = "selected" }
         return Call("mask.applyEffect", p)
     }
+    static func applyMaskEffectToAll(_ name: String) -> Call { Call("mask.applyEffect", ["name": JSON(name), "all": true]) }
     /// `all`: every slider, so it also resets those at rest; else only those that were moved.
     static func saveMaskEffect(_ name: String, _ mask: Int, all: Bool, amount: Bool, brush: Brush?) -> Call {
         var p: [String: JSON] = ["name": JSON(name), "id": JSON(mask), "fields": all ? "all" : "changed", "amount": JSON(amount)]

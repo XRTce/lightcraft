@@ -203,6 +203,36 @@ struct ToolPlacementTests {
         try await change(.flipHorizontal(photo), "mirrored")
     }
 
+    /// Pulled by its pin, a painted mask moves with all its strokes, and that is one undo step.
+    @Test func aBrushMaskMovesByItsPin() async throws {
+        let (editor, _) = try await editor()
+        let library = editor.library, tool = editor.masks
+        await library.run(.addMask(.brush, op: nil)).value
+        try await wait { tool.mask != nil }
+        let mask = try #require(tool.mask).id
+        let dabs = (0..<5).map { StrokeRecorder.Dab(position: Position(x: 0, y: 0), pressure: Double($0) / 5) }
+        let points = (0..<5).map { Position(x: 0.3 + 0.05 * Double($0), y: 0.4) }
+        await library.run(.brushStroke(mask: mask, dabs, at: points, brush: Brush(), erase: false)).value
+        try await wait { !tool.pins.isEmpty }
+        let before = try #require(tool.mask?.components.first?.shape), pin = try #require(tool.pins.first).at
+        #expect(tool.grabs(pin))
+
+        func touch(_ phase: LoupeTouch.Phase, _ at: CGPoint) {
+            tool.touch(LoupeTouch(phase: phase, location: at, samples: [.init(position: editor.onPicture(at), pressure: nil, altitude: 1, azimuth: 0, roll: 0)], predicted: [], isPencil: false))
+        }
+        touch(.began, pin)
+        for step in 1...6 { touch(.moved, CGPoint(x: pin.x + 20 * Double(step), y: pin.y)) }
+        touch(.ended, CGPoint(x: pin.x + 120, y: pin.y))
+        try await wait { (tool.pins.first?.at.x ?? 0) > pin.x + 119 && !library.isDragging }
+        let after = try #require(tool.mask?.components.first?.shape)
+        let (was, now) = (before["strokes"].array[0], after["strokes"].array[0])
+        #expect(now["pressure"] == was["pressure"] && now["size"] == was["size"])
+        let ways = zip(was["points"].array, now["points"].array).map { ($1["x"].double ?? 0) - ($0["x"].double ?? 0) }
+        #expect(ways.count == was["points"].array.count && ways.allSatisfy { abs($0 - ways[0]) < 1e-6 && $0 > 0.05 })
+        await library.run(Call("edit.undo")).value
+        try await wait { tool.mask?.components.first?.shape == before }
+    }
+
     @Test func aSpotsSourceCanBeGrabbedAtEveryZoom() async throws {
         let (editor, _) = try await editor()
         let tool = editor.remover

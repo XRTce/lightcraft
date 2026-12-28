@@ -20,6 +20,15 @@ final class ToolTourTests: XCTestCase {
         keep("crop-pinched")
         app.buttons["crop-more"].tap()
         XCTAssertTrue(app.buttons["Crop to Film Frame"].waitForExistence(timeout: 10))
+        app.buttons["crop-draw"].tap()
+        XCTAssertTrue(app.staticTexts["Drag over the part to keep."].waitForExistence(timeout: 10))
+        keep("crop-draw")
+        before = stage.value as? String
+        stage.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.35))
+            .press(forDuration: 0.1, thenDragTo: stage.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.65)))
+        expect(stage, toLeave: before)
+        XCTAssertTrue(app.staticTexts["Drag over the part to keep."].waitForNonExistence(timeout: 10))
+        keep("crop-drawn")
     }
 
     /// Found by the system's recognition, or, where that does not run, estimated with a note that says so.

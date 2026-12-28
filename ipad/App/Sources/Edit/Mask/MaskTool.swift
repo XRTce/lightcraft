@@ -81,6 +81,7 @@ final class MaskTool {
     private enum Action {
         case drawGradient(from: Position, at: CGPoint, radial: Bool, op: MaskOp?, component: Int, isMade: Bool)
         case handle(Gradient.Handle, Gradient, mask: Int, component: Int, from: Position, roll: PencilRoll?, hasMoved: Bool)
+        case strokes(JSON, mask: Int, component: Int, from: Position)
         case takeColors
         case pin(Int, from: Position, at: CGPoint)
     }
@@ -317,14 +318,23 @@ final class MaskTool {
             live.step { .updateMask(mask, component: component, shape: shape.json) }
         case .takeColors: area?.to = touch.position
         case .pin(let index, let from, let at):
-            // Pulled, a gradient's pin moves it, selected or not.
+            // Pulled, a pin moves its gradient or strokes, selected or not.
             guard hypot(touch.location.x - at.x, touch.location.y - at.y) > 8, pins.indices.contains(index) else { return }
             let pin = pins[index]
-            guard let shape = Gradient(pin.mask.components[pin.component].shape) else { return }
+            let kept = pin.mask.components[pin.component].shape
+            if let shape = Gradient(kept) {
+                action = .handle(.body, shape, mask: pin.mask.id, component: pin.component, from: from, roll: nil, hasMoved: false)
+            } else if kept["kind"] == "brush" {
+                live.begin()
+                action = .strokes(kept, mask: pin.mask.id, component: pin.component, from: from)
+            } else {
+                return
+            }
             library.run(.selectMask(pin.mask.id))
             component = pin.component
-            action = .handle(.body, shape, mask: pin.mask.id, component: pin.component, from: from, roll: nil, hasMoved: false)
             move(touch)
+        case .strokes(let shape, let mask, let component, let from):
+            live.step { .updateMask(mask, component: component, shape: movedStrokes(shape, by: (p.x - from.x, p.y - from.y))) }
         case nil: break
         }
     }
@@ -347,6 +357,7 @@ final class MaskTool {
             }
             if done { hand = nil }
         case .handle(_, _, _, _, _, _, let hasMoved): if hasMoved { finishDrag(keep: done) }
+        case .strokes: finishDrag(keep: done)
         case .pin(let index, _, _) where done:
             let pins = pins
             guard pins.indices.contains(index) else { return }
@@ -395,6 +406,19 @@ final class MaskTool {
         case .showPalette: palette = palette == nil ? tip ?? CGPoint(x: editor.frame.midX, y: editor.frame.midY) : nil
         }
     }
+}
+
+/// A brush component with all its strokes somewhere else.
+nonisolated func movedStrokes(_ shape: JSON, by: (x: Double, y: Double)) -> JSON {
+    guard case .object(var fields) = shape else { return shape }
+    fields["strokes"] = .array(
+        shape["strokes"].array.map { stroke in
+            guard case .object(var stroke) = stroke else { return stroke }
+            stroke["points"] = .array(
+                (stroke["points"]?.array ?? []).map { ["x": JSON(($0["x"].double ?? 0) + by.x), "y": JSON(($0["y"].double ?? 0) + by.y)] })
+            return .object(stroke)
+        })
+    return .object(fields)
 }
 
 /// The candidate under a fingertip, the nearest if there are several.

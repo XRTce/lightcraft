@@ -51,6 +51,8 @@ struct CropPanel: View {
 
     private var more: some View {
         Menu("More", systemImage: "ellipsis.circle") {
+            Toggle("Draw a New Crop", systemImage: "rectangle.dashed", isOn: Binding { tool.drawsBox } set: { (tool.drawsBox, tool.drawsGuides) = ($0, false) })
+                .accessibilityIdentifier("crop-draw")
             Button("Crop to Film Frame", systemImage: "film") { Task { await tool.cropToFilmFrame() } }.disabled(tool.isSearching)
             let hidden = tool.allAspects.filter(\.hidden)
             if !hidden.isEmpty {
@@ -244,7 +246,7 @@ struct CropPanel: View {
                 choice("Level", "level", mode)
                 choice("Vertical", "vertical", mode)
                 choice("Full", "full", mode)
-                Button { tool.drawsGuides.toggle() } label: { label("By Lines", mode == "guided" || tool.drawsGuides) }
+                Button { (tool.drawsGuides, tool.drawsBox) = (!tool.drawsGuides, false) } label: { label("By Lines", mode == "guided" || tool.drawsGuides) }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(tool.drawsGuides ? .isSelected : [])
             }

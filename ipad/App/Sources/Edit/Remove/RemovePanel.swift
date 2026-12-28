@@ -90,7 +90,7 @@ struct RemovePanel: View {
 
     private func slider(_ title: String.LocalizationValue, _ value: Double, neutral: Double = 50, _ onChange: @escaping (Double) -> Void) -> some View {
         ValueSlider(
-            title: String(localized: title), value: value, range: 0...100, neutral: neutral, onChange: onChange,
+            title: String(localized: title), value: value, range: 0...100, neutral: neutral, fillsFromStart: true, onChange: onChange,
             onDrag: { on in if tool.selected != nil { on ? tool.live.begin() : tool.live.end() } })
     }
 

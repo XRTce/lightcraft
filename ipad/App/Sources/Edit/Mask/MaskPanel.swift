@@ -74,6 +74,7 @@ struct MaskPanel: View {
             Spacer()
             Toggle("Show Selection", systemImage: tool.showsTint ? "eye.circle.fill" : "eye.circle", isOn: $tool.showsTint)
                 .toggleStyle(.button).labelStyle(.iconOnly)
+                .keyboardShortcut("o", modifiers: [])
                 .accessibilityIdentifier("mask-tint")
             Menu("More", systemImage: "ellipsis.circle") {
                 Toggle("Show Photo Without Masks", systemImage: "eye.slash", isOn: $tool.hidesMasks).disabled(tool.masks.isEmpty)
@@ -83,7 +84,7 @@ struct MaskPanel: View {
             }
             .labelStyle(.iconOnly)
             .accessibilityIdentifier("mask-more")
-            .popover(isPresented: $showsDisplay) { SelectionDisplayView(display: $tool.display) }
+            .popover(isPresented: $showsDisplay) { SelectionDisplayView(display: $tool.display).preferredColorScheme(.dark) }
             Menu("New Mask", systemImage: "plus") { kinds(nil) }.labelStyle(.iconOnly).accessibilityIdentifier("mask-add")
         }
         .font(.title3)
@@ -372,6 +373,9 @@ private struct MaskAdjustments: View {
                 }
             }
             Divider()
+            if let current = effects?.current, tool.masks.count > 1 {
+                Button("Use on All Masks", systemImage: "circle.grid.2x1") { library.run(.applyMaskEffectToAll(current)) }
+            }
             if let current = effects?.current, library.state.selection.ids.count > 1 {
                 Button("Use on “\(mask.name)” of All Selected Photos", systemImage: "square.stack") { apply(current, alike: true) }
             }
@@ -471,7 +475,9 @@ private struct MaskAdjustments: View {
             ForEach(LocalControl.all.filter { $0.section == "blur" }) { slider($0) }
             Toggle("Blur the Outside Instead", isOn: flag("lens_blur_outside", inverted: false)).frame(minHeight: Design.row)
         } accessory: {
-            Toggle("Lens Blur", systemImage: "eye", isOn: flag("lens_blur_off", inverted: true)).labelStyle(.iconOnly).toggleStyle(.button)
+            let isOn = flag("lens_blur_off", inverted: true)
+            Button(isOn.wrappedValue ? "Turn Section Off" : "Turn Section On", systemImage: isOn.wrappedValue ? "eye" : "eye.slash") { isOn.wrappedValue.toggle() }
+                .labelStyle(.iconOnly).buttonStyle(.plain).frame(width: Design.row, height: Design.row)
         }
     }
 
