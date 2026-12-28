@@ -12,10 +12,12 @@ use serde_json::{Value, json};
 
 mod changes;
 mod develop;
+mod library;
 mod tasks;
 
 pub use changes::{ChangeListener, Changes};
 pub use develop::{Develop, DevelopControl, EditHistory, SliderTrack};
+pub use library::set_library_aside;
 pub use tasks::{BackgroundTask, Pace, TaskUnit};
 
 uniffi::setup_scaffolding!();
@@ -25,6 +27,9 @@ uniffi::setup_scaffolding!();
 pub enum CoreError {
     #[error("{0}")]
     Library(String),
+    /// Another copy of the app has it open: trying again later can help.
+    #[error("{0}")]
+    LibraryInUse(String),
     #[error("{0}")]
     Command(String),
     #[error("{0}")]
@@ -109,12 +114,22 @@ impl Core {
     /// Open the library in the folder `dir` (absolute), creating it if needed.
     #[uniffi::constructor]
     pub fn open(dir: String) -> Result<Arc<Self>, CoreError> {
-        if !std::path::Path::new(&dir).is_absolute() {
-            return Err(CoreError::Library(format!("the library folder must be an absolute path, not `{dir}`")));
-        }
-        let mut session = Session::new().with_fs().with_system_clock();
-        session.open_library(&dir, false).map_err(|e| CoreError::Library(e.to_string()))?;
-        Ok(Self::new(session))
+        Ok(Self::new(library::open(&dir)?))
+    }
+
+    /// Call when the app goes to the background: ends a drag and returns once every change is on disk.
+    pub fn save_all(&self) -> Result<(), CoreError> {
+        self.change(|s| (library::save_all(s), None))
+    }
+
+    /// Call on a memory warning: empties the caches.
+    pub fn free_memory(&self) {
+        library::free_memory(&mut self.lock());
+    }
+
+    /// What opening the library had to repair or could not read, in words for the person. Each is told once.
+    pub fn notices(&self) -> Vec<String> {
+        self.lock().take_library_warnings()
     }
 
     /// Run an engine command (the ids and parameters of `docs/control-protocol.md`). `params` is a JSON

@@ -1,0 +1,115 @@
+//! Keeping the library whole through what iPadOS does to an app: a new container path after an update,
+//! suspension, low memory, and a catalog that cannot be opened.
+
+use std::path::{Path, PathBuf};
+
+use lightcraft_engine::catalog::{Op, Source};
+use lightcraft_engine::{EngineError, Session, memory};
+
+use crate::CoreError;
+
+/// Holds the library's own path as of its last opening. In the library folder, so it travels with it.
+const LAST_PATH: &str = "last-path.txt";
+
+pub(crate) fn open(dir: &str) -> Result<Session, CoreError> {
+    if !Path::new(dir).is_absolute() {
+        return Err(CoreError::Library(format!("the library folder must be an absolute path, not `{dir}`")));
+    }
+    let mut s = Session::new().with_fs().with_system_clock();
+    s.open_library(dir, false).map_err(failed)?;
+    if let Some(now) = s.library.as_ref().map(|l| l.dir.clone()) {
+        follow_move(&mut s, &now).map_err(failed)?;
+    }
+    Ok(s)
+}
+
+fn failed(e: EngineError) -> CoreError {
+    match e {
+        EngineError::LibraryInUse(why) => CoreError::LibraryInUse(why),
+        e => CoreError::Library(e.to_string()),
+    }
+}
+
+/// The catalog holds absolute paths, and iPadOS gives the app's container a new path when it likes. Point the
+/// photos that moved along with the library at where they are now: those in it, and those beside it in Documents.
+fn follow_move(s: &mut Session, now: &Path) -> Result<(), EngineError> {
+    let record = now.join(LAST_PATH);
+    let before = match std::fs::read_to_string(&record) {
+        Ok(path) => PathBuf::from(path),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => now.to_path_buf(),
+        Err(e) => return Err(EngineError::Other(format!("can't read {}: {e}", record.display()))),
+    };
+    if before != now
+        && let (Some(from), Some(to)) = (before.parent(), now.parent())
+    {
+        relink(s, from, to)?;
+    }
+    if before != now || !record.exists() {
+        // written last: a crash before this only repeats the step
+        let new = now.join(format!("{LAST_PATH}.new"));
+        std::fs::write(&new, now.to_string_lossy().as_bytes())
+            .and_then(|()| std::fs::rename(&new, &record))
+            .map_err(|e| EngineError::Other(format!("can't write {}: {e}", record.display())))?;
+    }
+    Ok(())
+}
+
+fn relink(s: &mut Session, from: &Path, to: &Path) -> Result<(), EngineError> {
+    let mut ops: Vec<Op> = s
+        .catalog
+        .photos()
+        .filter_map(|p| {
+            let Source::File { path } = &p.source else { return None };
+            let old = Path::new(path);
+            let new = to.join(old.strip_prefix(from).ok()?);
+            // (still at the old path only: it did not move along)
+            (new.exists() || !old.exists()).then(|| Op::Relink {
+                id: p.id,
+                file_name: p.file_name.clone(),
+                source: Source::File { path: new.to_string_lossy().into_owned() },
+                format: None,
+                kind: None,
+            })
+        })
+        .collect();
+    if ops.is_empty() {
+        return Ok(());
+    }
+    let (from, to) = (from.to_string_lossy(), to.to_string_lossy());
+    ops.extend(s.catalog.folder_records_located(&from, &to));
+    s.commit("Follow Library", Op::Batch { ops })?;
+    // nothing the person did, so nothing to undo
+    s.undo.clear();
+    s.persist()?;
+    s.flush_log()
+}
+
+/// Everything on disk, for an app that may never run again.
+pub(crate) fn save_all(s: &mut Session) -> Result<(), CoreError> {
+    let saved = s.end_interaction().and_then(|()| s.persist()).and_then(|()| s.flush_log());
+    s.save_view();
+    saved.map_err(|e| CoreError::Library(e.to_string()))?;
+    match s.unsaved() {
+        Some((_, why)) => Err(CoreError::Library(format!("Some changes are not saved yet: {why}"))),
+        None => Ok(()),
+    }
+}
+
+/// Drop what can be made again.
+pub(crate) fn free_memory(s: &mut Session) {
+    let budget = memory::budget();
+    s.set_memory_budget(0); // the engine's minimum
+    s.set_memory_budget(budget);
+    memory::release();
+}
+
+/// Rename the library folder `dir`, which cannot be opened, so that a new one can take its place. Nothing is
+/// deleted. Returns the new path.
+#[uniffi::export]
+pub fn set_library_aside(dir: String) -> Result<String, CoreError> {
+    let failed = |e: std::io::Error| CoreError::Library(format!("can't rename {dir}: {e}"));
+    let free = (1..1000).map(|n| format!("{} (set aside {n})", dir.trim_end_matches('/'))).find(|p| !Path::new(p).exists());
+    let aside = free.ok_or_else(|| failed(std::io::ErrorKind::AlreadyExists.into()))?;
+    std::fs::rename(&dir, &aside).map_err(failed)?;
+    Ok(aside)
+}

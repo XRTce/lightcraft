@@ -22,14 +22,16 @@ nonisolated final class Engine: Sendable {
         thumbnails.qualityOfService = .utility
     }
 
+    /// The person's library, visible in Files.
+    static var libraryFolder: URL { .documentsDirectory.appending(path: "LightCraft Library") }
+
     /// `-demo` (UI tests, previews) opens the generated in-memory library instead of the person's own.
     static func open() async throws -> Engine {
         try await withCheckedThrowingContinuation { done in
             DispatchQueue.global(qos: .userInitiated).async {
                 done.resume(with: Result {
                     if ProcessInfo.processInfo.arguments.contains("-demo") { return Engine(core: Core.demo()) }
-                    let folder = URL.documentsDirectory.appending(path: "LightCraft Library")
-                    return Engine(core: try Core.open(dir: folder.path(percentEncoded: false)))
+                    return Engine(core: try Core.open(dir: libraryFolder.path(percentEncoded: false)))
                 })
             }
         }
@@ -67,6 +69,23 @@ nonisolated final class Engine: Sendable {
     func cancelTask(_ id: UInt64) async throws {
         try await on(commands) { [core] in _ = core.cancelTask(id: id) }
     }
+
+    /// Returns once every change is on disk.
+    func saveAll() async throws {
+        try await on(commands) { [core] in try core.saveAll() }
+    }
+
+    /// Empty the caches.
+    func freeMemory() async throws {
+        try await on(commands) { [core] in core.freeMemory() }
+    }
+
+    /// What opening the library had to repair, each told once.
+    func notices() async throws -> [String] {
+        try await on(commands) { [core] in core.notices() }
+    }
+
+    func pauseThumbnails(_ paused: Bool) { thumbnails.isSuspended = paused }
 
     /// Keep background work going. `true`: something is running, call again soon.
     func tick(_ pace: Pace) async throws -> Bool {

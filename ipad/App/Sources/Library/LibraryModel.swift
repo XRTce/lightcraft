@@ -20,16 +20,34 @@ final class LibraryModel {
 
     func version(of photo: UInt64) -> Int { version + versions[photo, default: 0] }
 
-    /// Open the library and follow its changes until the task ends.
-    func run() async {
-        guard engine == nil else { return }
+    /// Why the library did not open.
+    private(set) var openFailure: Error?
+    /// Of the app, not of a window: any window may close first.
+    private var following: Task<Void, Never>?
+
+    /// Open the library and follow its changes for as long as the app runs. Does nothing when that is already so.
+    func start() {
+        guard following == nil else { return }
+        openFailure = nil
+        following = Task {
+            do {
+                engine = try await Engine.open()
+                await follow()
+            } catch {
+                openFailure = error
+                following = nil
+            }
+        }
+    }
+
+    private func follow() async {
+        guard let engine else { return }
         await report {
-            let engine = try await Engine.open()
-            self.engine = engine
             photos = try await engine.grid()
             history = try await engine.history()
+            let notices = try await engine.notices()
+            if !notices.isEmpty { failure = notices.joined(separator: "\n\n") }
         }
-        guard let engine else { return }
         async let beat: Void = heartbeat(engine)
         for await event in engine.events {
             await report {
@@ -42,9 +60,20 @@ final class LibraryModel {
         await beat
     }
 
+    /// Put the library that does not open aside, under another name in Files, and start an empty one.
+    func startNewLibrary() async {
+        do {
+            let folder = Engine.libraryFolder.path(percentEncoded: false)
+            _ = try await Task.detached { try setLibraryAside(dir: folder) }.value
+            start()
+        } catch {
+            openFailure = error
+        }
+    }
+
     /// Run `work`; what it throws is shown to the person.
     func report(_ work: () async throws -> Void) async {
-        do { try await work() } catch is CancellationError {} catch { failure = error.localizedDescription }
+        do { try await work() } catch is CancellationError {} catch { failure = text(of: error) }
     }
 
     private func apply(_ changes: Changes, _ engine: Engine) async throws {
@@ -64,5 +93,13 @@ final class LibraryModel {
             }
             try? await Task.sleep(for: busy ? .milliseconds(250) : .seconds(1))
         }
+    }
+}
+
+/// An error in words for the person.
+nonisolated func text(of error: any Error) -> String {
+    switch error as? CoreError {
+    case .Library(let message), .LibraryInUse(let message), .Command(let message), .Render(let message), .NoPhoto(let message): message
+    case nil: error.localizedDescription
     }
 }

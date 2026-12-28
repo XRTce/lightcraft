@@ -14,13 +14,12 @@ struct EngineTests {
     @Test func aRefusedCommandThrowsReadableText() async throws {
         let engine = try await Engine.open()
         let error = await #expect(throws: CoreError.self) { try await engine.setControl("no.such.control", to: 1) }
-        #expect(error?.localizedDescription.contains("no.such.control") == true)
+        #expect(error.map(text(of:))?.contains("no.such.control") == true)
     }
 
     @Test func aCommandRunElsewhereUpdatesTheOpenGrid() async throws {
         let model = LibraryModel()
-        let following = Task { await model.run() }
-        defer { following.cancel() }
+        model.start()
         try await wait { !model.photos.isEmpty }
         let photo = try #require(model.photos.first)
         let version = model.version(of: photo.id)
