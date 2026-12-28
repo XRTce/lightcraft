@@ -207,7 +207,13 @@ final class LibraryModel {
 /// An error in words for the person.
 nonisolated func text(of error: any Error) -> String {
     switch error as? CoreError {
-    case .Library(let message), .LibraryInUse(let message), .Command(let message), .Render(let message), .NoPhoto(let message): message
+    case .Library(let message), .LibraryInUse(let message), .Command(let message), .Render(let message), .NoPhoto(let message): readable(message)
     case nil: error.localizedDescription
     }
+}
+
+/// The engine's reason without the command it names first: `invalid parameters for `keyword.create`: invalid: …`.
+nonisolated func readable(_ message: String) -> String {
+    let reason = message.replacing(/^(invalid parameters for `[^`]*`: |command `[^`]*` is not available right now: )?(invalid: )?/, with: "", maxReplacements: 1)
+    return reason.isEmpty ? message : reason.prefix(1).uppercased() + reason.dropFirst()
 }
