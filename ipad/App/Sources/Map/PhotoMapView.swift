@@ -7,6 +7,7 @@ struct PhotoMapView: View {
     /// Shows the photos chosen here in the grid; the view that opened this one leaves it.
     let showPhotos: () -> Void
     @Environment(LibraryModel.self) private var library
+    @Environment(Router.self) private var router
     @State private var placed: [PlacedPhoto]?
     @State private var chosen: [UInt64] = []
     @State private var map: MapModel?
@@ -44,6 +45,11 @@ struct PhotoMapView: View {
                 let model = map ?? MapModel(library: library)
                 await model.load()
                 map = model
+                if let photo = placed?.first(where: { $0.id == router.mapped }) {
+                    chosen = [photo.id]
+                    model.target = .init(lat: photo.lat, lon: photo.lon, metres: 2000)
+                }
+                router.mapped = nil
             }
             .sheet(item: $sheet) { sheet in
                 if let map {
@@ -155,6 +161,7 @@ private struct MapThumbnail: View {
         .buttonStyle(.plain)
         .hoverEffect()
         .accessibilityLabel(library.photos.first { $0.id == photo }?.name ?? "")
+        .accessibilityIdentifier("map-thumbnail")
         .task(id: library.version(of: photo)) { image = try? await library.engine?.thumbnail(photo, longEdge: 256) }
     }
 }

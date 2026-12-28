@@ -33,6 +33,52 @@ struct FaceSetup: View {
     }
 }
 
+/// A model file the person has: what it is and its terms, before it is installed.
+struct FaceModelFile: View {
+    let file: URL
+    let inspected: PeopleModel.Inspected
+    let people: PeopleModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var accepted = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if let model = inspected.model, inspected.reason == nil {
+                    Section(inspected.fileName) {
+                        LabeledContent("Model", value: model.name)
+                        LabeledContent("Licence", value: model.licence.name)
+                        if let notice = model.licence.notice, !notice.isEmpty { Text(notice).font(.footnote) }
+                        if let link = model.licence.url.flatMap(URL.init(string:)) { Link("Read the Terms", destination: link) }
+                    }
+                    if !inspected.assumptions.isEmpty {
+                        Section("Not Known for Certain") { ForEach(inspected.assumptions, id: \.self) { Text($0).font(.footnote) } }
+                    }
+                    if inspected.alreadyInstalled {
+                        Text("This model is on this iPad already.")
+                    } else {
+                        Section { Toggle("I accept these terms", isOn: $accepted) }
+                    }
+                } else {
+                    ContentUnavailableView("This File Can’t Be Used", systemImage: "exclamationmark.triangle", description: Text(inspected.reason ?? ""))
+                }
+            }
+            .navigationTitle("Face Model")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Install") {
+                        Task { await people.install(file) }
+                        dismiss()
+                    }
+                    .disabled(!accepted || inspected.model == nil || inspected.alreadyInstalled)
+                }
+            }
+        }
+    }
+}
+
 private struct FaceModelTerms: View {
     let models: FaceModels
     @Environment(PeopleModel.self) private var people
@@ -70,7 +116,7 @@ private struct FaceModelTerms: View {
                         LabeledContent("Download", value: "\(model.sizeBytes.formatted(.byteCount(style: .file))), \(model.downloadHost ?? "")")
                     }
                 }
-                Section { Toggle("I accept these terms", isOn: $accepted).accessibilityIdentifier("faces-accept") }
+                if !wanted.isEmpty { Section { Toggle("I accept these terms", isOn: $accepted).accessibilityIdentifier("faces-accept") } }
             }
             .navigationTitle("Find People")
             .navigationBarTitleDisplayMode(.inline)
@@ -79,12 +125,16 @@ private struct FaceModelTerms: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Download") {
-                        let models = wanted
-                        Task { await people.download(models) }
+                    // (a model that is here already is only chosen)
+                    Button(wanted.isEmpty ? "Use" : "Download") {
+                        let (models, chosen) = (wanted, recognizers.first { $0.id == recognizer && $0.installed })
+                        Task {
+                            if let chosen { await people.use(chosen) }
+                            if !models.isEmpty { await people.download(models) } else { await people.recognize(true) }
+                        }
                         dismiss()
                     }
-                    .disabled(!accepted || wanted.isEmpty)
+                    .disabled(wanted.isEmpty ? recognizer == nil : !accepted)
                 }
             }
         }

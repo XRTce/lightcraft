@@ -181,6 +181,29 @@ final class DataScreensTests: XCTestCase {
         XCTAssertTrue(app.buttons["keyword-new"].exists, "the sheet is still open")
     }
 
+    func testAPhotoIsShownInTheMap() {
+        let app = launch()
+        let cells = app.descendants(matching: .any).matching(identifier: "photo-cell")
+        XCTAssertTrue(cells.firstMatch.waitForExistence(timeout: 60))
+        // (the first photo of the demo has no place, the second has one)
+        cells.element(boundBy: 1).tap()
+        tap(app.buttons["tool-info"], 60)
+        let more = app.buttons["place-more"]
+        for _ in 0..<8 where !more.isHittable { app.scrollViews["info-panel"].firstMatch.swipeUp() }
+        tap(more)
+        tap(app.buttons["place-map"])
+        XCTAssertTrue(any(app, "photo-map").waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["1 photo"].firstMatch.waitForExistence(timeout: 20), "the photo is chosen on the map")
+        keep("map-photo")
+
+        // From the map back into the editor, and from there to another place.
+        tap(any(app, "map-thumbnail"))
+        XCTAssertTrue(app.buttons["tool-info"].waitForExistence(timeout: 30))
+        tap(app.buttons["Show Sidebar"].firstMatch)
+        tap(app.buttons["place-people"].firstMatch)
+        XCTAssertTrue(app.buttons["person"].firstMatch.waitForExistence(timeout: 30))
+    }
+
     /// The boxes of one photo's faces, reached from a person: naming one and removing one.
     func testFaceBoxesOfAPhoto() {
         let app = launch()

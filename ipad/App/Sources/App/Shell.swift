@@ -8,6 +8,8 @@ final class Router {
     var sidebar = NavigationSplitViewVisibility.automatic
     enum Place: String { case photos, people, map }
     var place = Place.photos
+    /// A photo the map shows when it opens.
+    var mapped: UInt64?
     /// Metadata beside the grid.
     var showsInfo = false
     /// Export, print or merge, over the window.
