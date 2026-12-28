@@ -7,7 +7,8 @@ struct EngineTests {
     @Test func demoLibraryRenders() async throws {
         let engine = try await Engine.open()
         let photo = try #require(try await engine.grid().first)
-        let image = try await engine.loupe(photo.id, fitting: CGSize(width: 512, height: 512), draft: false)
+        let request = ViewRequest(photo: photo.id, maxWidth: 512, maxHeight: 512, draft: false, cropped: true, before: false, overlay: .none, part: nil)
+        let image = try await engine.view(request).image
         #expect(max(image.width, image.height) > 0 && max(image.width, image.height) <= 512)
     }
 
