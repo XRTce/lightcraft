@@ -399,3 +399,139 @@ fn copies_that_cannot_be_written_are_reported_and_add_no_photo() {
     assert!(summary.imported.is_empty() && core.grid().is_empty(), "{summary:?}");
     assert!(summary.stopped.is_some() || summary.failed.iter().all(|f| !f.reason.is_empty()) && summary.failed.len() == 2, "{summary:?}");
 }
+
+/// A library with `n` photos imported from a card.
+fn library_of(dir: &std::path::Path, n: usize) -> Arc<Core> {
+    let core = Core::open(dir.join("Library").to_string_lossy().into_owned()).unwrap();
+    card(&dir.join("card"), n);
+    assert_eq!(import(&core, &dir.join("card")).imported.len(), n);
+    core
+}
+
+fn ids(core: &Core) -> Vec<u64> {
+    core.grid().iter().map(|p| p.id).collect()
+}
+
+#[test]
+fn an_export_writes_what_was_asked_and_goes_on_past_a_bad_photo() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = library_of(dir.path(), 3);
+    let out = dir.path().join("out");
+    std::fs::create_dir(&out).unwrap();
+    let folder = out.to_string_lossy().into_owned();
+    std::fs::remove_file(&paths(&core)[1]).unwrap();
+
+    let small = json!({"format": "jpeg", "quality": 80, "longEdge": 300}).to_string();
+    let summary = core.export_photos(ids(&core), small, folder.clone()).unwrap();
+    assert_eq!((summary.files.len(), summary.failed.len()), (2, 1), "{summary:?}");
+    assert!(!summary.failed[0].reason.is_empty());
+    for f in &summary.files {
+        let size = image::image_dimensions(f).unwrap();
+        assert_eq!(size.0.max(size.1), 300);
+    }
+
+    let deep = json!({"format": "png", "bitDepth": 16, "colorSpace": "displayP3", "longEdge": 200}).to_string();
+    let summary = core.export_photos(vec![ids(&core)[0]], deep, folder.clone()).unwrap();
+    let bytes = std::fs::read(&summary.files[0]).unwrap();
+    assert_eq!(image::load_from_memory(&bytes).unwrap().color().bits_per_pixel(), 48);
+    assert!(bytes.windows(4).any(|w| w == b"iCCP" || w == b"cICP"), "the colour space is in the file");
+
+    assert!(core.export_photos(ids(&core), json!({"formt": "jpeg"}).to_string(), folder).is_err(), "a misspelt setting is not ignored");
+    assert!(core.export_photos(ids(&core), "{}".into(), "/not/there".into()).is_err(), "a drive that is gone");
+    assert!(core.tasks().iter().all(|t| t.kind != "export"));
+}
+
+#[test]
+fn a_cancelled_export_leaves_only_whole_files() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = library_of(dir.path(), 12);
+    let out = dir.path().join("out");
+    std::fs::create_dir(&out).unwrap();
+    let (watcher, there) = (core.clone(), out.clone());
+    let stop = std::thread::spawn(move || {
+        while std::fs::read_dir(&there).unwrap().next().is_none() {
+            std::thread::yield_now();
+        }
+        watcher.tasks().iter().find(|t| t.kind == "export").is_some_and(|t| watcher.cancel_task(t.id))
+    });
+    let summary = core.export_photos(ids(&core), json!({"longEdge": 1500}).to_string(), out.to_string_lossy().into_owned()).unwrap();
+    assert!(stop.join().unwrap() && summary.cancelled && summary.files.len() < 12, "{summary:?}");
+    let there: Vec<_> = std::fs::read_dir(&out).unwrap().map(|e| e.unwrap().path()).collect();
+    assert_eq!(there.len(), summary.files.len());
+    for f in there {
+        image::open(f).unwrap();
+    }
+}
+
+#[test]
+fn a_bracket_merges_into_a_new_photo_unless_memory_is_short() {
+    let dir = tempfile::tempdir().unwrap();
+    let shots = dir.path().join("card");
+    std::fs::create_dir(&shots).unwrap();
+    for (i, dng) in lightcraft_merge::synth::bracket_dngs(480, 320, &[-2.0, 0.0, 2.0]).unwrap().into_iter().enumerate() {
+        std::fs::write(shots.join(format!("B{i}.dng")), dng).unwrap();
+    }
+    let core = Core::open(dir.path().join("Library").to_string_lossy().into_owned()).unwrap();
+    import(&core, &shots);
+    let bracket = ids(&core);
+    let options = json!({"deghost": "low"}).to_string();
+
+    assert!(core.merge_preview("merge.hdr".into(), bracket.clone(), options.clone()).unwrap().width > 0);
+    let short = core.merge_photos("merge.hdr".into(), bracket.clone(), options.clone(), 1000).unwrap_err().to_string();
+    assert!(short.contains("memory"), "{short}");
+    assert_eq!(core.grid().len(), 3, "neither made a photo");
+
+    let merged = core.merge_photos("merge.hdr".into(), bracket.clone(), options, 0).unwrap();
+    assert!(core.grid().iter().any(|p| p.id == merged && p.raw) && !bracket.contains(&merged));
+    assert!(core.loupe(merged, 200, 200, false).unwrap().width > 0);
+    assert!(core.merge_photos("merge.hdr".into(), vec![merged], "{}".into(), 0).is_err());
+    assert!(core.merge_photos("photo.delete".into(), bracket, "{}".into(), 0).is_err(), "only merges");
+}
+
+#[test]
+fn a_point_on_screen_finds_its_place_on_the_photo_through_crop_rotation_and_lens() {
+    use super::{PhotoSpace, Position};
+    let core = Core::demo();
+    let id = core.grid()[0].id;
+    run(&core, "library.select", json!({"ids": [id]}));
+    run(&core, "photo.rotateRight", json!({}));
+    run(&core, "crop.set", json!({"rect": [0.2, 0.1, 0.7, 0.8], "angle": 7}));
+    run(&core, "develop.set", json!({"control": "geometry.vertical", "value": 20}));
+    let points: Vec<_> = [(0.5, 0.5), (0.1, 0.8), (0.9, 0.2)].map(|(x, y)| Position { x, y }).into();
+    for space in [PhotoSpace::Image, PhotoSpace::Mask] {
+        for cropped in [true, false] {
+            let there = core.to_photo(id, cropped, space, points.clone()).unwrap();
+            let back = core.from_photo(id, cropped, space, there.clone()).unwrap();
+            for (a, b) in points.iter().zip(back) {
+                let b = b.unwrap();
+                assert!((a.x - b.x).abs() < 1e-3 && (a.y - b.y).abs() < 1e-3, "{space:?} {cropped} {a:?} {b:?}");
+            }
+            assert!(!cropped || (there[1].x - points[1].x).abs() > 0.01, "the crop moved it");
+        }
+    }
+}
+
+#[test]
+fn the_editor_can_ask_for_a_part_the_uncropped_photo_and_the_unedited_one() {
+    let core = Core::demo();
+    let id = core.grid()[0].id;
+    run(&core, "library.select", json!({"ids": [id]}));
+    run(&core, "develop.set", json!({"control": "light.exposure", "value": 2.0}));
+    run(&core, "crop.set", json!({"rect": [0.0, 0.0, 0.5, 1.0]}));
+    let all = super::ViewRequest { photo: id, max_width: 400, max_height: 400, draft: false, cropped: true, before: false, part: None };
+    let view = core.view(all.clone()).unwrap();
+    assert_eq!(view.histogram.len(), 3 * super::view::HISTOGRAM_BINS);
+    assert!(view.histogram.iter().all(|v| (0.0..=1.0).contains(v)));
+
+    let aspect = |v: &super::View| f64::from(v.pixels.width) / f64::from(v.pixels.height);
+    let uncropped = core.view(super::ViewRequest { cropped: false, ..all.clone() }).unwrap();
+    assert!(aspect(&uncropped) > 1.5 * aspect(&view));
+
+    let mean = |v: &super::View| v.pixels.rgba.iter().map(|b| f64::from(*b)).sum::<f64>() / v.pixels.rgba.len() as f64;
+    let before = core.view(super::ViewRequest { before: true, ..all.clone() }).unwrap();
+    assert!(mean(&before) < mean(&view) && (aspect(&before) - aspect(&view)).abs() < 0.02);
+
+    let part = super::Part { x: 0.5, y: 0.5, width: 0.25, height: 0.25 };
+    let zoomed = core.view(super::ViewRequest { max_width: 4000, max_height: 4000, part: Some(part), ..all }).unwrap();
+    assert!(zoomed.pixels.height > view.pixels.height / 4 && zoomed.pixels.height <= 1001);
+}

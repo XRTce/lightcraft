@@ -20,6 +20,7 @@ crate-type = ["staticlib", "cdylib", "lib"]
 
 [dependencies]
 lightcraft-engine = { path = "../../crates/engine", features = ["denoise"] }
+lightcraft-geom = { path = "../../crates/geom" }
 # HEIC is what iPads and iPhones write
 lightcraft-codecs = { path = "../../crates/codecs", features = ["heif"] }
 serde = "1"
@@ -29,6 +30,8 @@ thiserror = "2"
 uniffi = { version = "=0.32.2", default-features = false }
 
 [dev-dependencies]
+lightcraft-merge = { path = "../../crates/merge" }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 tempfile = "3"
 
 [lints.rust]

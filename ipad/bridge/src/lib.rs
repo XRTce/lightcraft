@@ -6,21 +6,26 @@
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use lightcraft_engine::catalog::PhotoId;
+use lightcraft_engine::catalog::{MediaKind, Photo, PhotoId};
 use lightcraft_engine::{Session, memory, undo_label_text};
 use serde_json::{Value, json};
 
 mod changes;
 mod develop;
+mod export;
 mod import;
 mod library;
+mod merge;
 mod tasks;
+mod view;
 
 pub use changes::{ChangeListener, Changes};
 pub use develop::{Develop, DevelopControl, EditHistory, SliderTrack};
+pub use export::{ExportFailure, ExportSummary};
 pub use import::{Candidate, CandidateState, ImportFailure, ImportReview, ImportSummary};
 pub use library::set_library_aside;
 pub use tasks::{BackgroundTask, Pace, TaskUnit};
+pub use view::{Part, PhotoSpace, Position, View, ViewRequest};
 
 uniffi::setup_scaffolding!();
 
@@ -55,6 +60,45 @@ pub struct GridPhoto {
     pub name: String,
     pub width: u32,
     pub height: u32,
+    pub raw: bool,
+    pub video: bool,
+    pub edited: bool,
+    /// 0 to 5.
+    pub rating: u8,
+    pub flag: Flag,
+    /// `red`, `yellow`, `green`, `blue` or `purple`.
+    pub label: Option<String>,
+    /// `YYYY-MM-DDThh:mm:ss`, local time of the camera.
+    pub captured: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum Flag {
+    None,
+    Pick,
+    Reject,
+}
+
+impl GridPhoto {
+    fn of(p: &Photo) -> Self {
+        Self {
+            id: p.id.0,
+            name: p.copy_name.clone().unwrap_or_else(|| p.file_name.clone()),
+            width: p.width,
+            height: p.height,
+            raw: p.kind == MediaKind::Raw,
+            video: p.kind == MediaKind::Video,
+            edited: p.is_edited(),
+            rating: p.rating,
+            flag: match p.flag {
+                lightcraft_engine::catalog::Flag::None => Flag::None,
+                lightcraft_engine::catalog::Flag::Pick => Flag::Pick,
+                lightcraft_engine::catalog::Flag::Reject => Flag::Reject,
+            },
+            label: p.label.map(develop::id_of),
+            captured: p.captured.clone(),
+        }
+    }
 }
 
 /// One open library and everything done to it. One per process: the library folder is locked while open.
@@ -200,10 +244,7 @@ impl Core {
     pub fn grid(&self) -> Vec<GridPhoto> {
         let mut s = self.lock();
         let (_, ids) = s.visible_shared();
-        ids.iter()
-            .filter_map(|id| s.catalog.photo(*id))
-            .map(|p| GridPhoto { id: p.id.0, name: p.file_name.clone(), width: p.width, height: p.height })
-            .collect()
+        ids.iter().filter_map(|id| s.catalog.photo(*id)).map(|p| GridPhoto::of(p)).collect()
     }
 
     /// A photo's thumbnail with its current edits, from the thumbnail cache when it has one.

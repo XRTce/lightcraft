@@ -109,7 +109,7 @@ pub struct EditHistory {
 }
 
 /// An enum's id as the engine writes it in JSON.
-fn id_of(v: impl serde::Serialize) -> String {
+pub(crate) fn id_of(v: impl serde::Serialize) -> String {
     serde_json::to_value(v).ok().and_then(|v| v.as_str().map(str::to_owned)).unwrap_or_default()
 }
 
