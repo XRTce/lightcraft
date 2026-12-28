@@ -498,7 +498,7 @@ fn a_point_on_screen_finds_its_place_on_the_photo_through_crop_rotation_and_lens
     run(&core, "crop.set", json!({"rect": [0.2, 0.1, 0.7, 0.8], "angle": 7}));
     run(&core, "develop.set", json!({"control": "geometry.vertical", "value": 20}));
     let points: Vec<_> = [(0.5, 0.5), (0.1, 0.8), (0.9, 0.2)].map(|(x, y)| Position { x, y }).into();
-    for space in [PhotoSpace::Image, PhotoSpace::Mask] {
+    for space in [PhotoSpace::Image, PhotoSpace::Mask, PhotoSpace::Guide] {
         for cropped in [true, false] {
             let map = core.photo_map(id, cropped).unwrap();
             let there = map.to_photo(space, points.clone());
@@ -563,4 +563,43 @@ fn the_commands_the_app_uses_exist() {
 fn commands_files(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
     let entries = std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().path());
     entries.flat_map(|p| if p.is_dir() { commands_files(&p) } else { vec![p] }).filter(|p| p.to_string_lossy().ends_with("Commands.swift")).collect()
+}
+
+#[test]
+fn zz_shapes() {
+    let core = Core::demo();
+    let id = core.grid()[0].id;
+    run(&core, "library.select", json!({"ids": [id]}));
+    let p = |c: &str, v| println!("{c}: {}", serde_json::to_string(&run(&core, c, v)).unwrap());
+    p("develop.beginInteraction", json!({"label": "Mask"}));
+    p("mask.add", json!({"kind": "linear", "start": [0.2, 0.2], "end": [0.3, 0.5]}));
+    p("mask.update", json!({"component": 0, "shape": {"kind": "linear", "start": {"x": 0.1, "y": 0.2}, "end": {"x": 0.5, "y": 0.6}}}));
+    p("mask.adjust", json!({"values": {"exposure": 1}}));
+    p("develop.endInteraction", json!({}));
+    p("mask.addComponent", json!({"op": "subtract", "kind": "radial"}));
+    p("mask.addComponent", json!({"op": "intersect", "kind": "luminanceRange"}));
+    p("mask.addComponent", json!({"op": "add", "kind": "colorRange"}));
+    p("mask.sampleColor", json!({"x": 0.5, "y": 0.5, "add": true}));
+    p("mask.addComponent", json!({"op": "add", "kind": "brush"}));
+    p("mask.brushStroke", json!({"points": [[0.2, 0.2], [0.4, 0.4]], "pressure": [0.2, 1], "size": 0.05}));
+    p("mask.pointColor.pick", json!({"x": 0.5, "y": 0.5}));
+    p("mask.sectionEnabled", json!({"section": "tone"}));
+    p("mask.refine", json!({"value": 20}));
+    p("mask.add", json!({"kind": "sky"}));
+    p("mask.add", json!({"kind": "subject"}));
+    println!("{:?}", core.execute("mask.add".into(), json!({"kind": "object"}).to_string()));
+    p("mask.effects", json!({}));
+    p("spot.add", json!({"mode": "heal", "points": [[0.5, 0.5]], "size": 0.02}));
+    p("spot.findDust", json!({}));
+    println!("{:?}", core.execute("spot.findBlemishes".into(), "{}".into()));
+    p("redeye.add", json!({"center": [0.5, 0.5], "rx": 0.03, "ry": 0.03}));
+    p("geometry.upright", json!({"mode": "auto"}));
+    p("geometry.guides", json!({"guides": [[0.1, 0.1, 0.12, 0.9], [0.8, 0.1, 0.78, 0.9]]}));
+    p("photo.flipHorizontal", json!({}));
+    p("photo.rotateRight", json!({}));
+    p("crop.aspects", json!({}));
+    p("crop.suggest", json!({}));
+    p("history.list", json!({}));
+    p("segment.model.status", json!({}));
+    p("develop.get", json!({}));
 }

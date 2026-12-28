@@ -1,7 +1,99 @@
 import LightCraftBridge
 import SwiftUI
 
+/// Spots, where their repair comes from, and the brush.
 struct RemoveOverlay: View {
     let editor: EditorModel
-    var body: some View { EmptyView() }
+    @State private var canvas = StrokeCanvas()
+    private var tool: RemoveTool { editor.remover }
+
+    var body: some View {
+        @Bindable var tool = tool
+        ZStack {
+            StrokeCanvasView(canvas: canvas, editor: editor)
+            Group {
+                if !tool.painter.isPainting { if tool.mode.isEye { eyes } else { spots } }
+                if tool.palette == nil, let tip = tool.painter.tip ?? editor.hover {
+                    BrushRing(at: tip, radius: (tool.painter.isPainting ? tool.painter.size : tool.brush.size) * editor.longEdgeOnScreen, feather: tool.brush.feather)
+                }
+            }
+            .allowsHitTesting(false)
+            if let palette = tool.palette {
+                PencilPalette(at: palette, brush: $tool.brush, close: { tool.palette = nil }) {
+                    Picker("Method", selection: Binding { tool.mode } set: { tool.setMode($0) }) {
+                        ForEach(RemoveMode.allCases) { Text($0.title).tag($0) }
+                    }
+                }
+            }
+        }
+        .animation(.snappy(duration: 0.15), value: tool.palette)
+        .onAppear {
+            tool.painter.canvas = canvas
+            editor.isDrawing = true
+            editor.onTouch = { [weak tool] in tool?.touch($0) }
+            editor.pencil.onAction = { [weak tool] in tool?.act($0, at: $1) }
+            editor.overlay = tool.overlay
+        }
+        .onChange(of: tool.overlay) { editor.overlay = tool.overlay }
+        .onChange(of: editor.photo) {
+            tool.painter.cancel()
+            canvas.clear()
+            (tool.note, tool.palette, tool.eye) = (nil, nil, nil)
+        }
+        .onChange(of: pictureID) { if canvas.isWaiting { canvas.clear() } }
+        .brushKeys($tool.brush.size)
+    }
+
+    private var pictureID: ObjectIdentifier? { (editor.detail?.image ?? editor.picture).map { ObjectIdentifier($0) } }
+
+    private var spots: some View {
+        ForEach(tool.spots.indices, id: \.self) { index in
+            let places = tool.places(of: index), isOn = index == tool.selected
+            if isOn, let source = places.source, tool.spots[index].mode != "fill" {
+                if let a = places.target.first, let b = source.first {
+                    Path { path in
+                        path.move(to: a)
+                        path.addLine(to: b)
+                    }
+                    .stroke(.white.opacity(0.7), style: StrokeStyle(lineWidth: 1, dash: [3, 4]))
+                }
+                SpotMark(points: source, radius: places.radius).stroke(.white, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])).shadow(color: .black, radius: 1)
+                if let b = source.first { Image(systemName: "arrow.up.and.down.and.arrow.left.and.right").font(.caption.bold()).foregroundStyle(.white).shadow(radius: 2).position(b) }
+            }
+            SpotMark(points: places.target, radius: places.radius)
+                .stroke(isOn ? Color.accentColor : .white.opacity(0.85), lineWidth: isOn ? 2 : 1.2)
+                .shadow(color: .black, radius: 1)
+                .accessibilityElement()
+                .accessibilityLabel("Spot \(index + 1)")
+                .accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
+                .accessibilityAction { editor.library.run(.selectSpot(index)) }
+        }
+    }
+
+    private var eyes: some View {
+        ForEach(tool.eyes.indices, id: \.self) { index in
+            if let place = tool.place(ofEye: index) {
+                SpotMark(points: [place.at], radius: place.radius).stroke(index == tool.eye ? Color.accentColor : .white, lineWidth: 1.5)
+                    .shadow(color: .black, radius: 1)
+                    .accessibilityElement()
+                    .accessibilityLabel("Eye \(index + 1)")
+                    .accessibilityAction { tool.eye = index }
+            }
+        }
+    }
+}
+
+/// The outline of a round or painted spot.
+private struct SpotMark: Shape {
+    let points: [CGPoint]
+    let radius: Double
+
+    func path(in rect: CGRect) -> Path {
+        guard let first = points.first else { return Path() }
+        let radius = max(radius, 5)
+        guard points.count > 1 else { return Path(ellipseIn: CGRect(x: first.x - radius, y: first.y - radius, width: radius * 2, height: radius * 2)) }
+        var line = Path()
+        line.addLines(points)
+        return line.strokedPath(StrokeStyle(lineWidth: radius * 2, lineCap: .round, lineJoin: .round)).union(Path())
+    }
 }

@@ -44,10 +44,14 @@ final class EditorModel {
     var tool = EditTool.adjust {
         didSet {
             guard tool != oldValue else { return }
+            previousTool = oldValue
             onTouch = nil
             adjust.aim = nil
             trial = nil
             overlay = adjust.restingOverlay
+            grabs = nil
+            isDrawing = false
+            pencil.onAction = nil
             invalidate()
         }
     }
@@ -62,11 +66,23 @@ final class EditorModel {
     let adjust = AdjustState()
     /// Set by the tool's overlay while it is on screen; `nil`: one finger pans.
     var onTouch: ((LoupeTouch) -> Void)?
+    /// Whether the tool wants a touch that begins there; one it does not want pans. `nil`: it wants all.
+    @ObservationIgnored var grabs: ((CGPoint) -> Bool)?
+    /// The tool draws on the photo, so the Pencil can have it for itself (``PencilSettings/onlyPencilDraws``).
+    var isDrawing = false
+    private(set) var previousTool = EditTool.adjust
+    @ObservationIgnored let pencil = PencilControl()
+    @ObservationIgnored private(set) lazy var crop = CropTool(editor: self)
+    @ObservationIgnored private(set) lazy var masks = MaskTool(editor: self)
+    @ObservationIgnored private(set) lazy var remover = RemoveTool(editor: self)
+
     /// The Pencil over the glass without touching, in the loupe's coordinates.
     var hover: CGPoint?
 
     /// The whole picture. The crop tool shows the photo uncropped and not turned.
     private(set) var picture: CGImage?
+    /// ``picture`` is the one for the crop tool.
+    private(set) var isWholePhoto = false
     /// The visible part, sharp, when zoomed in.
     private(set) var detail: (image: CGImage, part: Part)?
     /// The unedited photo for ``compare``, in the same place and as sharp.
@@ -77,6 +93,13 @@ final class EditorModel {
     /// Between the picture and the photo; for the crop tool's picture while that tool is in use.
     private(set) var map: PhotoMap?
     private(set) var failure: String?
+
+    /// The size of the photo, turned as it is shown but uncropped.
+    var photoSize: CGSize? {
+        guard let row = library.photos.first(where: { $0.id == photo }), row.width > 0, row.height > 0 else { return nil }
+        let isTurned = ["Transpose", "Rotate90", "Transverse", "Rotate270"].contains(library.edits?.orientation)
+        return isTurned ? CGSize(width: Int(row.height), height: Int(row.width)) : CGSize(width: Int(row.width), height: Int(row.height))
+    }
 
     /// Where the picture is in the loupe, with zoom and pan. The loupe keeps it current.
     var frame = CGRect.zero
@@ -170,22 +193,23 @@ final class EditorModel {
 
     private func render() async {
         guard let engine = library.engine, let photo, pixels.width > 0 else { return }
-        let draft = library.isDragging
+        let draft = library.isDragging, cropped = !isCropping
         func request(scale: Double = 1, _ part: Part? = nil, before: Bool = false) -> ViewRequest {
             ViewRequest(
                 photo: photo, maxWidth: UInt32(pixels.width * scale), maxHeight: UInt32(pixels.height * scale), draft: draft && !before,
-                cropped: !isCropping, before: showsBefore || before, overlay: before ? .none : overlay, part: part)
+                cropped: cropped, before: showsBefore || before, overlay: before ? .none : overlay, part: part)
         }
         do {
             // The map belongs to the picture it comes with.
-            let map = try await engine.photoMap(photo, cropped: !isCropping)
+            let map = try await engine.photoMap(photo, cropped: cropped)
             if let trial, !showsBefore {
                 let image = try await engine.tryLook(trial, on: photo, width: Int(pixels.width), height: Int(pixels.height), small: false)
                 if photo == self.photo, trial == self.trial { (self.map, picture, detail, failure) = (map, image, nil, nil) }
                 return
             }
             let whole = try await engine.view(request())
-            guard photo == self.photo else { return }
+            guard photo == self.photo, cropped == !isCropping else { return }
+            isWholePhoto = !cropped
             (self.map, picture, histogram, failure) = (map, whole.image, whole.histogram, nil)
             // (a drag changes only the edited side)
             if isComparing, !draft || before == nil {
