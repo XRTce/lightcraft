@@ -104,14 +104,6 @@ final class EditTests: XCTestCase {
     }
 
     @MainActor
-    func testTEMPHold() {
-        let app = openPhoto()
-        let c = app.sliders["Contrast"]
-        c.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)).press(forDuration: 0.05, thenDragTo: c.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.75)), withVelocity: .default, thenHoldForDuration: 3)
-        XCTFail("video")
-    }
-
-    @MainActor
     func testNumbersFollowTheRegion() {
         let app = openPhoto(["-AppleLocale", "de_DE"])
         XCTAssertEqual((app.sliders["Exposure"].value as? String)?.contains(","), true)

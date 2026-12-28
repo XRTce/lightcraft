@@ -106,6 +106,8 @@ struct ColorWheel: View {
     /// Ahead of the engine's answer.
     @State private var dragged: (hue: Double, saturation: Double)?
     @State private var start: (point: CGPoint, onRim: Bool)?
+    /// Ends a run of key presses.
+    @State private var nudging: Task<Void, Never>?
     @FocusState private var isFocused: Bool
 
     private var shown: (hue: Double, saturation: Double) { dragged ?? (hue, saturation) }
@@ -137,6 +139,7 @@ struct ColorWheel: View {
         }
         .aspectRatio(1, contentMode: .fit)
         .holdsPanel(start != nil)
+        .onDisappear { endNudging() }
         .focusable()
         .focused($isFocused)
         .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow], phases: [.down, .repeat], action: press)
@@ -154,6 +157,7 @@ struct ColorWheel: View {
 
     private func drag(_ radius: Double) -> PanelDrag {
         PanelDrag { down in
+            endNudging()
             let from = hypot(down.x - radius, down.y - radius)
             let now = shown
             start = (point: point(now.hue, now.saturation, radius), onRim: from > radius * 0.88 && now.saturation > 0 && now.saturation < 80)
@@ -180,10 +184,22 @@ struct ColorWheel: View {
         onChange(new.hue, new.saturation)
     }
 
-    /// One step, as one undo step.
+    /// A run of key presses is one drag, so it is one undo step.
     private func change(_ hue: Double, _ saturation: Double) {
-        onDrag(true)
+        guard start == nil else { return }
+        if nudging == nil { onDrag(true) }
+        nudging?.cancel()
         set(hue, saturation)
+        nudging = Task {
+            try? await Task.sleep(for: .milliseconds(500))
+            if !Task.isCancelled { endNudging() }
+        }
+    }
+
+    private func endNudging() {
+        guard nudging != nil else { return }
+        nudging?.cancel()
+        nudging = nil
         onDrag(false)
         settle()
     }
@@ -191,7 +207,7 @@ struct ColorWheel: View {
     private func settle() {
         Task {
             try? await Task.sleep(for: .milliseconds(200))
-            if start == nil { dragged = nil }
+            if start == nil, nudging == nil { dragged = nil }
         }
     }
 

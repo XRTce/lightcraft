@@ -3,7 +3,7 @@ import SwiftUI
 /// While a control is held, the rest of its panel fades, so that the photo is all there is to look at.
 @Observable
 final class PanelFade {
-    static let space = "fading panel"
+    nonisolated static let space = "fading panel"
     /// The held control, in the panel's coordinates.
     fileprivate(set) var held: CGRect?
     /// What stays as it is: the histogram.

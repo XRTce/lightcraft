@@ -117,6 +117,8 @@ final class LibraryModel {
 
     /// A slider or handle is being dragged: renders are drafts, and all changes make one undo step.
     private(set) var isDragging = false
+    /// Between ``beginDrag()`` and ``endDrag()``; ``isDragging`` lasts until the engine has taken in the end.
+    private var isHeld = false
     /// Not yet sent. A slider that moves faster than the engine answers skips values instead of queueing them.
     private var waiting: [String: Double] = [:]
     private var sending: Task<Void, Never>?
@@ -126,17 +128,26 @@ final class LibraryModel {
 
     @discardableResult
     func beginDrag() -> Task<Void, Never> {
-        guard !isDragging else { return Task {} }
-        isDragging = true
+        guard !isHeld else { return Task {} }
+        (isHeld, isDragging) = (true, true)
         return run(.beginInteraction)
     }
 
     @discardableResult
     func endDrag() -> Task<Void, Never> {
-        guard isDragging else { return Task {} }
-        return Task {
+        guard isHeld else { return Task {} }
+        isHeld = false
+        // (in line like any command, so a drag that follows at once begins after this one's end)
+        let previous = last, sending = sending, engine = engine
+        let end = Task {
+            await previous?.value
             await sending?.value
-            await run(.endInteraction).value
+            await report { try await engine?.run(.endInteraction) }
+        }
+        last = end
+        return Task {
+            await end.value
+            guard !isHeld else { return }
             isDragging = false
             guard libraryIsStale, let engine else { return }
             libraryIsStale = false

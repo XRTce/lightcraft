@@ -291,6 +291,7 @@ private struct PointCurve: View {
     @State private var grabbed: (index: Int, from: Position)?
     @State private var selected: Int?
     @State private var isMoving = false
+    @State private var nudging: Task<Void, Never>?
     @FocusState private var isFocused: Bool
 
     init(editor: EditorModel, channel: CurveChannel, stored: [Edits.Point]) {
@@ -319,6 +320,7 @@ private struct PointCurve: View {
             .aspectRatio(1, contentMode: .fit)
             .background(.black.opacity(0.35), in: .rect(cornerRadius: 6))
             .holdsPanel(isMoving)
+            .onDisappear { endNudging() }
             .focusable()
             .focused($isFocused)
             .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow, .delete, .deleteForward], phases: [.down, .repeat], action: press)
@@ -333,6 +335,7 @@ private struct PointCurve: View {
 
     private func drag(_ size: CGSize) -> PanelDrag {
         PanelDrag { start in
+            endNudging()
             grab(start, size)
             guard grabbed != nil else { return }
             isMoving = true
@@ -354,6 +357,7 @@ private struct PointCurve: View {
 
     private func tap(_ at: CGPoint, _ size: CGSize) {
         guard !isMoving else { return }
+        endNudging()
         grab(at, size)
         grabbed = nil
         guard let dragged else { return }
@@ -383,12 +387,13 @@ private struct PointCurve: View {
         live.then {
             Task {
                 try? await Task.sleep(for: .milliseconds(200))
-                if grabbed == nil { dragged = nil }
+                if grabbed == nil, nudging == nil { dragged = nil }
             }
         }
     }
 
     private func edit(_ change: (inout CurvePoints) -> Void) {
+        endNudging()
         var now = points
         change(&now)
         dragged = now
@@ -397,7 +402,26 @@ private struct PointCurve: View {
     }
 
     private func nudge(_ index: Int, _ dx: Double, _ dy: Double) {
-        edit { $0.move(index, to: Position(x: $0.points[index].x + dx, y: $0.points[index].y + dy)) }
+        // A run of key presses is one undo step.
+        guard !isMoving else { return }
+        if nudging == nil { live.begin() }
+        nudging?.cancel()
+        var now = points
+        now.move(index, to: Position(x: now.points[index].x + dx, y: now.points[index].y + dy))
+        dragged = now
+        live.step { .curve(channel, now.points) }
+        nudging = Task {
+            try? await Task.sleep(for: .milliseconds(500))
+            if !Task.isCancelled { endNudging() }
+        }
+    }
+
+    private func endNudging() {
+        guard nudging != nil else { return }
+        nudging?.cancel()
+        nudging = nil
+        live.end()
+        settle()
     }
 
     private func removeSelected() {
