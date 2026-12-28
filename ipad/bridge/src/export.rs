@@ -6,8 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use lightcraft_engine::activity::Cancel;
 use lightcraft_engine::catalog::PhotoId;
 use lightcraft_engine::export::{
-    Destination, Disk, ExportOptions, Resize, Watermark, draw_watermark, output_size, prepare_batch, prepare_export, run_batch,
-    write_file_durable,
+    Destination, Disk, ExportOptions, Resize, Watermark, draw_watermark, output_size, prepare_batch, prepare_export, run_batch, write_file_durable,
 };
 use lightcraft_engine::guard;
 use lightcraft_raster::Rgba8;

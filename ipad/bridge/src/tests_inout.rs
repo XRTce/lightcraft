@@ -221,7 +221,8 @@ fn videos_are_copied_with_the_same_care_as_photos() {
     };
     assert_eq!(offered(&core).len(), 2);
 
-    let videos: Vec<Value> = clips.iter().map(|c| json!({"path": c, "width": 64, "height": 36, "duration": 2.5, "captured": "2026-05-12T10:00:00"})).collect();
+    let videos: Vec<Value> =
+        clips.iter().map(|c| json!({"path": c, "width": 64, "height": 36, "duration": 2.5, "captured": "2026-05-12T10:00:00"})).collect();
     let params = |mode: &str| json!({"paths": [source.join("IMG_0000.jpg")], "videos": videos, "mode": mode, "albumName": "Clips", "backup": second, "keywords": ["trip"]});
     let summary = core.import_photos(params("copy").to_string(), None).unwrap();
     assert_eq!((summary.failed.len(), summary.no_backup.len(), &summary.stopped), (0, 0, &None), "{summary:?}");
@@ -249,7 +250,8 @@ fn a_moved_video_leaves_the_card_only_with_its_second_copy() {
     let clip = source.join("B.MP4");
     std::fs::write(&clip, vec![7; 1 << 20]).unwrap();
     let core = Core::open(text(&dir.path().join("Library"))).unwrap();
-    let import = |backup: Value| core.import_photos(json!({"paths": [], "videos": [{"path": clip}], "mode": "move", "backup": backup}).to_string(), None);
+    let import =
+        |backup: Value| core.import_photos(json!({"paths": [], "videos": [{"path": clip}], "mode": "move", "backup": backup}).to_string(), None);
     match import(json!(blocked)) {
         Ok(summary) => assert_eq!((summary.no_backup.len(), summary.kept.len()), (1, 1), "{summary:?}"),
         Err(_) => assert!(core.grid().is_empty()),

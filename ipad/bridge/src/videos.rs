@@ -130,7 +130,12 @@ pub(crate) struct Copied {
 
 /// Copy `video`, and make its record. `None`: skipped, `summary` says why. `Err`: no more can be copied.
 pub(crate) fn copy_in(
-    video: &Video, number: usize, target: &mut Target, options: &ImportOptions, cancel: &AtomicBool, summary: &mut ImportSummary,
+    video: &Video,
+    number: usize,
+    target: &mut Target,
+    options: &ImportOptions,
+    cancel: &AtomicBool,
+    summary: &mut ImportSummary,
 ) -> Result<Option<Copied>, String> {
     let from = PathBuf::from(&video.path);
     let fail = |reason: String| ImportFailure { path: video.path.clone(), reason };
@@ -196,7 +201,12 @@ pub(crate) fn copy_in(
 impl Copied {
     /// Into the library, and into `album` or a new one. Returns the album.
     pub(crate) fn add(
-        mut self, s: &mut Session, options: &ImportOptions, album: Option<u64>, new_album: Option<&str>, summary: &mut ImportSummary,
+        mut self,
+        s: &mut Session,
+        options: &ImportOptions,
+        album: Option<u64>,
+        new_album: Option<&str>,
+        summary: &mut ImportSummary,
     ) -> Result<Option<u64>, EngineError> {
         let id = s.catalog.alloc_photo_id();
         self.photo.id = id;
