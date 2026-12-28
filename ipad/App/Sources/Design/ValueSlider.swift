@@ -14,7 +14,7 @@ struct ValueSlider: View {
     var position: ((Double) -> Double)?
     var valueAt: ((Double) -> Double)?
     let onChange: (Double) -> Void
-    /// `true` when a drag begins, `false` when it ends.
+    /// `true` when a drag or a run of key presses begins, `false` when it ends.
     var onDrag: (Bool) -> Void = { _ in }
     var onReset: (() -> Void)?
 
@@ -22,6 +22,9 @@ struct ValueSlider: View {
     @State private var dragged: Double?
     @State private var place = 0.0
     @State private var last: CGFloat?
+    /// Ends a run of key presses.
+    @State private var nudging: Task<Void, Never>?
+    @State private var width = 1.0
     @State private var typing = false
     @State private var typed = ""
     @FocusState private var focused: Bool
@@ -30,89 +33,188 @@ struct ValueSlider: View {
     private func place(of v: Double) -> Double {
         position?(v) ?? (v - range.lowerBound) / max(range.upperBound - range.lowerBound, .ulpOfOne)
     }
-    private func value(at p: Double) -> Double {
-        let raw = valueAt?(p) ?? range.lowerBound + p * (range.upperBound - range.lowerBound)
-        return ((raw / step).rounded() * step).clamped(to: range)
-    }
+    private func value(at p: Double) -> Double { onStep(valueAt?(p) ?? range.lowerBound + p * (range.upperBound - range.lowerBound)) }
+    private func onStep(_ v: Double) -> Double { ((v / step).rounded() * step).clamped(to: range) }
+    private var number: String { shown.formatted(.number.precision(.fractionLength(decimals))) }
 
     var body: some View {
         VStack(spacing: 4) {
             HStack {
                 Text(title).foregroundStyle(shown == neutral ? .secondary : .primary)
                 Spacer()
-                Button(shown.formatted(.number.precision(.fractionLength(decimals)))) {
+                Button(number) {
                     typed = shown.formatted(.number.precision(.fractionLength(decimals)).grouping(.never))
                     typing = true
                 }
                 .buttonStyle(.plain).monospacedDigit()
+                // (the text is lower than a finger needs)
+                .contentShape(Rectangle().inset(by: -10))
                 .popover(isPresented: $typing) {
                     TextField(title, text: $typed).keyboardType(.numbersAndPunctuation).textFieldStyle(.roundedBorder).frame(width: 140).padding()
                         .onSubmit {
-                            if let number = try? Double(typed, format: .number) { onChange(number.clamped(to: range)) }
+                            if let number = Self.parse(typed) { onChange(number.clamped(to: range)) }
                             typing = false
                         }
                 }
             }
             .font(.subheadline)
-            GeometryReader { size in
-                let width = max(size.size.width - 20, 1)
-                ZStack(alignment: .leading) {
-                    Capsule().fill(track).frame(height: 4).padding(.horizontal, 10)
-                    let from = place(of: neutral.clamped(to: range)) * width, to = place(of: shown) * width
-                    Capsule().fill(.white.opacity(0.75)).frame(width: abs(to - from), height: 4).offset(x: min(from, to) + 10)
-                    Circle().fill(.white).frame(width: 20, height: 20).shadow(radius: 1).scaleEffect(dragged == nil ? 1 : 1.25).offset(x: to)
-                }
-                .frame(maxHeight: .infinity)
-                .contentShape(.rect)
-                .gesture(drag(width: width))
-                .simultaneousGesture(TapGesture(count: 2).onEnded { onReset?() ?? onChange(neutral) })
+            ZStack(alignment: .leading) {
+                Capsule().fill(track).frame(height: 4).padding(.horizontal, 10)
+                let from = place(of: neutral.clamped(to: range)) * width, to = place(of: shown) * width
+                Capsule().fill(.white.opacity(0.75)).frame(width: abs(to - from), height: 4).offset(x: min(from, to) + 10)
+                Circle().fill(.white).frame(width: 20, height: 20).shadow(radius: 1).scaleEffect(last == nil ? 1 : 1.25).offset(x: to)
             }
             .frame(height: 24)
+            .onGeometryChange(for: Double.self) { max($0.size.width - 20, 1) } action: { width = $0 }
         }
         .frame(minHeight: Design.row)
+        .contentShape(.rect)
+        .gesture(PanelDrag(onlySideways: true, onBegan: { _ in begin() }, onMoved: move, onEnded: end))
+        .simultaneousGesture(TapGesture(count: 2).onEnded { onReset?() ?? onChange(neutral) })
+        .holdsPanel(last != nil)
         .focusable()
         .focused($focused)
         .onKeyPress(keys: [.leftArrow, .rightArrow], phases: [.down, .repeat]) { key in
             nudge((key.key == .rightArrow ? 1 : -1) * (key.modifiers.contains(.shift) ? 10 : 1))
             return .handled
         }
+        .onDisappear {
+            if last != nil { end() }
+            if nudging != nil { endNudging() }
+        }
         .sensoryFeedback(.alignment, trigger: dragged == neutral) { $1 }
         .accessibilityRepresentation {
-            Slider(value: Binding { shown } set: { onChange($0) }, in: range, step: step) { Text(title) }
+            Slider(value: Binding { shown } set: { onChange($0) }, in: range, step: step) { Text(title) }.accessibilityValue(Text(number))
         }
         .accessibilityIdentifier("slider-\(title)")
     }
 
-    private func nudge(_ steps: Double) { onChange((value + steps * step).clamped(to: range)) }
+    /// As people type numbers in their language, with or without a plus.
+    nonisolated static func parse(_ text: String, locale: Locale = .current) -> Double? {
+        let text = text.trimmingCharacters(in: .whitespaces)
+        return try? Double(text.hasPrefix("+") ? String(text.dropFirst()) : text, format: .number.locale(locale))
+    }
 
-    private func drag(width: Double) -> some Gesture {
-        DragGesture(minimumDistance: 4)
-            .onChanged { drag in
-                // A mostly vertical start scrolls the panel.
-                if dragged == nil {
-                    guard abs(drag.translation.width) > abs(drag.translation.height) else { return }
-                    place = place(of: value)
-                    last = drag.location.x
-                    onDrag(true)
-                }
-                let fine = 1 / (1 + max(0, abs(drag.translation.height) - 40) / 40)
-                place = (place + (drag.location.x - (last ?? drag.location.x)) / width * fine).clamped(to: 0...1)
-                last = drag.location.x
-                let new = value(at: place)
-                if new != dragged {
-                    dragged = new
-                    onChange(new)
-                }
-            }
-            .onEnded { _ in
-                guard dragged != nil else { return }
-                onDrag(false)
-                last = nil
-                // (keeps the thumb still until the engine's value arrives)
-                Task {
-                    try? await Task.sleep(for: .milliseconds(200))
-                    if last == nil { dragged = nil }
-                }
-            }
+    // MARK: Keys
+
+    /// A run of presses is one drag, so it is one undo step.
+    private func nudge(_ steps: Double) {
+        guard last == nil else { return }
+        if nudging == nil { onDrag(true) }
+        nudging?.cancel()
+        let new = onStep(shown + steps * step)
+        if new != shown {
+            dragged = new
+            onChange(new)
+        }
+        nudging = Task {
+            try? await Task.sleep(for: .milliseconds(500))
+            if !Task.isCancelled { endNudging() }
+        }
+    }
+
+    private func endNudging() {
+        nudging?.cancel()
+        nudging = nil
+        onDrag(false)
+        settle()
+    }
+
+    // MARK: Dragging
+
+    private func begin() {
+        if nudging != nil { endNudging() }
+        place = place(of: shown)
+        last = 0
+        onDrag(true)
+    }
+
+    private func move(_ at: CGPoint, _ way: CGSize) {
+        guard let last else { return }
+        let fine = 1 / (1 + max(0, abs(way.height) - 40) / 40)
+        place = (place + (way.width - last) / width * fine).clamped(to: 0...1)
+        self.last = way.width
+        let new = value(at: place)
+        if new != dragged {
+            dragged = new
+            onChange(new)
+        }
+    }
+
+    private func end() {
+        guard last != nil else { return }
+        last = nil
+        onDrag(false)
+        settle()
+    }
+
+    /// Keeps the thumb still until the engine's value arrives.
+    private func settle() {
+        Task {
+            try? await Task.sleep(for: .milliseconds(200))
+            if last == nil, nudging == nil { dragged = nil }
+        }
+    }
+}
+
+/// A one-finger drag on a control in a scrolling panel. It ends also when the system takes the touch away, which SwiftUI's
+/// own drag does not tell, and it settles with the panel's scrolling which of the two a touch is for.
+struct PanelDrag: UIGestureRecognizerRepresentable {
+    /// A drag that starts up or down scrolls the panel instead.
+    var onlySideways = false
+    /// Where the finger went down.
+    let onBegan: (CGPoint) -> Void
+    /// `way` is from where the finger went down, so a dragged point stays under it. With `onlySideways` it is from where
+    /// the drag was recognised, so a slider starts without a jump.
+    let onMoved: (_ at: CGPoint, _ way: CGSize) -> Void
+    let onEnded: () -> Void
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var onlySideways = false
+        /// In the window. A pan begins only after some way, which its own location and translation leave out.
+        var down: CGPoint?
+
+        func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            down = touch.location(in: nil)
+            return true
+        }
+
+        func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
+            guard onlySideways, let pan = gesture as? UIPanGestureRecognizer else { return true }
+            let way = pan.translation(in: pan.view)
+            return abs(way.x) > abs(way.y)
+        }
+
+        func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+            other is UIPanGestureRecognizer && other.view is UIScrollView
+        }
+    }
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.maximumNumberOfTouches = 1
+        pan.delegate = context.coordinator
+        context.coordinator.onlySideways = onlySideways
+        return pan
+    }
+
+    func updateUIGestureRecognizer(_ pan: UIPanGestureRecognizer, context: Context) { context.coordinator.onlySideways = onlySideways }
+
+    func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
+        let at = context.converter.localLocation
+        let moved = context.converter.localTranslation ?? .zero
+        let now = pan.location(in: nil), down = context.coordinator.down ?? now
+        let whole = CGSize(width: now.x - down.x, height: now.y - down.y)
+        let way = onlySideways ? CGSize(width: moved.x, height: moved.y) : whole
+        switch pan.state {
+        case .began:
+            onBegan(CGPoint(x: at.x - whole.width, y: at.y - whole.height))
+            onMoved(at, way)
+        case .changed: onMoved(at, way)
+        case .ended, .cancelled, .failed: onEnded()
+        default: break
+        }
     }
 }

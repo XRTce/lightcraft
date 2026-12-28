@@ -88,6 +88,7 @@ struct GradingSection: View {
         } label: {
             Image(systemName: "ellipsis").frame(width: Design.row, height: Design.row).contentShape(.rect)
         }
+        .buttonStyle(.plain)
         .accessibilityLabel("Wheel Options")
     }
 }
@@ -135,6 +136,7 @@ struct ColorWheel: View {
             .simultaneousGesture(TapGesture(count: 2).onEnded(onReset))
         }
         .aspectRatio(1, contentMode: .fit)
+        .holdsPanel(start != nil)
         .focusable()
         .focused($isFocused)
         .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow], phases: [.down, .repeat], action: press)
@@ -150,30 +152,25 @@ struct ColorWheel: View {
         return CGPoint(x: cos(angle) * saturation / 100 * radius, y: -sin(angle) * saturation / 100 * radius)
     }
 
-    private func drag(_ radius: Double) -> some Gesture {
-        DragGesture(minimumDistance: 2)
-            .onChanged { touch in
-                if start == nil {
-                    let from = CGPoint(x: touch.startLocation.x - radius, y: touch.startLocation.y - radius)
-                    start = (point: point(hue, saturation, radius), onRim: hypot(from.x, from.y) > radius * 0.88 && saturation > 0 && saturation < 80)
-                    isFocused = true
-                    onDrag(true)
-                }
-                guard let start else { return }
-                if start.onRim {
-                    let angle = atan2(radius - touch.location.y, touch.location.x - radius) * 180 / .pi
-                    return set(angle, saturation)
-                }
-                let at = CGPoint(x: start.point.x + touch.translation.width, y: start.point.y + touch.translation.height)
-                let distance = hypot(at.x, at.y)
-                set(distance < 1 ? shown.hue : atan2(-at.y, at.x) * 180 / .pi, distance / radius * 100)
-            }
-            .onEnded { _ in
-                guard start != nil else { return }
-                start = nil
-                onDrag(false)
-                settle()
-            }
+    private func drag(_ radius: Double) -> PanelDrag {
+        PanelDrag { down in
+            let from = hypot(down.x - radius, down.y - radius)
+            let now = shown
+            start = (point: point(now.hue, now.saturation, radius), onRim: from > radius * 0.88 && now.saturation > 0 && now.saturation < 80)
+            isFocused = true
+            onDrag(true)
+        } onMoved: { touch, way in
+            guard let start else { return }
+            if start.onRim { return set(atan2(radius - touch.y, touch.x - radius) * 180 / .pi, shown.saturation) }
+            let at = CGPoint(x: start.point.x + way.width, y: start.point.y + way.height)
+            let distance = hypot(at.x, at.y)
+            set(distance < 1 ? shown.hue : atan2(-at.y, at.x) * 180 / .pi, distance / radius * 100)
+        } onEnded: {
+            guard start != nil else { return }
+            start = nil
+            onDrag(false)
+            settle()
+        }
     }
 
     private func set(_ hue: Double, _ saturation: Double) {

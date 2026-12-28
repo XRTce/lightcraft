@@ -63,6 +63,9 @@ final class EditorModel {
     var compare = CompareMode.off { didSet { if compare != oldValue { invalidate() } } }
     /// A look shown on the photo without applying it, while a pointer rests on it or its amount is dragged.
     var trial: Look? { didSet { if trial != oldValue { invalidate() } } }
+    /// The photo as another colour space or a printer would hold it. ``ProofBar`` keeps it while ``isProofing``.
+    var proof: SoftProof? { didSet { if proof != oldValue { invalidate() } } }
+    var isProofing = false
     let adjust = AdjustState()
     /// Set by the tool's overlay while it is on screen; `nil`: one finger pans.
     var onTouch: ((LoupeTouch) -> Void)?
@@ -131,7 +134,13 @@ final class EditorModel {
         trial = nil
         map = nil
         failure = nil
-        if library.state.selection.active != photo || !library.state.selection.ids.contains(photo) { library.run(.select([photo])) }
+        let selection = library.state.selection
+        if !selection.ids.contains(photo) {
+            library.run(.select([photo]))
+        } else if selection.active != photo {
+            // (stepping through photos chosen in the grid keeps them chosen, for Auto Sync)
+            library.run(.select(selection.ids, active: photo))
+        }
         invalidate()
     }
 
@@ -197,7 +206,8 @@ final class EditorModel {
         func request(scale: Double = 1, _ part: Part? = nil, before: Bool = false) -> ViewRequest {
             ViewRequest(
                 photo: photo, maxWidth: UInt32(pixels.width * scale), maxHeight: UInt32(pixels.height * scale), draft: draft && !before,
-                cropped: cropped, before: showsBefore || before, overlay: before ? .none : overlay, part: part)
+                cropped: cropped, before: showsBefore || before, overlay: before ? .none : overlay, part: part,
+                proof: cropped && !showsBefore && !before ? proof : nil)
         }
         do {
             // The map belongs to the picture it comes with.

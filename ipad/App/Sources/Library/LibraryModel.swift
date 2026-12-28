@@ -148,7 +148,10 @@ final class LibraryModel {
     func set(_ control: String, to value: Double) {
         waiting[control] = value
         guard sending == nil else { return }
+        let begun = last
         sending = Task {
+            // (not before the drag it belongs to has begun, or the first value is an undo step of its own)
+            await begun?.value
             while let (id, value) = waiting.popFirst() {
                 await report { try await engine?.setControl(id, to: value) }
             }

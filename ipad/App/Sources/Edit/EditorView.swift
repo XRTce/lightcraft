@@ -8,6 +8,7 @@ struct EditorView: View {
     @Environment(LibraryModel.self) private var library
     @Environment(\.dismiss) private var dismiss
     @AppStorage("edit.grid") private var grid = GuideGrid.none
+    @AppStorage("edit.showsFocus") private var showsFocus = false
 
     init(photo: UInt64, library: LibraryModel) {
         self.photo = photo
@@ -43,6 +44,8 @@ struct EditorView: View {
         .environment(editor)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { EditorToolbar(editor: editor) }
+        // (the bar lies on the dark editor, whatever the rest of the app is)
+        .toolbarColorScheme(.dark, for: .navigationBar)
         .task(id: photo) { editor.show(photo) }
         .onChange(of: look) { editor.invalidate() }
         .onKeyPress(.leftArrow) { editor.step(-1); return .handled }
@@ -69,6 +72,7 @@ struct EditorView: View {
         ZStack {
             LoupeView(editor: editor)
             if editor.isComparing, editor.compare == .split { SplitCompare(editor: editor) }
+            if showsFocus, !editor.isCropping { FocusOverlay(editor: editor) }
             if grid != .none, !editor.isCropping { GridOverlay(editor: editor, grid: grid) }
             Group {
                 switch editor.tool {
@@ -86,6 +90,7 @@ struct EditorView: View {
         }
         .clipped()
         .overlay(alignment: .topLeading) { if editor.showsBefore { Text("Before").badge() } }
+        .overlay(alignment: .bottom) { if editor.isProofing, !editor.isCropping { ProofBar(editor: editor) } }
     }
 }
 
@@ -105,6 +110,7 @@ private struct ToolPanel: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .fadesAroundHeldControl()
         .background(Design.panel)
     }
 }

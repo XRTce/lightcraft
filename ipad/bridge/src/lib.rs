@@ -22,6 +22,7 @@ mod look;
 mod merge;
 mod output;
 mod people;
+mod proof;
 mod segment;
 mod server;
 mod storage;
@@ -36,9 +37,10 @@ pub use export::{ExportFailure, ExportSample, ExportSummary};
 pub use import::{Candidate, CandidateState, ImportFailure, ImportReview, ImportSummary};
 pub use info::{InfoField, InfoKeyword, PhotoInfo, Place};
 pub use library::set_library_aside;
-pub use look::Look;
+pub use look::{Look, PresetGroups};
 pub use output::name_example;
 pub use people::Person;
+pub use proof::{ProofProfile, SoftProof};
 pub use segment::{Coverage, FoundKind};
 pub use server::{PhotoServer, ServerAlbum, ServerError, ServerPage, ServerPhoto};
 pub use storage::DrivePhoto;
@@ -306,3 +308,5 @@ impl Core {
 mod tests;
 #[cfg(test)]
 mod tests_data;
+#[cfg(test)]
+mod tests_edit;

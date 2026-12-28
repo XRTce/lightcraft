@@ -48,26 +48,23 @@ struct HistogramView: View {
         return Text(verbatim: "\(translated(control?.label ?? "")) \(value)").font(.caption).monospacedDigit().padding(6)
     }
 
-    private func drag(_ width: Double) -> some Gesture {
-        DragGesture(minimumDistance: 6)
-            .onChanged { touch in
-                if dragged == nil {
-                    let zone = HistogramZone(at: touch.startLocation.x / width)
-                    guard let control = develop.control(zone.control) else { return }
-                    dragged = (zone, control.value)
-                    library.beginDrag()
-                    if zone == .whites || zone == .blacks { editor.overlay = .clipping }
-                }
-                guard let dragged, let control = develop.control(dragged.zone.control) else { return }
-                let value = dragged.from + touch.translation.width / width * (control.max - control.min)
-                library.set(control.id, to: ((value / control.step).rounded() * control.step).clamped(to: control.min...control.max))
-            }
-            .onEnded { _ in
-                guard dragged != nil else { return }
-                dragged = nil
-                library.endDrag()
-                editor.overlay = editor.adjust.restingOverlay
-            }
+    private func drag(_ width: Double) -> PanelDrag {
+        PanelDrag(onlySideways: true) { start in
+            let zone = HistogramZone(at: start.x / width)
+            guard let control = develop.control(zone.control) else { return }
+            dragged = (zone, control.value)
+            library.beginDrag()
+            if zone == .whites || zone == .blacks { editor.overlay = .clipping }
+        } onMoved: { _, way in
+            guard let dragged, let control = develop.control(dragged.zone.control) else { return }
+            let value = dragged.from + way.width / width * (control.max - control.min)
+            library.set(control.id, to: ((value / control.step).rounded() * control.step).clamped(to: control.min...control.max))
+        } onEnded: {
+            guard dragged != nil else { return }
+            dragged = nil
+            library.endDrag()
+            editor.overlay = editor.adjust.restingOverlay
+        }
     }
 
     private func draw(_ histogram: [Float], _ zone: HistogramZone?, _ context: GraphicsContext, _ size: CGSize) {

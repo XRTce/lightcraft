@@ -200,6 +200,21 @@ nonisolated final class Engine: Sendable {
         try await on(commands) { [core] in try core.photoMap(photo: photo, cropped: cropped) }
     }
 
+    /// Where the camera focused, on the cropped picture.
+    func focusArea(_ photo: UInt64) async throws -> Part? {
+        try await on(commands) { [core] in core.focusArea(photo: photo) }
+    }
+
+    /// Read a printer's ICC profile for ``ViewRequest/proof``.
+    func loadProofProfile(_ file: URL, relative: Bool, paper: Bool) async throws -> ProofProfile {
+        let path = file.path(percentEncoded: false)
+        return try await on(output) { [core] in try core.loadProofProfile(path: path, relative: relative, paper: paper) }
+    }
+
+    func presetGroups() async throws -> PresetGroups {
+        try await on(commands) { [core] in core.presetGroups() }
+    }
+
     /// Returns when the last file is written. `options` are `app.export`'s (docs/control-protocol.md) without a target.
     /// Cancel it through its task.
     func export(_ photos: [UInt64], options: JSON, to folder: URL) async throws -> ExportSummary {

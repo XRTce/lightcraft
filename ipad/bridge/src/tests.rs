@@ -591,6 +591,7 @@ fn the_editor_can_ask_for_a_part_the_uncropped_photo_and_the_unedited_one() {
         before: false,
         overlay: super::Overlay::None,
         part: None,
+        proof: None,
     };
     let view = core.view(all.clone()).unwrap();
     assert_eq!(view.histogram.len(), 3 * super::view::HISTOGRAM_BINS);
@@ -713,6 +714,7 @@ fn a_selection_found_by_the_system_limits_an_edit_to_it() {
         before: false,
         overlay: super::Overlay::None,
         part: None,
+        proof: None,
     };
     let before = core.view(request.clone()).unwrap().pixels;
     run(&core, "mask.adjust", json!({"values": {"exposure": 2}}));
