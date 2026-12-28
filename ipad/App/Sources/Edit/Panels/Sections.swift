@@ -33,7 +33,7 @@ struct EffectsSection: View {
                     Text("Protect Colors").tag("colorPriority")
                     Text("Paint Over").tag("paintOverlay")
                 }
-                .labelsHidden()
+                .labelsHidden().fixedSize()
             }
             ControlList(editor: editor, develop: develop, section: .effects, part: .grain, title: "Grain")
         }
@@ -102,7 +102,7 @@ struct CalibrationSection: View {
                 PartTitle("Channel Mixer")
                 Spacer()
                 Button("Swap Red and Blue", systemImage: "arrow.left.arrow.right") { library.run(.swapRedAndBlue) }
-                    .labelStyle(.iconOnly).frame(width: Design.row, height: Design.row)
+                    .labelStyle(.iconOnly).buttonStyle(PanelIconStyle())
                 AimButton(editor: editor, aim: .mixerNeutral, title: "Pick a Neutral Spot", symbol: "eyedropper")
             }
             ControlList(editor: editor, develop: develop, section: .calibration, part: .channelMixer)
@@ -131,10 +131,27 @@ struct NegativeSection: View {
                 ControlList(editor: editor, develop: develop, section: .negative)
                 Toggle("Advanced", isOn: Binding { isAdvanced } set: { set(["advanced": JSON($0)]) }).font(.subheadline).frame(minHeight: Design.row)
                 if isAdvanced { advanced }
-                Button("Measure Again", systemImage: "gauge.with.dots.needle.33percent") { set(["measure": true]) }.frame(minHeight: Design.row)
+                Button("Measure Again", systemImage: "gauge.with.dots.needle.33percent") { set(["measure": true]) }.font(.subheadline).frame(minHeight: Design.row)
+                if library.state.selection.ids.count > 1 {
+                    Button("Measure Selected Photos as One Roll", systemImage: "film.stack", action: measureRoll).font(.subheadline).frame(minHeight: Design.row)
+                    Text("Every selected frame then gets the same measurement, so a roll of film keeps one look.").font(.footnote).foregroundStyle(.secondary)
+                }
             } else if !develop.controls(.negative).allSatisfy({ $0.value == $0.defaultValue }) {
                 Text("The settings below are kept until you convert again.").font(.footnote).foregroundStyle(.secondary)
             }
+        }
+    }
+
+    private nonisolated struct Roll: Decodable, Sendable {
+        nonisolated struct Skipped: Decodable, Sendable { let id: UInt64; let reason: String }
+        let skipped: [Skipped]
+    }
+
+    private func measureRoll() {
+        Task {
+            guard let roll = await library.ask(.measureRoll, as: Roll.self), !roll.skipped.isEmpty else { return }
+            let names = roll.skipped.map { skipped in "\(library.photos.first { $0.id == skipped.id }?.name ?? ""): \(skipped.reason)" }
+            library.failure = String(localized: "Some photos could not be measured:") + "\n" + names.joined(separator: "\n")
         }
     }
 

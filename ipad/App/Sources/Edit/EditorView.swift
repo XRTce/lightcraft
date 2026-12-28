@@ -8,6 +8,7 @@ struct EditorView: View {
     @Environment(LibraryModel.self) private var library
     @Environment(\.dismiss) private var dismiss
     @AppStorage("edit.grid") private var grid = GuideGrid.none
+    @AppStorage("edit.showsFocus") private var showsFocus = false
 
     init(photo: UInt64, library: LibraryModel) {
         self.photo = photo
@@ -47,7 +48,7 @@ struct EditorView: View {
                         FilmstripView(editor: editor)
                     }
                     ToolPanel(editor: editor)
-                        .frame(width: wide ? 340 : nil, height: wide ? nil : window.size.height * 0.42)
+                        .frame(width: wide ? 340 : nil, height: wide ? nil : window.size.height * 0.46)
                     ToolRail(editor: editor, vertical: wide)
                 }
             }
@@ -56,13 +57,21 @@ struct EditorView: View {
         .environment(\.colorScheme, .dark)
         .environment(editor)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { EditorToolbar(editor: editor) }
+        .toolbar { EditorToolbar(editor: editor, isVideo: video != nil) }
+        // (the bar lies on the dark editor, whatever the rest of the app is)
+        .toolbarColorScheme(.dark, for: .navigationBar)
         .task(id: photo) { editor.show(photo) }
         .onChange(of: look) { editor.invalidate() }
-        .onKeyPress(.leftArrow) { editor.step(-1); return .handled }
-        .onKeyPress(.rightArrow) { editor.step(1); return .handled }
+        .onKeyPress(.leftArrow) { step(-1) }
+        .onKeyPress(.rightArrow) { step(1) }
         .onKeyPress("y") { editor.compare = editor.compare == .sideBySide ? .off : .sideBySide; return .handled }
         .onKeyPress("j") { editor.showClipping(!editor.adjust.showsClipping); return .handled }
+    }
+
+    private func step(_ by: Int) -> KeyPress.Result {
+        guard !ArrowKeys.areTaken else { return .ignored }
+        editor.step(by)
+        return .handled
     }
 
     /// The unedited photo beside the edited one, or above it where the space is tall.
@@ -83,6 +92,7 @@ struct EditorView: View {
         ZStack {
             LoupeView(editor: editor)
             if editor.isComparing, editor.compare == .split { SplitCompare(editor: editor) }
+            if showsFocus, !editor.isCropping { FocusOverlay(editor: editor) }
             if grid != .none, !editor.isCropping { GridOverlay(editor: editor, grid: grid) }
             Group {
                 switch editor.tool {
@@ -100,6 +110,7 @@ struct EditorView: View {
         }
         .clipped()
         .overlay(alignment: .topLeading) { if editor.showsBefore { Text("Before").badge() } }
+        .overlay(alignment: .bottom) { if editor.isProofing, !editor.isCropping { ProofBar(editor: editor) } }
     }
 }
 
@@ -119,6 +130,7 @@ private struct ToolPanel: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .fadesAroundHeldControl()
         .background(Design.panel)
     }
 }
@@ -155,18 +167,22 @@ private struct ToolRail: View {
 
 private struct EditorToolbar: ToolbarContent {
     let editor: EditorModel
+    /// Videos have no edits to undo, compare or proof.
+    let isVideo: Bool
     private var library: LibraryModel { editor.library }
 
     var body: some ToolbarContent {
-        ToolbarItemGroup(placement: .primaryAction) {
-            Button("Undo", systemImage: "arrow.uturn.backward") { library.run(.undo) }
-                .disabled(library.history.undo == nil)
-            Button("Redo", systemImage: "arrow.uturn.forward") { library.run(.redo) }
-                .disabled(library.history.redo == nil)
+        if !isVideo {
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button("Undo", systemImage: "arrow.uturn.backward") { library.run(.undo) }
+                    .disabled(library.history.undo == nil)
+                Button("Redo", systemImage: "arrow.uturn.forward") { library.run(.redo) }
+                    .disabled(library.history.redo == nil)
+            }
+            ToolbarSpacer(.fixed, placement: .primaryAction)
+            ToolbarItem(placement: .primaryAction) { BeforeButton(editor: editor) }
+            ToolbarItem(placement: .primaryAction) { ViewMenu(editor: editor) }
         }
-        ToolbarSpacer(.fixed, placement: .primaryAction)
-        ToolbarItem(placement: .primaryAction) { BeforeButton(editor: editor) }
-        ToolbarItem(placement: .primaryAction) { ViewMenu(editor: editor) }
         ToolbarItem(placement: .primaryAction) { ExportButton(photos: editor.photo.map { [$0] } ?? []) }
     }
 }

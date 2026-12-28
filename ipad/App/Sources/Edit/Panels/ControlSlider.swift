@@ -62,6 +62,20 @@ struct PartTitle: View {
     }
 }
 
+/// A small button of a panel: neutral, and as large as a finger needs.
+struct PanelIconStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(isEnabled ? .secondary : .quaternary)
+            .frame(width: Design.row, height: Design.row)
+            .contentShape(.rect)
+            .opacity(configuration.isPressed ? 0.5 : 1)
+            .hoverEffect()
+    }
+}
+
 /// A row with a title and a control at its end.
 struct PanelRow<Content: View>: View {
     let title: LocalizedStringKey
@@ -71,7 +85,7 @@ struct PanelRow<Content: View>: View {
         HStack {
             Text(title).font(.subheadline)
             Spacer(minLength: 8)
-            content()
+            content().lineLimit(1)
         }
         .frame(minHeight: Design.row)
     }
