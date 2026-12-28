@@ -1,8 +1,10 @@
 //! Masks from a selection the iPad made itself (Apple's Vision framework), kept the way the engine keeps those of its
 //! own model: with the photo, so every LightCraft renders them alike and needs no model for it.
 
-use lightcraft_engine::catalog::PhotoId;
-use lightcraft_engine::develop::{DevelopSettings, SegMask};
+use std::sync::Arc;
+
+use lightcraft_engine::catalog::{Op, PhotoId};
+use lightcraft_engine::develop::{DevelopSettings, Mask, SegMask};
 use lightcraft_engine::memory;
 use lightcraft_engine::segment::SUBJECT_PROMPT;
 use serde_json::json;
@@ -125,6 +127,30 @@ impl Core {
                 }
             };
             (done.map(drop).map_err(|e| CoreError::Command(e.to_string())), None)
+        })
+    }
+
+    /// Put a copy of mask `mask` of photo `from` on the photos `to`, beside the masks they have. One undo step. Returns how
+    /// many got it. What was found in the photo (`seg`) is not looked for again: it stays in the same place.
+    pub fn copy_mask(&self, from: u64, mask: u32, to: Vec<u64>) -> Result<u32, CoreError> {
+        self.change(|s| {
+            let copy = s.catalog.photo(PhotoId(from)).and_then(|p| p.develop.masks.iter().find(|m| m.id == mask).cloned());
+            let Some(copy) = copy else { return (Err(CoreError::Command("The mask is gone.".into())), None) };
+            let ops: Vec<Op> = to
+                .iter()
+                .filter(|id| **id != from)
+                .filter_map(|id| s.catalog.photo(PhotoId(*id)))
+                .map(|photo| {
+                    let mut settings = photo.develop.clone();
+                    let edits = Arc::make_mut(&mut settings);
+                    let id = edits.next_mask_id();
+                    edits.masks.push(Mask { id, ..copy.clone() });
+                    Op::SetDevelop { id: photo.id, settings, label: "Copy Mask".into(), edited: photo.edited.clone() }
+                })
+                .collect();
+            let count = ops.len() as u32;
+            let done = if ops.is_empty() { Ok(()) } else { s.commit("Copy Mask", Op::Batch { ops }).map(drop) };
+            (done.map(|()| count).map_err(|e| CoreError::Command(e.to_string())), None)
         })
     }
 }

@@ -415,6 +415,73 @@ fn a_found_subject_is_a_mask_every_render_uses_and_one_undo_step() {
     assert_eq!(run(&core, "develop.get", json!({}))["masks"][0]["components"].as_array().unwrap().len(), 1);
 }
 
+/// What was found on the picture stays on it however the photo is turned and cropped.
+#[test]
+fn a_found_mask_lies_where_it_was_found_on_a_turned_and_cropped_photo() {
+    let core = Core::demo();
+    let id = ids(&core)[0];
+    run(&core, "library.select", json!({"ids": [id]}));
+    let upright = core.mask_source(id, 64).unwrap();
+    run(&core, "photo.rotateRight", json!({"ids": [id]}));
+    run(&core, "photo.flipHorizontal", json!({"ids": [id]}));
+    run(&core, "crop.set", json!({"rect": [0.1, 0.2, 0.9, 0.9], "angle": 5.0}));
+    let source = core.mask_source(id, 64).unwrap();
+    let (w, h) = (source.width, source.height);
+    assert_eq!((w, h), (upright.height, upright.width), "the photo is seen turned");
+    // the upper left quarter of the picture that was looked at
+    let values = (0..w * h).map(|i| if i % w < w / 2 && i / w < h / 2 { 255 } else { 0 }).collect();
+    core.add_found_mask(id, super::FoundKind::Subject, None, None, "Found".into(), super::Coverage { width: w, height: h, values }).unwrap();
+    // The same picture again, now with the mask drawn into it, shows a change in that quarter alone.
+    let look = |core: &Core| {
+        let mut s = core.lock();
+        let photo = lightcraft_engine::catalog::PhotoId(id);
+        let mut look = (*s.catalog.photo(photo).unwrap().develop).clone();
+        (look.crop, look.geometry) = Default::default();
+        let job = s.preview_job(photo, 64, 64, false, &look).unwrap();
+        drop(s);
+        core.finish(job.run()).unwrap()
+    };
+    let before = look(&core);
+    run(&core, "mask.adjust", json!({"values": {"exposure": 3.0}}));
+    let after = look(&core);
+    assert_eq!((after.width, after.height), (w, h));
+    let changed = |x: u32, y: u32| {
+        let i = ((y * w + x) * 4) as usize;
+        (0..3).any(|c| before.rgba[i + c].abs_diff(after.rgba[i + c]) > 6)
+    };
+    let (near, far) = (|v: u32| v / 4, |v: u32| v * 3 / 4);
+    assert!(changed(near(w), near(h)));
+    assert!(!changed(far(w), near(h)) && !changed(near(w), far(h)) && !changed(far(w), far(h)));
+}
+
+#[test]
+fn a_mask_joins_those_of_other_photos_and_leaves_with_one_undo() {
+    let core = Core::demo();
+    let [a, b, c] = ids(&core)[..3] else { panic!("too few photos") };
+    let masks = |id: u64| {
+        run(&core, "library.select", json!({"ids": [id]}));
+        run(&core, "develop.get", json!({}))["masks"].as_array().unwrap().clone()
+    };
+    let had = (masks(b).len(), masks(c).len());
+    run(&core, "library.select", json!({"ids": [b]}));
+    run(&core, "mask.add", json!({"kind": "radial", "center": [0.5, 0.5], "rx": 0.2, "ry": 0.2}));
+    run(&core, "library.select", json!({"ids": [a]}));
+    run(&core, "mask.add", json!({"kind": "linear", "start": [0.5, 0.2], "end": [0.5, 0.8], "name": "Sky"}));
+    run(&core, "mask.adjust", json!({"values": {"exposure": -1.0}}));
+    let mask = masks(a).last().unwrap().clone();
+    let id = mask["id"].as_u64().unwrap() as u32;
+    assert_eq!(core.copy_mask(a, id, vec![a, b, c]).unwrap(), 2);
+    let (on_b, on_c) = (masks(b), masks(c));
+    assert_eq!((on_b.len(), on_c.len()), (had.0 + 2, had.1 + 1));
+    for copy in [on_b.last().unwrap(), on_c.last().unwrap()] {
+        assert_eq!((&copy["name"], &copy["components"], &copy["adjust"]), (&mask["name"], &mask["components"], &mask["adjust"]));
+    }
+    assert_ne!(on_b[on_b.len() - 1]["id"], on_b[on_b.len() - 2]["id"]);
+    run(&core, "edit.undo", json!({}));
+    assert_eq!((masks(b).len(), masks(c).len()), (had.0 + 1, had.1));
+    assert!(core.copy_mask(a, 999, vec![b]).is_err());
+}
+
 /// Every kind of mask the app makes, exported by the app and by the engine alone as `lightcraft-cli` runs it: the same file.
 #[test]
 fn masks_made_here_render_the_same_in_the_desktop_app() {

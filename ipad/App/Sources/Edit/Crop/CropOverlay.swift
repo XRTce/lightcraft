@@ -11,7 +11,7 @@ struct CropOverlay: View {
         ZStack(alignment: .bottom) {
             if tool.drawsGuides {
                 PerspectiveGuides(editor: editor)
-            } else if let picture = editor.picture, editor.isWholePhoto, let crop = tool.crop {
+            } else if editor.isWholePhoto, let picture = editor.picture?.image, let crop = tool.crop {
                 CropStage(tool: tool, picture: picture, crop: crop)
                 AngleDial(value: tool.seenAngle, onChange: tool.setAngle) { $0 ? tool.beginTurn() : tool.endTurn() }
                     .padding(.bottom, 8)

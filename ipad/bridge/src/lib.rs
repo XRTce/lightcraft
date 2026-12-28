@@ -45,7 +45,7 @@ pub use server::{PhotoServer, ServerAlbum, ServerError, ServerPage, ServerPhoto}
 pub use storage::DrivePhoto;
 pub use surface::{Frame, FrameSource, ViewFrame};
 pub use tasks::{BackgroundTask, Pace, TaskUnit};
-pub use view::{Overlay, Part, PhotoMap, PhotoSpace, Position, RenderedView, ViewRequest};
+pub use view::{MaskView, Overlay, Part, PhotoMap, PhotoSpace, Position, RenderedView, ViewRequest};
 
 uniffi::setup_scaffolding!();
 

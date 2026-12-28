@@ -178,6 +178,24 @@ nonisolated final class Engine: Sendable {
         }
     }
 
+    /// The same for the loupe, without a copy where the engine renders on the GPU. `part`: the one asked for, in whole pixels.
+    func frame(_ request: ViewRequest, hdr: Bool, asImage: Bool = false) async throws -> (picture: LoupePicture, histogram: [Float], part: Part?) {
+        let timing = LoupeTiming(request.draft ? "draft" : "final")
+        return try await on(loupes) { [core] in
+            let view = try core.frame(request: request, hdr: hdr)
+            let picture = try LoupePicture(view.frame, timing: timing)
+            if asImage { _ = picture.image }
+            return (picture, view.histogram, view.part)
+        }
+    }
+
+    /// ``tryLook(_:on:width:height:small:)`` for the loupe.
+    func tryLook(_ look: Look, on photo: UInt64, width: Int, height: Int) async throws -> LoupePicture {
+        try await on(loupes) { [core] in
+            try LoupePicture(try core.tryLook(photo: photo, look: look, maxWidth: UInt32(width), maxHeight: UInt32(height)))
+        }
+    }
+
     /// A photo with a preset, profile or version it does not have, in Display P3. `small`: a thumbnail, which waits its turn.
     func tryLook(_ look: Look, on photo: UInt64, width: Int, height: Int, small: Bool) async throws -> CGImage {
         try await withCheckedThrowingContinuation { done in
@@ -241,9 +259,9 @@ nonisolated final class Engine: Sendable {
         try await on(loupes) { [core] in try core.maskSource(photo: photo, longEdge: UInt32(longEdge)).cgImage() }
     }
 
-    /// `found` lies on ``maskSource(_:longEdge:)``.
-    func addMask(_ photo: UInt64, _ kind: FoundKind, name: String, found: Coverage) async throws {
-        try await on(commands) { [core] in try core.addFoundMask(photo: photo, kind: kind, name: name, found: found) }
+    /// `found` and `at` lie on ``maskSource(_:longEdge:)``.
+    func addMask(_ photo: UInt64, _ kind: FoundKind, op: MaskOp?, at: Position?, name: String, found: Coverage) async throws {
+        try await on(commands) { [core] in try core.addFoundMask(photo: photo, kind: kind, op: op?.rawValue, at: at, name: name, found: found) }
     }
 
     /// Everyone who has a name.

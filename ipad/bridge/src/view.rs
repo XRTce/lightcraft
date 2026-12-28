@@ -34,11 +34,16 @@ pub struct ViewRequest {
 #[derive(Debug, Clone, uniffi::Enum)]
 pub enum Overlay {
     None,
-    /// Where mask `id` works, in the colour `tint` (`0xRRGGBB`).
+    /// Where mask `id` works, or with `None` every visible one; `tint` (`0xRRGGBB`) and `opacity` (0 to 100) count for the
+    /// views in colour.
     Mask {
-        id: u16,
+        id: Option<u16>,
+        view: MaskView,
         tint: u32,
+        opacity: u8,
     },
+    /// The global edits alone.
+    WithoutMasks,
     /// Clipped highlights red, clipped shadows blue.
     Clipping,
     /// What a slider looks at while it is dragged with this help on: clipping for Whites, edges for Sharpening Masking…
@@ -55,13 +60,39 @@ pub enum Overlay {
     },
 }
 
+/// How a mask is shown.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum MaskView {
+    Color,
+    ColorOnGray,
+    PhotoOnBlack,
+    PhotoOnWhite,
+    WhiteOnBlack,
+}
+
+impl MaskView {
+    fn for_engine(self) -> pipeline::MaskView {
+        match self {
+            Self::Color => pipeline::MaskView::Color,
+            Self::ColorOnGray => pipeline::MaskView::ColorOnBw,
+            Self::PhotoOnBlack => pipeline::MaskView::ImageOnBlack,
+            Self::PhotoOnWhite => pipeline::MaskView::ImageOnWhite,
+            Self::WhiteOnBlack => pipeline::MaskView::WhiteOnBlack,
+        }
+    }
+}
+
 impl Overlay {
     fn for_engine(&self) -> pipeline::Overlay {
         match self {
-            Self::None => pipeline::Overlay::None,
-            Self::Mask { id, tint } => {
+            Self::None | Self::WithoutMasks => pipeline::Overlay::None,
+            Self::Mask { id, view, tint, opacity } => {
                 let [_, r, g, b] = tint.to_be_bytes();
-                pipeline::Overlay::Mask { id: *id, view: Default::default(), color: [r, g, b], opacity: 50 }
+                let (color, opacity, view) = ([r, g, b], (*opacity).min(100), view.for_engine());
+                match id {
+                    Some(id) => pipeline::Overlay::Mask { id: *id, view, color, opacity },
+                    None => pipeline::Overlay::AllMasks { view, color, opacity },
+                }
             }
             Self::Clipping => pipeline::Overlay::ClipWarnings { shadows: true, highlights: true },
             Self::Control { id } => pipeline::Overlay::for_control(id).unwrap_or_default(),
@@ -167,6 +198,9 @@ impl Core {
             (job, hdr)
         };
         let mut job = if request.draft { job.draft() } else { job }.with_overlay(request.overlay.for_engine());
+        if matches!(request.overlay, Overlay::WithoutMasks) {
+            job = job.without_masks();
+        }
         if hdr {
             job = job.with_space(OutputSpace::DisplayP3);
             job.request.depth = OutputDepth::F32Hdr;

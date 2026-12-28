@@ -80,11 +80,13 @@ final class EditorModel {
     var hover: CGPoint?
 
     /// The whole picture. The crop tool shows the photo uncropped and not turned.
-    private(set) var picture: CGImage?
+    private(set) var picture: LoupePicture?
     /// ``picture`` is the one for the crop tool.
     private(set) var isWholePhoto = false
+    /// The screen can go above white, so HDR edits are shown as such. Set by the loupe.
+    @ObservationIgnored var showsHDR = false { didSet { if showsHDR != oldValue { invalidate() } } }
     /// The visible part, sharp, when zoomed in.
-    private(set) var detail: (image: CGImage, part: Part)?
+    private(set) var detail: (image: LoupePicture, part: Part)?
     /// The unedited photo for ``compare``, in the same place and as sharp.
     private(set) var before: CGImage?
     private(set) var beforeDetail: (image: CGImage, part: Part)?
@@ -203,14 +205,14 @@ final class EditorModel {
             // The map belongs to the picture it comes with.
             let map = try await engine.photoMap(photo, cropped: cropped)
             if let trial, !showsBefore {
-                let image = try await engine.tryLook(trial, on: photo, width: Int(pixels.width), height: Int(pixels.height), small: false)
+                let image = try await engine.tryLook(trial, on: photo, width: Int(pixels.width), height: Int(pixels.height))
                 if photo == self.photo, trial == self.trial { (self.map, picture, detail, failure) = (map, image, nil, nil) }
                 return
             }
-            let whole = try await engine.view(request())
+            let whole = try await engine.frame(request(), hdr: showsHDR && cropped, asImage: !cropped)
             guard photo == self.photo, cropped == !isCropping else { return }
             isWholePhoto = !cropped
-            (self.map, picture, histogram, failure) = (map, whole.image, whole.histogram, nil)
+            (self.map, picture, histogram, failure) = (map, whole.picture, whole.histogram, nil)
             // (a drag changes only the edited side)
             if isComparing, !draft || before == nil {
                 let image = try await engine.view(request(before: true)).image
@@ -219,10 +221,10 @@ final class EditorModel {
             }
             guard let part = visible, !stale || draft else { return }
             // Never more pixels than the photo has.
-            let scale = min(zoom, max(1, map.nativeLongEdge() / max(pixels.width, pixels.height)))
-            let sharp = try await engine.view(request(scale: scale, part))
+            let scale = LoupeGeometry(bounds: pixels, aspect: map.aspect()).sharpness(zoom: zoom, native: map.nativeLongEdge(), displayScale: 1)
+            let sharp = try await engine.frame(request(scale: scale, part), hdr: showsHDR)
             guard photo == self.photo, part == visible else { return }
-            detail = (sharp.image, part)
+            detail = (sharp.picture, sharp.part ?? part)
             if isComparing, !draft {
                 let sharp = try await engine.view(request(scale: scale, part, before: true))
                 if photo == self.photo, part == visible { beforeDetail = (sharp.image, part) }
