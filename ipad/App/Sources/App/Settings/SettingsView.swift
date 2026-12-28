@@ -64,7 +64,7 @@ struct SettingsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.accessibilityIdentifier("settings-done") } }
         }
-        .presentationSizing(.form)
+        .presentationSizing(.page)
         // (these have a navigation bar of their own, as in the editor)
         .sheet(item: $sheet) { sheet in
             switch sheet {
@@ -78,7 +78,7 @@ struct SettingsView: View {
     @State private var sheet: Sheet?
 
     private func button(_ title: LocalizedStringKey, _ symbol: String, _ sheet: Sheet) -> some View {
-        Button { self.sheet = sheet } label: { Label(title, systemImage: symbol).foregroundStyle(.primary) }.accessibilityIdentifier("settings-\(sheet.rawValue)")
+        Button { self.sheet = sheet } label: { Label { Text(title).foregroundStyle(Color.primary) } icon: { Image(systemName: symbol) } }.accessibilityIdentifier("settings-\(sheet.rawValue)")
     }
 
     private var swipes: some View { ForEach(CullSwipe.allCases) { Text($0.title).tag($0) } }

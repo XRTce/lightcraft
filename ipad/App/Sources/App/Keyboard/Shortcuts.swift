@@ -9,7 +9,7 @@ nonisolated enum MenuAct: Hashable, Sendable {
     case importPhotos, export, exportAgain, print, slideshow, merge(MergeKind)
     case newAlbum, newFolder, newSmartAlbum, find, filter
     case grid, editPhoto, cull, compare, survey, step(Int), newWindow, sidebar, filmstrip, info, keywords
-    case tool(EditTool), section(String), mask(MaskKind), whiteBalance, upright
+    case place(Router.Place), tool(EditTool), section(String), mask(MaskKind), whiteBalance, upright
     case before, sideBySide, split, clipping, maskTint, cropGuide, visualizeSpots, lockAspect, turnCrop
     case zoom(ZoomStep), thumbnails(Int), slider(Int), nudge(Double), brush(size: Double, feather: Double)
     case settings, help, shortcuts
@@ -68,6 +68,8 @@ nonisolated struct Shortcut: Sendable {
 
 nonisolated extension Shortcut {
     static let all: [Shortcut] = app + file + edit + photo + rating + view + tools + help + secondKeys + elsewhere
+
+    static let find = "view.focusSearch"
 
     static func items(in place: MenuPlace) -> [Shortcut] {
         all.filter { if case .item(place, _, _, _) = $0.answer { true } else { false } }
@@ -152,6 +154,7 @@ nonisolated extension Shortcut {
         .item("photo.labelYellow", "7", .rating, "Yellow Label", .selection, call: .label("yellow")),
         .item("photo.labelGreen", "8", .rating, "Green Label", .selection, call: .label("green")),
         .item("photo.labelBlue", "9", .rating, "Blue Label", .selection, call: .label("blue")),
+        .item("photo.labelPurple", "", .rating, "Purple Label", .selection, call: .label("purple")),
         .item("photo.labelNone", "", .rating, "No Label", .selection, call: .label("none")),
         .item("panel.keywords", "K", .rating, "Keywords", .selection, .keywords),
         .item("keyword.toggleShortcut", "Shift+K", .rating, "Add or Remove the Quick Keywords", .selection, call: Call("keyword.toggleShortcut")),
@@ -161,6 +164,8 @@ nonisolated extension Shortcut {
 
     static let view: [Shortcut] = [
         .item("view.gridToggle", "G", .view, "Photo Grid", .always, .grid),
+        .item("view.people", "", .view, "People", .always, .place(.people)),
+        .item("view.map", "Cmd+Alt+3", .view, "Map", .always, .place(.map)),
         .item("view.detail", "D", .view, "Edit Photo", .selection, .editPhoto),
         .item("view.fullScreenPreview", "F", .view, "Go Through Photos", .photos, .cull),
         .item("view.compare", "Shift+C", .view, "Compare", .photos, .compare),
@@ -272,7 +277,6 @@ nonisolated extension Shortcut {
         Shortcut("view.rightPanel", "F8", .none("Few iPad keyboards have function keys; I shows and hides Info beside the grid.")),
         Shortcut("grid.extend", "Shift+Left", .none("Select chooses several photos with Return.")),
         Shortcut("grid.extend", "Shift+Right", .none("Select chooses several photos with Return.")),
-        Shortcut("view.map", "Cmd+Alt+3", .none("The map is in the sidebar.")),
         Shortcut("view.beforeAfterTopBottom", "Alt+Y", .none("Side by side puts one above the other by itself where the window is tall.")),
         Shortcut("view.beforeAfterSplitTopBottom", "Alt+Shift+Y", .none("The split is always left and right.")),
         Shortcut("view.focusPoint", "Alt+F", .none("The app does not draw the camera's focus point.")),
@@ -288,6 +292,8 @@ nonisolated extension Shortcut {
         Shortcut("dialog.keywordShortcut", "Cmd+Alt+Shift+K", .none("The app cannot set the quick keywords yet.")),
         Shortcut("dialog.createPreset", "Cmd+Shift+P", .none("New Preset is in the Presets panel.")),
         Shortcut("dialog.pasteSettings", "Cmd+Shift+V", .none("Copy Chosen Settings asks which ones to take.")),
+        Shortcut("merge.hdrLast", "Ctrl+Shift+H", .none("The merge sheet opens with the last settings.")),
+        Shortcut("view.enterFullScreen", "Ctrl+Cmd+F", .system("Globe F is the system's key for it.")),
         Shortcut("merge.panoramaLast", "Ctrl+Shift+M", .none("The merge sheet opens with the last settings.")),
         Shortcut("photo.editInPhotoCraft", "Cmd+Shift+E", .none("PhotoCraft does not run on iPad; Share opens a photo in other apps.")),
         Shortcut("photo.editInExternal", "Cmd+Alt+E", .none("Share opens a photo in other apps.")),

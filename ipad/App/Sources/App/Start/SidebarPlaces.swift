@@ -17,9 +17,9 @@ struct SidebarPlaces: View {
             router.path = []
             router.place = place
         } label: {
-            Label(title, systemImage: symbol).frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
+            Label { Text(title).foregroundStyle(Color.primary) } icon: { Image(systemName: symbol).foregroundStyle(.tint) }.frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
         }
-        .foregroundStyle(.primary)
+        .buttonStyle(.plain)
         .listRowBackground(router.place == place ? RoundedRectangle(cornerRadius: 10).fill(Color(.tertiarySystemFill)) : nil)
         .accessibilityAddTraits(router.place == place ? .isSelected : [])
         .accessibilityIdentifier("place-\(place.rawValue)")

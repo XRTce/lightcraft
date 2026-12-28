@@ -6,12 +6,19 @@ import UIKit
 @Observable
 final class Router {
     /// What the big part of the window shows.
-    enum Place: String { case photos, people, map }
+    nonisolated enum Place: String, Sendable { case photos, people, map }
 
     var place = Place.photos
     /// The photo open in the editor, on top of the grid. Setting it always leads back to the photos.
-    var path: [UInt64] = [] { didSet { if place != .photos { place = .photos } } }
+    var path: [UInt64] = [] {
+        didSet {
+            if place != .photos { place = .photos }
+            column = .detail
+        }
+    }
     var sidebar = NavigationSplitViewVisibility.automatic
+    /// What a narrow window shows, where sidebar and photos take turns.
+    var column = NavigationSplitViewColumn.detail
     /// Metadata beside the grid.
     var showsInfo = false
     /// Export, print or merge, over the window.
@@ -38,7 +45,6 @@ final class Router {
     /// A window for one photo has no grid to go back to.
     let isPhotoWindow: Bool
     @ObservationIgnored var openPhoto: (UInt64) -> Void = { _ in }
-    @ObservationIgnored var closeWindow: () -> Void = {}
     @ObservationIgnored var exporter: ExportModel?
     /// The tool the next editor opens with.
     @ObservationIgnored var wantedTool: EditTool?
@@ -48,6 +54,8 @@ final class Router {
     init(isPhotoWindow: Bool = false) { self.isPhotoWindow = isPhotoWindow }
 
     func edit(_ photo: UInt64) { path = [photo] }
+
+    var isCompact: Bool { window?.traitCollection.horizontalSizeClass == .compact }
 
     /// Something is over the window, so its keys are not for the photos.
     var isCovered: Bool { output != nil || slideshow != nil || page != nil }

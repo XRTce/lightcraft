@@ -18,7 +18,6 @@ struct AppMenus: Commands {
                 .disabled(!Typing.shared.isActive)
             MenuItems(.edit, router, library, in: 2..<Int.max)
         }
-        // (the system's Find has the key of ours)
         CommandGroup(replacing: .textEditing) {}
         CommandGroup(replacing: .sidebar) { MenuItems(.view, router, library) }
         CommandMenu("Photo") {
@@ -48,7 +47,7 @@ private struct MenuItems: View {
             if Shortcut.startsGroup.contains(item.id) { Divider() }
             Button { router?.run(item, library) } label: { title(item) }
                 // (two commands can have one key, in different places: only the one that makes sense gets it)
-                .keyboardShortcut(isOn ? Keys(item.keys)?.shortcut : nil)
+                .keyboardShortcut(isOn && item.id != Shortcut.find ? Keys(item.keys)?.shortcut : nil)
                 .disabled(!isOn)
         }
     }
@@ -62,14 +61,14 @@ private struct MenuItems: View {
     }
 }
 
-/// Second keys for things the menus have.
+/// Second keys for things the menus have, and Find: iPadOS never gives its key to a menu item of ours.
 struct SecondKeys: View {
     let router: Router
     @Environment(LibraryModel.self) private var library
 
     var body: some View {
         ZStack {
-            ForEach(Array(Shortcut.secondKeys.enumerated()), id: \.offset) { _, item in
+            ForEach(Array((Shortcut.secondKeys + Shortcut.all.filter { $0.id == Shortcut.find }).enumerated()), id: \.offset) { _, item in
                 if router.allows(item, library), let keys = Keys(item.keys) {
                     Button(item.id) { router.run(item, library) }.keyboardShortcut(keys.shortcut)
                 }

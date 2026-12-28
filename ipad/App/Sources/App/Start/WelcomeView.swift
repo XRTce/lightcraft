@@ -10,6 +10,7 @@ struct WelcomeView: View {
                 Image("Mark").resizable().scaledToFit().frame(width: 96, height: 96).clipShape(.rect(cornerRadius: 22)).accessibilityHidden(true)
                 Text("Welcome to LightCraft").font(.largeTitle.bold()).multilineTextAlignment(.center)
                 Text("Import some photos, tap one, and edit. Your originals are never changed.").foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
                 VStack(spacing: 12) {
                     button("From Photos", "photo.on.rectangle.angled", "welcome-photos", .importFromPhotos).buttonStyle(.glassProminent)
                     button("From a Card, Drive or Folder", "folder", "welcome-files", .importPhotos).buttonStyle(.glass)
@@ -20,7 +21,6 @@ struct WelcomeView: View {
             }
             .frame(maxWidth: 380)
             .padding(32)
-            .containerRelativeFrame([.horizontal, .vertical]) { size, axis in axis == .horizontal ? size : 0 }
             .frame(maxWidth: .infinity)
         }
         .defaultScrollAnchor(.center, for: .alignment)

@@ -9,7 +9,7 @@ struct ShellView: View {
     @SceneStorage("window.place") private var place = Router.Place.photos
 
     var body: some View {
-        NavigationSplitView(columnVisibility: $router.sidebar) {
+        NavigationSplitView(columnVisibility: $router.sidebar, preferredCompactColumn: $router.column) {
             SidebarView()
                 .toolbar {
                     ToolbarItem(placement: .bottomBar) {
@@ -55,7 +55,6 @@ private struct WindowModifier: ViewModifier {
     @Bindable var router: Router
     @Environment(LibraryModel.self) private var library
     @Environment(\.openWindow) private var openWindow
-    @Environment(\.dismiss) private var dismiss
     @Environment(ExportModel.self) private var exporter
 
     func body(content: Content) -> some View {
@@ -83,7 +82,6 @@ private struct WindowModifier: ViewModifier {
             .focusedSceneValue(\.router, router)
             .onAppear {
                 router.openPhoto = { openWindow(value: $0) }
-                router.closeWindow = { dismiss() }
                 router.exporter = exporter
             }
             .alert("Something went wrong", isPresented: Binding { router.isKey && library.failure != nil } set: { if !$0 { library.failure = nil } }) {

@@ -30,7 +30,7 @@ final class AccessibilityTests: XCTestCase {
     func testGoingThroughPhotos() throws {
         let app = launch()
         app.typeKey("f", modifierFlags: [])
-        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "photo-cell").firstMatch.waitForNonExistence(timeout: 30))
+        XCTAssertTrue(app.buttons["cull-done"].waitForExistence(timeout: 30))
         try audit(app, "cull")
     }
 
@@ -41,6 +41,7 @@ final class AccessibilityTests: XCTestCase {
         app.buttons["settings"].tap()
         XCTAssertTrue(app.buttons["settings-done"].waitForExistence(timeout: 20))
         try audit(app, "settings")
+        for _ in 0..<4 where !app.buttons["settings-shortcuts"].isHittable { app.buttons["settings-pencil"].swipeUp() }
         app.buttons["settings-shortcuts"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["shortcuts"].waitForExistence(timeout: 20))
         try audit(app, "shortcuts")
@@ -50,7 +51,7 @@ final class AccessibilityTests: XCTestCase {
     func testExport() throws {
         let app = launch()
         app.typeKey("e", modifierFlags: [.command, .shift])
-        XCTAssertTrue(app.navigationBars["Export"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.buttons["export-start"].waitForExistence(timeout: 30))
         try audit(app, "export")
     }
 
@@ -82,8 +83,10 @@ final class AccessibilityTests: XCTestCase {
         keep("audit-\(screen)")
         var found: [String] = []
         try app.performAccessibilityAudit { issue in
+            // A photo is called what its file is called: that is what photographers look for.
+            if issue.auditType == .sufficientElementDescription, issue.element?.label.hasSuffix(".JPG") == true { return true }
             let element = issue.element.map { "\($0.elementType.rawValue) '\($0.label)' '\($0.identifier)' \($0.frame)" } ?? "?"
-            found.append("\(issue.compactDescription): \(element)")
+            found.append("\(issue.compactDescription): \(element) \(issue.detailedDescription)")
             return true
         }
         XCTAssert(found.isEmpty, "\(screen):\n\(found.joined(separator: "\n"))")

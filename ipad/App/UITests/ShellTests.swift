@@ -37,6 +37,10 @@ final class ShellTests: XCTestCase {
     @MainActor
     func testTypingIsNotACommand() {
         let app = launch()
+        // (as the very first key after a launch, iPadOS keeps Cmd+F to itself)
+        app.typeKey("l", modifierFlags: [.command, .shift])
+        XCTAssertTrue(app.buttons["settings"].waitForExistence(timeout: 20))
+        app.typeKey("l", modifierFlags: [.command, .shift])
         app.typeKey("f", modifierFlags: .command)
         let field = app.searchFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 20))

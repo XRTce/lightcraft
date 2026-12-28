@@ -48,6 +48,7 @@ struct WindowReader: UIViewRepresentable {
             super.didMoveToWindow()
             guard let window else { return }
             router.window = window
+            window.windowScene?.session.userInfo = [Router.photoWindow: router.isPhotoWindow]
             if window.isKeyWindow { becameKey() }
         }
 
@@ -61,6 +62,25 @@ struct WindowReader: UIViewRepresentable {
             router.isKey = true
             guard router.culling == nil, let photo = router.editor?.photo, library.state.selection.active != photo else { return }
             library.run(.select([photo]))
+        }
+    }
+}
+
+extension Router {
+    /// In a scene session's notes, which iPadOS keeps when it takes a window out of memory.
+    static let photoWindow = "photoWindow"
+
+    /// Closes a photo's window and shows the photos, in a new window if there is none.
+    /// (In this order: a window that is asked to close while another comes to the front stays, and comes back at the next launch.)
+    func closeWindow() {
+        guard isPhotoWindow, let session = window?.windowScene?.session else { return }
+        let app = UIApplication.shared
+        app.requestSceneSessionDestruction(session, options: nil)
+        Task {
+            try? await Task.sleep(for: .milliseconds(700))
+            let library = app.openSessions.first { $0 !== session && $0.userInfo?[Self.photoWindow] as? Bool == false }
+            guard library?.scene?.activationState != .foregroundActive else { return }
+            app.activateSceneSession(for: library.map { UISceneSessionActivationRequest(session: $0) } ?? UISceneSessionActivationRequest())
         }
     }
 }

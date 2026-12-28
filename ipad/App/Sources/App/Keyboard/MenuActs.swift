@@ -129,10 +129,12 @@ extension Router {
         case .newAlbum: showSidebar(); request = .newAlbum
         case .newFolder: showSidebar(); request = .newFolder
         case .newSmartAlbum: showSidebar(); request = .newSmartAlbum
-        case .sidebar: withAnimation { sidebar = sidebar == .detailOnly ? .all : .detailOnly }
+        case .sidebar:
+            if isCompact { column = column == .sidebar ? .detail : .sidebar } else { withAnimation { sidebar = sidebar == .detailOnly ? .all : .detailOnly } }
         case .find: request = .find
         case .filter: request = .filter
         case .grid: if isPhotoWindow { closeWindow() } else { showGrid() }
+        case .place(let wanted): if !isPhotoWindow { path = []; place = wanted }
         case .editPhoto: if editor == nil, let photo { edit(photo) }
         case .newWindow: if let photo { openPhoto(photo) }
         case .cull: if let photo { culling = CullStart(photos: [library.photos.contains { $0.id == photo } ? photo : library.photos.first?.id ?? photo]) }
@@ -223,7 +225,7 @@ extension Router {
     }
 
     private func showGrid() { path = [] }
-    private func showSidebar() { showGrid(); sidebar = .all }
+    private func showSidebar() { showGrid(); sidebar = .all; column = .sidebar }
 
     private static func toggle(_ key: String, from initial: Bool) {
         UserDefaults.standard.set(!(UserDefaults.standard.object(forKey: key) as? Bool ?? initial), forKey: key)
@@ -240,18 +242,26 @@ extension Router {
 
     /// `.` and `,` go through the sliders of the Edit panel, `=` and `-` move the one they are at.
     private func choose(_ by: Int, _ library: LibraryModel) {
-        guard let controls = library.develop?.controls, !controls.isEmpty else { return }
+        let controls = Self.sliders(library)
+        guard !controls.isEmpty else { return }
         let at = controls.firstIndex { $0.id == slider }.map { ($0 + by + controls.count) % controls.count } ?? (by > 0 ? 0 : controls.count - 1)
         slider = controls[at].id
         say(Self.shown(controls[at], controls[at].value))
     }
 
     private func nudge(_ steps: Double, _ library: LibraryModel) {
-        guard let controls = library.develop?.controls, let control = controls.first(where: { $0.id == slider }) ?? controls.first else { return }
+        let controls = Self.sliders(library)
+        guard let control = controls.first(where: { $0.id == slider }) ?? controls.first else { return }
         slider = control.id
         let value = (control.value + steps * control.step).clamped(to: control.min...control.max)
         library.set(control.id, to: value)
         say(Self.shown(control, value))
+    }
+
+    /// In the order of the Edit panel, which is not the engine's.
+    private static func sliders(_ library: LibraryModel) -> [DevelopControl] {
+        guard let develop = library.develop else { return [] }
+        return AdjustSection.allCases.flatMap { develop.controls($0) }
     }
 
     private static func shown(_ control: DevelopControl, _ value: Double) -> String {
