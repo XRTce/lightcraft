@@ -197,7 +197,7 @@ private struct ImportReviewView: View {
                 } else if shown.isEmpty {
                     ContentUnavailableView(
                         importer.shots.isEmpty ? "No Photos Here" : "Nothing New", systemImage: "photo.on.rectangle",
-                        description: Text(importer.shots.isEmpty ? "Choose another folder." : "Your library has all of these photos already."))
+                        description: Text(importer.shots.isEmpty ? "Choose another folder." : "Your library seems to have all of these already, going by name, size and date. Turn on Show Imported to choose some anyway: the import compares their contents."))
                 } else {
                     grid
                 }

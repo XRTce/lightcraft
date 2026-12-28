@@ -282,6 +282,8 @@ fn files_are_known_by_name_size_and_day_and_renamed_ones_by_their_second() {
     let dir = tempfile::tempdir().unwrap();
     let source = dir.path().join("card");
     let shots = card(&source, 2);
+    let earlier = std::time::SystemTime::now() - std::time::Duration::from_secs(60);
+    std::fs::File::options().write(true).open(&shots[1]).unwrap().set_modified(earlier).unwrap();
     let core = Core::open(text(&dir.path().join("Library"))).unwrap();
     core.import_photos(json!({"paths": [shots[0]], "mode": "copy", "rename": "trip-{seq:3}"}).to_string(), None).unwrap();
     core.import_photos(json!({"paths": [shots[1]], "mode": "copy"}).to_string(), None).unwrap();
@@ -304,7 +306,12 @@ fn files_are_known_by_name_size_and_day_and_renamed_ones_by_their_second() {
     let odd = source.join("ODD.jpg");
     std::fs::write(&odd, [std::fs::read(&shots[0]).unwrap(), vec![0; 77]].concat()).unwrap();
     core.import_photos(json!({"paths": [odd], "mode": "copy"}).to_string(), None).unwrap();
-    assert_eq!(new_ones(&core, &[listed("ODD.jpg", size + 77, &other_year)]), [false], "a copy that lost its date");
+    // A new photo taken for a known one is lost when the card is erased; the other way round the import finds out.
+    assert_eq!(new_ones(&core, &[listed("ODD.jpg", size + 77, &other_year)]), [true], "the same number and size years apart");
+    let undated = |path: &str, bytes| ListedFile { taken: None, ..listed(path, bytes, "") };
+    assert_eq!(new_ones(&core, &[undated("ODD.jpg", size + 77)]), [false], "no date, and the only one of its size");
+    assert_eq!(new_ones(&core, &[undated("ODD.jpg", size + 77), undated("ODD2.jpg", size + 77)]), [true, true]);
+    assert_eq!(new_ones(&core, &[listed("100/IMG_0007.jpg", size, &kept)]), [true], "a second camera, in the same second");
 }
 
 #[test]
