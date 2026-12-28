@@ -11,6 +11,16 @@ nonisolated struct PhotoAction: Identifiable, Equatable, Sendable {
         /// Ask for the settings first.
         case chooseSettings(SettingsPurpose)
         case deletePermanently([UInt64]?)
+        case rename([UInt64]?)
+        case moveFiles([UInt64]?)
+        case duplicateFiles([UInt64]?)
+        case convertToDNG([UInt64]?)
+        /// Find the file of a photo that has lost it.
+        case locate(UInt64)
+        /// Into the target album or out of it.
+        case toggleTarget([UInt64]?)
+        /// Open the active photo; what is done to it is done to all chosen ones.
+        case editTogether(UInt64)
     }
 
     let title: String
@@ -46,6 +56,12 @@ nonisolated struct PhotoTarget: Sendable {
     var flag = "none"
     var label: String?
     var isStacked = false
+    var isRaw = false
+    var isMissing = false
+    /// Of look-alike shots, as culling found them.
+    var isInBurst = false
+    /// Where “Add to…” puts photos.
+    var targetName: String?
     var canPaste = false
     var isDeleted = false
     /// The ordinary album on screen.
@@ -57,7 +73,10 @@ nonisolated struct PhotoTarget: Sendable {
 nonisolated enum PhotoActions {
     static let labels = ["red", "yellow", "green", "blue", "purple"]
 
-    static func title(ofLabel label: String) -> String {
+    /// The person's name for it, else the colour's.
+    static func title(ofLabel label: String) -> String { LabelNames.own(label) ?? colorName(ofLabel: label) }
+
+    static func colorName(ofLabel label: String) -> String {
         switch label {
         case "red": String(localized: "Red")
         case "yellow": String(localized: "Yellow")
@@ -79,7 +98,7 @@ nonisolated enum PhotoActions {
                     ], id: "deleted")
             ]
         }
-        return [open(t), culling(t), settings(t), picture(t), stack(t), album(t), delete(t)].flatMap { $0 }
+        return [open(t), culling(t), settings(t), picture(t), stack(t), burst(t), album(t), files(t), delete(t)].flatMap { $0 }
     }
 
     /// Commands that work on the selection or the active photo need `t` to be that first.
@@ -89,7 +108,10 @@ nonisolated enum PhotoActions {
 
     private static func open(_ t: PhotoTarget) -> [PhotoActionSection] {
         let actions = t.count > 1
-            ? [PhotoAction(title: String(localized: "Compare"), symbol: "rectangle.split.2x1", effect: .compare)]
+            ? [
+                PhotoAction(title: String(localized: "Compare"), symbol: "rectangle.split.2x1", effect: .compare),
+                PhotoAction(title: String(localized: "Edit Together"), symbol: "slider.horizontal.2.square.on.square", effect: .editTogether(t.active)),
+            ]
             : [
                 PhotoAction(title: String(localized: "Edit"), symbol: "slider.horizontal.3", effect: .edit(t.active)),
                 PhotoAction(title: String(localized: "Open in New Window"), symbol: "macwindow.badge.plus", effect: .openWindow(t.active)),
@@ -179,6 +201,8 @@ nonisolated enum PhotoActions {
                 PhotoAction(
                     title: String(localized: "Expand or Collapse"), symbol: "rectangle.expand.vertical", effect: .run([.toggleStack(t.ids)])),
                 PhotoAction(title: String(localized: "Move to Top"), symbol: "arrow.up.to.line", effect: .run(selected(t, .topOfStack))),
+                PhotoAction(title: String(localized: "Move Up"), symbol: "arrow.up", effect: .run(selected(t, .moveUpInStack))),
+                PhotoAction(title: String(localized: "Move Down"), symbol: "arrow.down", effect: .run(selected(t, .moveDownInStack))),
                 PhotoAction(title: String(localized: "Split Here"), symbol: "scissors", effect: .run(selected(t, .splitStack))),
                 PhotoAction(title: String(localized: "Remove from Stack"), symbol: "minus.square", effect: .run([.takeOutOfStack(t.ids)])),
                 PhotoAction(
@@ -188,8 +212,44 @@ nonisolated enum PhotoActions {
         return actions.isEmpty ? [] : [PhotoActionSection(title: String(localized: "Stack"), symbol: "square.stack.3d.up", actions: actions, id: "stack")]
     }
 
+    /// To put right what culling grouped.
+    private static func burst(_ t: PhotoTarget) -> [PhotoActionSection] {
+        guard t.isInBurst else { return [] }
+        return [
+            PhotoActionSection(
+                title: String(localized: "Similar Shots"), symbol: "square.on.square.dashed",
+                actions: [
+                    PhotoAction(title: String(localized: "Best of Its Group"), symbol: "crown", effect: .run([.makeBestOfBurst(t.ids)])),
+                    PhotoAction(title: String(localized: "New Group"), symbol: "plus.square.dashed", effect: .run([.newBurst(t.ids)])),
+                    PhotoAction(title: String(localized: "Take Out of Group"), symbol: "minus.square.fill", effect: .run([.takeOutOfBurst(t.ids)])),
+                ], id: "burst")
+        ]
+    }
+
+    private static func files(_ t: PhotoTarget) -> [PhotoActionSection] {
+        var actions: [PhotoAction] = []
+        if t.isMissing, t.count == 1 {
+            actions.append(PhotoAction(title: String(localized: "Locate Original…"), symbol: "questionmark.folder", effect: .locate(t.active)))
+        }
+        actions += [
+            PhotoAction(title: String(localized: "Rename…"), symbol: "pencil", effect: .rename(t.ids)),
+            PhotoAction(title: String(localized: "Move to Folder…"), symbol: "folder", effect: .moveFiles(t.ids)),
+            PhotoAction(title: String(localized: "Duplicate File"), symbol: "doc.on.doc.fill", effect: .duplicateFiles(t.ids)),
+            PhotoAction(title: String(localized: "Read File Again"), symbol: "arrow.clockwise", effect: .run([.reload(t.ids)])),
+        ]
+        if t.isRaw {
+            actions.append(PhotoAction(title: String(localized: "Convert to DNG"), symbol: "arrow.triangle.2.circlepath.doc.on.clipboard", effect: .convertToDNG(t.ids)))
+        }
+        return [PhotoActionSection(title: String(localized: "File"), symbol: "doc", actions: actions, id: "files")]
+    }
+
     private static func album(_ t: PhotoTarget) -> [PhotoActionSection] {
         var sections: [PhotoActionSection] = []
+        let target = t.targetName ?? String(localized: "Quick Collection")
+        sections.append(
+            PhotoActionSection(
+                actions: [PhotoAction(title: String(localized: "Add to or Remove from “\(target)”"), symbol: "tray.and.arrow.down", effect: .toggleTarget(t.ids))],
+                id: "target"))
         let others = t.albums.filter { $0.id != t.album }
         if !others.isEmpty {
             sections.append(
@@ -202,6 +262,10 @@ nonisolated enum PhotoActions {
                 PhotoActionSection(
                     actions: [
                         PhotoAction(title: String(localized: "Use as Album Cover"), symbol: "photo.on.rectangle", effect: .run([.cover(t.active, ofAlbum: album)])),
+                        PhotoAction(
+                            title: String(localized: "Move Earlier"), symbol: "arrow.left", effect: .run([.moveInAlbum(earlier: true, t.ids)])),
+                        PhotoAction(
+                            title: String(localized: "Move Later"), symbol: "arrow.right", effect: .run([.moveInAlbum(earlier: false, t.ids)])),
                         PhotoAction(title: String(localized: "Remove from Album"), symbol: "rectangle.stack.badge.minus", effect: .run([.remove(t.ids, fromAlbum: album)])),
                     ], id: "this-album"))
         }

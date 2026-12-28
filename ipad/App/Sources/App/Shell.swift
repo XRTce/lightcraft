@@ -7,6 +7,7 @@ struct ShellView: View {
     /// Where this window was when the app was closed.
     @SceneStorage("window.photo") private var photo = ""
     @SceneStorage("window.place") private var place = Router.Place.photos
+    @Namespace private var zoom
 
     var body: some View {
         NavigationSplitView(columnVisibility: $router.sidebar, preferredCompactColumn: $router.column) {
@@ -22,8 +23,8 @@ struct ShellView: View {
             switch router.place {
             case .photos:
                 NavigationStack(path: $router.path) {
-                    LibraryView()
-                        .navigationDestination(for: UInt64.self) { EditorView(photo: $0, library: library) }
+                    LibraryView(zoom: zoom)
+                        .navigationDestination(for: UInt64.self) { EditorView(photo: $0, library: library).zoomsFromGrid(in: zoom) }
                 }
             case .people: NavigationStack { PeopleView(library: library) { router.place = .photos } }
             case .map: NavigationStack { PhotoMapView { router.place = .photos } }

@@ -16,8 +16,9 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section("Library") {
-                    // (LibraryUpkeepView and MetadataSettingsView go here)
                     link("New Photos and Previews", "photo.badge.plus", "preferences") { LibraryPreferencesView() }
+                    // (MetadataSettingsView goes here)
+                    link("Library Upkeep", "wrench.and.screwdriver", "upkeep") { LibraryUpkeepView() }
                     link("Library Backup", "externaldrive.badge.timemachine", "backup") { BackupView() }
                     link("Photos on Drives", "externaldrive", "storage") { StorageView() }
                     link("Photo Servers", "network", "servers") { ServersView(library: library) }

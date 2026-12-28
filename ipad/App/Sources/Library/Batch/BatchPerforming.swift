@@ -12,14 +12,18 @@ extension LibraryModel {
     }
 
     /// `ids` `nil`: the engine's selection.
-    func target(_ ids: [UInt64]?, active: UInt64, stacked: Set<UInt64> = []) -> PhotoTarget {
+    func target(_ ids: [UInt64]?, active: UInt64, isMissing: Bool = false) -> PhotoTarget {
         var target = PhotoTarget(ids: ids, count: ids?.count ?? state.selection.ids.count, active: active)
         if let photo = photos.first(where: { $0.id == active }) {
             target.rating = Int(photo.rating)
             target.flag = photo.flag == .pick ? "pick" : photo.flag == .reject ? "reject" : "none"
             target.label = photo.label
+            target.isStacked = photo.stacked
+            target.isInBurst = photo.burst != nil
+            target.isRaw = photo.raw
         }
-        target.isStacked = stacked.contains(active)
+        target.isMissing = isMissing
+        target.targetName = targetAlbum.flatMap { albums.find($0)?.name }
         target.canPaste = state.clipboard
         target.isDeleted = PhotoSource(state) == .recentlyDeleted
         target.album = ordinaryAlbum
@@ -52,6 +56,8 @@ nonisolated func leftOut(by call: Call, _ answer: JSON) -> String? {
         return String(localized: "\(count("failed")) files could not be read.")
     case "folder.synchronize" where ["imported", "relinked", "removed", "read"].allSatisfy { count($0) == 0 }:
         return String(localized: "Nothing has changed in this folder.")
+    case "photo.reload" where count("failed") > 0:
+        return String(localized: "\(count("failed")) files could not be read.")
     default: return nil
     }
 }

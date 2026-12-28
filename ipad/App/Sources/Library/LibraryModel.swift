@@ -18,6 +18,16 @@ final class LibraryModel {
     private(set) var groups: [PhotoGroup] = []
     private(set) var history = EditHistory(undo: nil, redo: nil)
     private(set) var tasks: [BackgroundTask] = []
+    /// The album that the key B and “Add to…” fill. `nil`: the Quick Collection, which the engine makes with its first photo.
+    private(set) var targetAlbum: UInt64?
+    /// Where those photos go now; `nil` while there is no Quick Collection yet.
+    private(set) var quickTarget: UInt64?
+    /// The filter was put aside to see all photos, and can be brought back.
+    private(set) var filterIsAside = false
+    /// Edits to the active photo also change the other chosen ones.
+    private(set) var isAutoSyncing = false
+    /// Said for a moment, without asking for an answer.
+    var notice: String?
     /// Counts the reasons to redraw each photo; views use it in `task(id:)`.
     private(set) var versions: [UInt64: Int] = [:]
     private(set) var version = 0
@@ -41,7 +51,7 @@ final class LibraryModel {
     /// Why the library did not open.
     private(set) var openFailure: Error?
     /// Of the app, not of a window: any window may close first.
-    private var following: Task<Void, Never>?
+    @ObservationIgnored private var following: Task<Void, Never>?
 
     /// Open the library and follow its changes for as long as the app runs. Does nothing when that is already so.
     func start() {
@@ -61,10 +71,12 @@ final class LibraryModel {
     private func follow() async {
         guard let engine else { return }
         await report {
+            try await multiply(engine)
             try await refreshLibrary(engine)
             // (selecting the photo that is active already is no change, so no event would bring this)
             try await refreshDevelop(engine)
             history = try await engine.history()
+            LabelNames.set(try await engine.ask(.labelNames))
             let notices = try await engine.notices()
             if !notices.isEmpty { failure = notices.joined(separator: "\n\n") }
         }
@@ -78,6 +90,19 @@ final class LibraryModel {
             }
         }
         await beat
+    }
+
+    /// `-demo -photos 20000`: the demo library many times over, for measuring the grid.
+    private func multiply(_ engine: Engine) async throws {
+        let wanted = UserDefaults.standard.integer(forKey: "photos")
+        guard folder == nil, wanted > 0 else { return }
+        while true {
+            let ids = try await engine.grid().map(\.id)
+            guard let first = ids.first, ids.count < wanted else { return }
+            try await engine.run(.virtualCopy(Array(ids.prefix(wanted - ids.count))))
+            // (new copies are selected, all of them)
+            try await engine.run(.select([first]))
+        }
     }
 
     /// Put the library that does not open aside, under another name in Files, and start an empty one.
@@ -99,6 +124,7 @@ final class LibraryModel {
     /// Run a command from a button or gesture; a failure is shown. Commands run in the order they are given.
     @discardableResult
     func run(_ call: Call) -> Task<Void, Never> {
+        if ["library.filter", "library.clearFilter", "filter.applyPreset"].contains(call.id) { forgetFilterAside() }
         let engine = engine, previous = last
         let task = Task {
             await previous?.value
@@ -107,7 +133,47 @@ final class LibraryModel {
         last = task
         return task
     }
-    private var last: Task<Void, Never>?
+    /// (bookkeeping is not observed: a view that ran a command would be drawn again because of it)
+    @ObservationIgnored private var last: Task<Void, Never>?
+
+    // MARK: Switches the engine keeps but does not report
+
+    /// See all photos for a moment, or bring the filter back as it was.
+    func toggleFilter() {
+        Task {
+            guard let answer = await ask(.toggleFilters, as: JSON.self) else { return }
+            filterIsAside = answer["enabled"].bool == false
+        }
+    }
+
+    /// A filter was set or cleared: the engine forgets the one put aside.
+    func forgetFilterAside() { if filterIsAside { filterIsAside = false } }
+
+    func setAutoSync(_ on: Bool) {
+        guard on != isAutoSyncing else { return }
+        isAutoSyncing = on
+        run(.autoSync(on))
+    }
+
+    /// `nil`: the Quick Collection.
+    func setTarget(_ album: UInt64?) {
+        targetAlbum = album
+        Task {
+            await run(.setTarget(album)).value
+            if let engine { await report { try await refreshAlbums(engine) } }
+        }
+    }
+
+    private nonisolated struct Toggled: Decodable, Sendable { let name: String?; let added: Bool?; let toggled: Int }
+
+    /// Into the target album, or out of it when all are in it. `ids` `nil`: the selection.
+    func toggleTarget(_ ids: [UInt64]?) {
+        Task {
+            guard let done: Toggled = await ask(.toggleTarget(ids)), let name = done.name, let added = done.added else { return }
+            notice = added
+                ? String(localized: "\(done.toggled) photos added to “\(name)”") : String(localized: "\(done.toggled) photos removed from “\(name)”")
+        }
+    }
 
     /// Ask the engine; `nil` after a failure, which is shown.
     func ask<T: Decodable & Sendable>(_ call: Call, as type: T.Type = T.self) async -> T? {
@@ -121,11 +187,11 @@ final class LibraryModel {
     /// A slider or handle is being dragged: renders are drafts, and all changes make one undo step.
     private(set) var isDragging = false
     /// Not yet sent. A slider that moves faster than the engine answers skips values instead of queueing them.
-    private var waiting: [String: Double] = [:]
-    private var sending: Task<Void, Never>?
+    @ObservationIgnored private var waiting: [String: Double] = [:]
+    @ObservationIgnored private var sending: Task<Void, Never>?
 
     /// The grid and the sidebar were not brought up to date during the drag.
-    private var libraryIsStale = false
+    @ObservationIgnored private var libraryIsStale = false
 
     @discardableResult
     func beginDrag() -> Task<Void, Never> {
@@ -174,10 +240,22 @@ final class LibraryModel {
         } else if changes.selection || changes.history {
             // (every library change is an undo step, also one that shows only in the sidebar)
             state = try await engine.ask(.libraryState)
-            if changes.history { albums = try await engine.ask(Call("albums.list")) }
+            if changes.history { try await refreshAlbums(engine) }
         }
         if changes.develop || changes.selection { try await refreshDevelop(engine) }
-        if changes.history { history = try await engine.history() }
+        if changes.history {
+            LabelNames.set(try await engine.ask(.labelNames))
+            history = try await engine.history()
+        }
+    }
+
+    private nonisolated struct Target: Decodable, Sendable { let album: UInt64? }
+
+    private func refreshAlbums(_ engine: Engine) async throws {
+        albums = try await engine.ask(Call("albums.list"))
+        // (without photos this only answers which album it is)
+        quickTarget = try await engine.ask(.toggleTarget([]), as: Target.self).album
+        if let targetAlbum, albums.find(targetAlbum) == nil { self.targetAlbum = nil }
     }
 
     private func refreshLibrary(_ engine: Engine) async throws {
@@ -186,7 +264,7 @@ final class LibraryModel {
         let state: LibraryState = try await engine.ask(.libraryState)
         // (together, so the grid never sees headers that are not its photos')
         (self.photos, self.groups, self.state) = (photos, groups, state)
-        albums = try await engine.ask(Call("albums.list"))
+        try await refreshAlbums(engine)
         folders = try await engine.ask(Call("library.folders"))
     }
 

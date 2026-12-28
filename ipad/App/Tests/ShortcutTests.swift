@@ -6,9 +6,9 @@ import Testing
 /// The table behind the menu bar. (That it has every key of the desktop app is a test of the bridge.)
 struct ShortcutTests {
     @Test func everyKeyOfAnItemCanBePressed() {
-        // (iPad shortcuts cannot name function keys: these two are in the menu without one)
+        // (iPad shortcuts cannot name function keys: these are in the menu without one)
         let silent = Shortcut.all.filter { $0.work != nil && !$0.keys.isEmpty && Keys($0.keys) == nil }.map(\.keys)
-        #expect(Set(silent) == ["F1", "Cmd+F11"])
+        #expect(Set(silent) == ["F1", "F2", "Cmd+F11"])
     }
 
     @Test func noKeyMeansTwoThingsInOnePlace() {

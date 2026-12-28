@@ -10,6 +10,9 @@ struct ImportOptionsView: View {
     @State private var presets: [Preset] = []
     @State private var metadata: [MetadataPreset] = []
     @State private var addingMetadata = false
+    @State private var saved = ImportChoices.presets
+    @State private var naming = false
+    @State private var newName = ""
 
     private nonisolated struct Preset: Decodable, Identifiable { let id: String; let name: String; let group: String }
     private nonisolated struct MetadataPreset: Decodable, Identifiable { let name: String; var id: String { name } }
@@ -18,6 +21,7 @@ struct ImportOptionsView: View {
         @Bindable var importer = importer
         NavigationStack {
             Form {
+                importPresets
                 Section("Files") {
                     NameTemplateField(
                         title: "File names stay as they are", template: $importer.choices.rename,
@@ -85,6 +89,50 @@ struct ImportOptionsView: View {
                 importer.choices.metadataPreset = name
                 Task { metadata = await library.ask(.metadataPresets) ?? [] }
             }
+        }
+    }
+
+    private var importPresets: some View {
+        Section {
+            Menu {
+                ForEach(saved.keys.sorted(), id: \.self) { name in
+                    Button { if let choices = saved[name] { importer.choices = choices } } label: {
+                        if saved[name] == importer.choices { Label(name, systemImage: "checkmark") } else { Text(name) }
+                    }
+                }
+            } label: {
+                LabeledContent("Import Preset") { Text(saved.keys.sorted().first { saved[$0] == importer.choices } ?? String(localized: "None")) }
+            }
+            .disabled(saved.isEmpty)
+            .accessibilityIdentifier("import-preset")
+            Button("Save as Import Preset…") {
+                newName = ""
+                naming = true
+            }
+            .accessibilityIdentifier("import-preset-save")
+            if !saved.isEmpty {
+                RowMenu(title: "Delete Import Preset") {
+                    ForEach(saved.keys.sorted(), id: \.self) { name in
+                        Button(name, role: .destructive) {
+                            ImportChoices.presets[name] = nil
+                            saved = ImportChoices.presets
+                        }
+                    }
+                }
+            }
+        } footer: {
+            Text("The choices below are remembered for “\(importer.sourceName)”. A preset uses them for any source.")
+        }
+        .alert("Save Import Preset", isPresented: $naming) {
+            TextField("Name", text: $newName)
+            Button("Cancel", role: .cancel) {}
+            Button("Save") {
+                ImportChoices.presets[newName.trimmingCharacters(in: .whitespaces)] = importer.choices
+                saved = ImportChoices.presets
+            }
+            .disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
+        } message: {
+            Text("A preset of the same name is replaced.")
         }
     }
 

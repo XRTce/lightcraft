@@ -1,7 +1,7 @@
 //! Importing without holding the engine: files are read and copied on the caller's thread, and each batch joins
 //! the library as soon as it is safe, so photos can be looked at and edited while a card is still being read.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -13,7 +13,7 @@ use lightcraft_engine::import::{batch_size, commit_batch, scan_with};
 use lightcraft_engine::{Session, guard, memory};
 use serde_json::Value;
 
-use crate::{Core, CoreError, Pixels};
+use crate::{Core, CoreError, Pixels, videos};
 
 /// How often a running import's progress is brought up to date.
 const PROGRESS_EVERY: Duration = Duration::from_millis(200);
@@ -73,6 +73,8 @@ impl From<&ImportCandidate> for Candidate {
 #[derive(uniffi::Object)]
 pub struct ImportReview {
     candidates: Vec<ImportCandidate>,
+    /// After the photos; they have no picture here (the system reads them).
+    videos: Vec<Candidate>,
     listed: Mutex<Option<ListedFolders>>,
     incomplete: bool,
 }
@@ -80,7 +82,7 @@ pub struct ImportReview {
 #[uniffi::export]
 impl ImportReview {
     pub fn candidates(&self) -> Vec<Candidate> {
-        self.candidates.iter().map(Into::into).collect()
+        self.candidates.iter().map(Into::into).chain(self.videos.iter().cloned()).collect()
     }
 
     /// Some folders could not be read, or there were too many files: there may be more photos.
@@ -104,8 +106,12 @@ pub struct ImportSummary {
     /// Files the library had already.
     pub duplicates: u64,
     pub failed: Vec<ImportFailure>,
-    /// Imported, but without the backup copy that was asked for, or (when moving) with the original left in place.
-    pub incomplete: Vec<ImportFailure>,
+    /// Second copies that were made and compared with their original.
+    pub backed_up: u64,
+    /// Imported, but without the second copy that was asked for.
+    pub no_backup: Vec<ImportFailure>,
+    /// Imported, but the original was not removed from the source as asked: its copies were not all proven good.
+    pub kept: Vec<ImportFailure>,
     pub cancelled: bool,
     /// Why the import ended before its last file.
     pub stopped: Option<String>,
@@ -120,8 +126,9 @@ impl ImportSummary {
         for f in report["failed"].as_array().into_iter().flatten() {
             self.failed.push(failure(&f[0], &f[1]));
         }
-        for f in ["kept", "backupFailed"].iter().flat_map(|k| report[*k].as_array().into_iter().flatten()) {
-            self.incomplete.push(failure(&f["path"], &f["reason"]));
+        self.backed_up += report["backups"].as_array().map_or(0, |b| b.len() as u64);
+        for (key, list) in [("backupFailed", &mut self.no_backup), ("kept", &mut self.kept)] {
+            list.extend(report[key].as_array().into_iter().flatten().map(|f| failure(&f["path"], &f["reason"])));
         }
     }
 }
@@ -153,7 +160,7 @@ pub(crate) fn with_progress<T>(task: &TaskGuard, progress: impl Fn() -> (usize, 
 
 #[uniffi::export]
 impl Core {
-    /// List the photos in `paths` (files and folders) and which of them the library has. Reads every file's
+    /// List the photos and videos in `paths` (files and folders) and which of them the library has. Reads every file's
     /// header, so it takes a while on a full card: give it a thread of its own. Cancel it through its task.
     pub fn review_import(&self, paths: Vec<String>) -> Result<Arc<ImportReview>, CoreError> {
         let progress = ScanProgress::default();
@@ -165,10 +172,16 @@ impl Core {
         let counts = || (progress.done.load(Ordering::Relaxed), progress.total.load(Ordering::Relaxed));
         let mut found =
             with_progress(&task, counts, || guard::catch("the import review", || scan_with(input, &paths, &progress))).map_err(CoreError::Command)?;
-        self.lock().import_probes = std::mem::take(&mut found.probes);
+        let known = {
+            let mut s = self.lock();
+            s.import_probes = std::mem::take(&mut found.probes);
+            videos::Known::of(&s)
+        };
+        let videos = videos::find(&paths, &known, &progress.cancel);
         Ok(Arc::new(ImportReview {
             incomplete: found.truncated || found.unreadable > 0 || found.inaccessible > 0 || progress.cancel.load(Ordering::Relaxed),
             candidates: found.candidates,
+            videos,
             listed: Mutex::new(Some(found.listed)),
         }))
     }
@@ -186,13 +199,17 @@ impl Core {
 
     /// Import photos: `params` are those of the `library.import` command. Returns when the last file is done, so
     /// give it a thread of its own; everything else goes on meanwhile. Cancel it through its task. One at a time.
-    /// The selection stays. `review`: the one the paths were chosen from, which saves reading folders again.
+    /// The selection stays. Videos are listed apart, as `videos: [{path, width, height, duration, captured?}]`. `review`: the one the paths were chosen from, which saves reading folders again.
     pub fn import_photos(&self, params: String, review: Option<Arc<ImportReview>>) -> Result<ImportSummary, CoreError> {
         let failed = |e: lightcraft_engine::EngineError| CoreError::Command(e.to_string());
         let params: Value = serde_json::from_str(&params).map_err(|e| CoreError::Command(format!("bad import parameters: {e}")))?;
+        let clips: Vec<videos::Video> = match params.get("videos") {
+            Some(list) => serde_json::from_value(list.clone()).map_err(|e| CoreError::Command(format!("bad import parameters: {e}")))?,
+            None => Vec::new(),
+        };
         let cancel = Arc::new(AtomicBool::new(false));
 
-        let (request, mut job, task, first_commit) = {
+        let (request, mut job, task, first_commit, target) = {
             let mut s = self.lock();
             if s.activity.any_of(&["import"]) {
                 return Err(CoreError::Command("Another import is still running.".into()));
@@ -200,7 +217,8 @@ impl Core {
             let request = import_params(&s, &params).map_err(failed)?;
             let job = ImportJob::new(&mut s, request.opts.clone()).map_err(failed)?;
             let task = s.activity.start("import", "Importing", Cancel::Flag(cancel.clone()));
-            (request, job, task, s.commits())
+            let target = videos::Target::of(&s, &request.opts);
+            (request, job, task, s.commits(), target)
         };
         if let Some(listed) = review.and_then(|r| r.listed.lock().unwrap_or_else(PoisonError::into_inner).take()) {
             job = job.with_listed(listed);
@@ -208,7 +226,8 @@ impl Core {
 
         let now = job.now().to_owned();
         let (done, total) = (job.done.clone(), job.total.clone());
-        let counts = || (done.load(Ordering::Relaxed), total.load(Ordering::Relaxed));
+        let clips_done = AtomicUsize::new(0);
+        let counts = || (done.load(Ordering::Relaxed) + clips_done.load(Ordering::Relaxed), total.load(Ordering::Relaxed) + clips.len());
         let mut summary = ImportSummary::default();
         let mut cleanup = ImportCleanup::default();
         let mut album = request.album;
@@ -249,6 +268,28 @@ impl Core {
                     }
                 }
             }
+            let Some(mut target) = target else { return };
+            for (number, clip) in clips.iter().enumerate() {
+                if summary.stopped.is_some() || cancel.load(Ordering::Relaxed) {
+                    break;
+                }
+                let copied = videos::copy_in(clip, files.len() + number, &mut target, &request.opts, &cancel, &mut summary);
+                let added = copied.map_err(CoreError::Command).and_then(|copied| {
+                    let Some(copied) = copied else { return Ok(album) };
+                    self.change(|s| {
+                        let (before, selection) = (s.commits(), s.selection.clone());
+                        let added = copied.add(s, &request.opts, album, request.album_name.as_deref(), &mut summary);
+                        s.selection = selection;
+                        commits += s.commits() - before;
+                        (added.map_err(|e| CoreError::Command(e.to_string())), None)
+                    })
+                });
+                match added {
+                    Ok(now) => album = now,
+                    Err(e) => summary.stopped = Some(e.to_string()),
+                }
+                clips_done.fetch_add(1, Ordering::Relaxed);
+            }
         });
         summary.cancelled = cancel.load(Ordering::Relaxed);
 
@@ -258,7 +299,7 @@ impl Core {
             (cleanup.job(s), None)
         });
         if let Some(clean) = clean {
-            summary.incomplete.extend(clean().into_iter().map(|(path, reason)| ImportFailure { path, reason }));
+            summary.kept.extend(clean().into_iter().map(|(path, reason)| ImportFailure { path, reason }));
         }
         Ok(summary)
     }

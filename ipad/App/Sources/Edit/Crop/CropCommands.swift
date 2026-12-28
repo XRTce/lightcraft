@@ -7,6 +7,8 @@ nonisolated extension Call {
     static func cropDrag(_ handle: CropHandle, from: (x: Double, y: Double), to: (x: Double, y: Double), start: Edits.Rect) -> Call {
         Call("crop.drag", ["handle": JSON(handle.rawValue), "from": list(from), "to": list(to), "start": list(start)])
     }
+    /// A new crop between two points, inside the photo and in the locked aspect.
+    static func cropBox(from: (x: Double, y: Double), to: (x: Double, y: Double)) -> Call { Call("crop.box", ["from": list(from), "to": list(to)]) }
     static func straighten(_ angle: Double, from start: Edits.Crop.Geometry) -> Call {
         Call("crop.straighten", ["angle": JSON(angle), "from": ["rect": list(start.rect), "angle": JSON(start.angle)]])
     }
@@ -18,6 +20,11 @@ nonisolated extension Call {
         Call("crop.customAspect.save", ["name": JSON(name), "aspect": .array([JSON(width), JSON(height)])])
     }
     static func deleteAspect(_ name: String) -> Call { Call("crop.customAspect.delete", ["name": JSON(name)]) }
+    /// To a place among the saved ones.
+    static func moveAspect(_ name: String, to place: Int) -> Call { Call("crop.customAspect.move", ["name": JSON(name), "to": JSON(place)]) }
+    /// The engine's own ratios can be hidden, but not deleted.
+    static func hideAspect(_ aspect: JSON, _ hidden: Bool) -> Call { Call("crop.builtinAspect.hide", ["aspect": aspect, "hidden": JSON(hidden)]) }
+    static let cropToFilmFrame = Call("crop.toFilmFrame")
     static let turnCrop = Call("crop.rotateAspect")
     static let resetCrop = Call("crop.reset")
     static let autoStraighten = Call("crop.autoStraighten")

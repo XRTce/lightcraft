@@ -1,4 +1,4 @@
-import Foundation
+import SwiftUI
 
 /// A JSON object of the engine's settings, with typed access that SwiftUI can bind to. Keeps what it has no name for.
 nonisolated protocol EngineSettings {
@@ -183,6 +183,9 @@ nonisolated struct Watermark: EngineSettings, Equatable, Sendable {
     var values: [String: JSON] = [:]
 
     static let anchors = ["topLeft", "top", "topRight", "left", "center", "right", "bottomLeft", "bottom", "bottomRight"]
+    static var anchorNames: [LocalizedStringKey] {
+        ["Top Left", "Top", "Top Right", "Left", "Center", "Right", "Bottom Left", "Bottom", "Bottom Right"]
+    }
 
     var usesImage: Bool { !self[text: "image", default: ""].isEmpty }
 
@@ -194,6 +197,32 @@ nonisolated struct Watermark: EngineSettings, Equatable, Sendable {
             values["insetX"] = JSON(newValue)
             values["insetY"] = JSON(newValue)
         }
+    }
+
+    /// Move the mark, which covers `box` of a picture (0 to 1 from its top left), by `shift` of the picture. The place is
+    /// kept as the engine has it: a corner, an edge or the middle, and the distance from it.
+    mutating func move(_ box: CGRect, by shift: CGSize, picture: CGSize) {
+        guard picture.width > 0, picture.height > 0 else { return }
+        let short = min(picture.width, picture.height)
+        let anchor = self[text: "anchor", default: "bottomRight"].lowercased()
+        // On one axis: before (0), the middle (1) or after (2), and the distance from that edge in parts of the short side.
+        func place(_ low: Double, _ size: Double, _ shift: Double, _ side: Double, was: Int, _ inset: Double) -> (Int, Double) {
+            let start = low + shift, middle = start + size / 2
+            if abs(middle - 0.5) < 0.03 { return (1, inset) }
+            let now = middle < 0.5 ? 0 : 2
+            // (from the old distance where it can be: the letters are a little smaller than the box the engine places)
+            if now == was { return (now, (inset + (now == 0 ? shift : -shift) * side / short).clamped(to: 0...0.4)) }
+            return (now, ((now == 0 ? start : 1 - start - size) * side / short).clamped(to: 0...0.4))
+        }
+        let column = anchor.hasSuffix("left") ? 0 : anchor.hasSuffix("right") ? 2 : 1
+        let row = anchor.hasPrefix("top") ? 0 : anchor.hasPrefix("bottom") ? 2 : 1
+        let both = values["inset"]?.double ?? 0.025
+        let x = place(box.minX, box.width, shift.width, picture.width, was: column, values["insetX"]?.double ?? both)
+        let y = place(box.minY, box.height, shift.height, picture.height, was: row, values["insetY"]?.double ?? both)
+        values["inset"] = nil
+        self[text: "anchor", default: ""] = Self.anchors[y.0 * 3 + x.0]
+        values["insetX"] = JSON(x.1)
+        values["insetY"] = JSON(y.1)
     }
 
     /// Red, green and blue, 0 to 1.

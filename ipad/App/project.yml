@@ -97,7 +97,8 @@ targets:
   LightCraftPadUITests:
     type: bundle.ui-testing
     platform: iOS
-    sources: [UITests]
+    # (the fixtures are the unit tests')
+    sources: [UITests, Tests/TestMedia.swift]
     dependencies: [{ target: LightCraftPad }]
     # XCTestCase's initialisers are nonisolated; the test methods opt in to the main actor.
     settings: { base: { GENERATE_INFOPLIST_FILE: YES, SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated } }

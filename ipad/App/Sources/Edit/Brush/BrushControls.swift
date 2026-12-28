@@ -28,7 +28,7 @@ struct SizeSlider: View {
 
     var body: some View {
         ValueSlider(
-            title: String(localized: "Size"), value: size * 1000, range: Brush.sizes.lowerBound * 1000...Brush.sizes.upperBound * 1000, neutral: 40,
+            title: String(localized: "Size"), value: size * 1000, range: Brush.sizes.lowerBound * 1000...Brush.sizes.upperBound * 1000, neutral: 40, fillsFromStart: true,
             step: 0.5, decimals: 0, position: { Brush.position(ofSize: $0 / 1000) }, valueAt: { Brush.size(at: $0) * 1000 },
             onChange: { size = $0 / 1000 })
     }

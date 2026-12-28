@@ -3,11 +3,41 @@ import Foundation
 import LightCraftBridge
 import Observation
 
-/// The colours the selection can be shown in, `0xRRGGBB`.
-nonisolated enum MaskTint {
-    static let key = "mask.tint"
-    static let all: [UInt32] = [0xFF2828, 0x28E060, 0x2878FF, 0xFFD028, 0xFF40FF]
-    static var current: UInt32 { UInt32(exactly: UserDefaults.standard.integer(forKey: key)).flatMap { all.contains($0) ? $0 : nil } ?? all[0] }
+/// How the selection is shown on the photo. Kept across launches.
+nonisolated struct SelectionDisplay: Codable, Equatable, Sendable {
+    enum Style: String, Codable, CaseIterable, Identifiable, Sendable {
+        case color, colorOnGray, photoOnBlack, photoOnWhite, whiteOnBlack
+        var id: String { rawValue }
+        var hasColor: Bool { self == .color || self == .colorOnGray }
+    }
+    static let colors: [UInt32] = [0xFF2828, 0x28E060, 0x2878FF, 0xFFD028, 0xFF40FF]
+
+    var style = Style.color
+    /// `0xRRGGBB`
+    var color = colors[0]
+    var opacity = 50.0
+    /// Every visible mask, not only the selected one.
+    var all = false
+    var pins = true
+
+    private static let key = "mask.display"
+    static var kept: Self { UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(Self.self, from: $0) } ?? Self() }
+    func keep() { UserDefaults.standard.set(try? JSONEncoder().encode(self), forKey: Self.key) }
+
+    /// `mask`: the selected one.
+    func overlay(of mask: Int?) -> Overlay {
+        let view: MaskView =
+            switch style {
+            case .color: .color
+            case .colorOnGray: .colorOnGray
+            case .photoOnBlack: .photoOnBlack
+            case .photoOnWhite: .photoOnWhite
+            case .whiteOnBlack: .whiteOnBlack
+            }
+        let opacity = UInt8(opacity.clamped(to: 0...100))
+        if all { return .mask(id: nil, view: view, tint: color, opacity: opacity) }
+        return mask.flatMap(UInt16.init(exactly:)).map { .mask(id: $0, view: view, tint: color, opacity: opacity) } ?? .none
+    }
 }
 
 /// The mask tool of one editor: what touches do, and what its overlay and panel share.
@@ -23,13 +53,9 @@ final class MaskTool {
         case pointColor
     }
 
-    /// Finds what stands out in a picture, at a point of it or anywhere: a stored segmentation for the engine.
-    typealias Segmenter = @Sendable (CGImage, PhotoMap, Position?) async throws -> JSON?
-
     @ObservationIgnored private unowned let editor: EditorModel
     @ObservationIgnored let live: LiveEdit
     @ObservationIgnored let painter = StrokePainter()
-    @ObservationIgnored var segment: Segmenter = { _, _, _ in nil }
     private var library: LibraryModel { editor.library }
 
     /// `nil`: touches only take hold of handles and pins, and pan elsewhere.
@@ -38,7 +64,9 @@ final class MaskTool {
     var brush: Brush { didSet { UserDefaults.standard.set(try? JSONEncoder().encode(brush), forKey: "mask.brush") } }
     /// Show where the mask works.
     var showsTint = true
-    var tint = MaskTint.current { didSet { UserDefaults.standard.set(Int(tint), forKey: MaskTint.key) } }
+    var display = SelectionDisplay.kept { didSet { display.keep() } }
+    /// The photo is shown as it would be without any mask.
+    var hidesMasks = false
     /// The component whose handles are shown; `nil`: the last one.
     var component: Int?
     var note: String?
@@ -53,8 +81,9 @@ final class MaskTool {
     private enum Action {
         case drawGradient(from: Position, at: CGPoint, radial: Bool, op: MaskOp?, component: Int, isMade: Bool)
         case handle(Gradient.Handle, Gradient, mask: Int, component: Int, from: Position, roll: PencilRoll?, hasMoved: Bool)
+        case strokes(JSON, mask: Int, component: Int, from: Position)
         case takeColors
-        case pin(Int)
+        case pin(Int, from: Position, at: CGPoint)
     }
     @ObservationIgnored private var action: Action?
     @ObservationIgnored private var wasSnapped = false
@@ -83,14 +112,14 @@ final class MaskTool {
     }
 
     var overlay: Overlay {
-        guard showsTint, let mask, let id = UInt16(exactly: mask.id) else { return .none }
-        return .mask(id: id, tint: tint)
+        if hidesMasks { return .withoutMasks }
+        return showsTint && !masks.isEmpty ? display.overlay(of: mask?.id) : .none
     }
 
     // MARK: Making masks
 
     func add(_ kind: MaskKind, op: MaskOp?) {
-        (component, note, showsTint) = (nil, nil, true)
+        (component, note, showsTint, hidesMasks) = (nil, nil, true, false)
         switch kind {
         case .brush:
             library.run(.addMask(.brush, op: op))
@@ -107,7 +136,7 @@ final class MaskTool {
         case .sky:
             hand = nil
             Task { await addSky(op) }
-        case .subject, .background:
+        case .subject, .background, .people:
             hand = nil
             Task { await find(kind, op, at: nil) }
         }
@@ -123,44 +152,47 @@ final class MaskTool {
         }
     }
 
-    /// Select what stands out in the photo, at `point` (of the masks' coordinates) or all of it.
+    /// Select what stands out in the photo, or what is at `point` (of the masks' coordinates).
     private func find(_ kind: MaskKind, _ op: MaskOp?, at point: Position?) async {
         guard let engine = library.engine, let photo = editor.photo, !isSearching else { return }
         isSearching = true
         defer { isSearching = false }
-        let index = op == nil ? 0 : mask?.components.count ?? 0
-        var found: JSON?
+        let (looked, name): (FoundKind, String) =
+            switch kind {
+            case .people: (.people, String(localized: "People"))
+            case .background: (.background, String(localized: "Background"))
+            case .object: (.object, String(localized: "Object"))
+            default: (.subject, String(localized: "Subject"))
+            }
+        let found: Coverage
         do {
-            let map = try await engine.photoMap(photo, cropped: false)
-            let picture = try await engine.view(
-                ViewRequest(photo: photo, maxWidth: 1536, maxHeight: 1536, draft: false, cropped: false, before: false, overlay: .none, part: nil))
-            let place = point.flatMap { map.fromPhoto(space: .mask, points: [$0]).first ?? nil }
-            found = try await segment(picture.image, map, place)
+            found = try await FindSubject.coverage(of: try await engine.maskSource(photo, longEdge: 1536), looked, at: point)
+        } catch let nothing as FindSubject.NothingFound {
+            if photo == editor.photo { note = nothing.localizedDescription }
+            return
         } catch {
-            // (the simulator and some iPads cannot do it)
-            guard kind != .object else { return note = String(localized: "Objects can't be found on this iPad: \(error.localizedDescription)") }
-        }
-        guard photo == editor.photo else { return }
-        guard let found else {
-            if kind == .object {
-                note = String(localized: "Nothing stands out there. Tap the middle of an object, or paint it with the brush.")
-            } else {
+            // (the system's recognition does not run everywhere, for one not in every simulator)
+            guard photo == editor.photo else { return }
+            if kind == .subject || kind == .background {
                 library.run(.addMask(kind, op: op))
-                note = String(localized: "The subject was estimated. Check its edge, and correct it with the brush.")
+                note = String(localized: "This iPad can't recognize subjects, so it was estimated. Check its edge, and correct it with the brush.")
+            } else {
+                note = String(localized: "This iPad can't recognize that: \(error.localizedDescription)")
             }
             return
         }
-        var shape: [String: JSON] = ["seg": found]
-        if let point { shape["points"] = .array([.array([JSON(point.x), JSON(point.y)])]) }
-        live.begin()
-        live.run(.addMask(.object, op: op, shape))
-        if kind == .background { live.run(.maskComponent(nil, index, "invert")) }
-        if kind != .object {
-            let name = kind == .subject ? String(localized: "Subject") : String(localized: "Background")
-            live.run(.maskComponent(nil, index, "rename", ["name": JSON(name)]))
-        }
-        live.end()
+        guard photo == editor.photo else { return }
+        await library.report { try await engine.addMask(photo, looked, op: op, at: point, name: name, found: found) }
         if kind == .object { hand = nil }
+    }
+
+    func copyToSelected(_ mask: Edits.Mask) async {
+        guard let engine = library.engine, let photo = editor.photo else { return }
+        let others = library.state.selection.ids.filter { $0 != photo }
+        await library.report {
+            let count = try await engine.copyMask(mask.id, of: photo, to: others)
+            note = String(localized: "Photos that got “\(mask.name)”: \(count)")
+        }
     }
 
     // MARK: Sliders
@@ -184,7 +216,8 @@ final class MaskTool {
 
     /// Pins of the masks that are drawn by hand: where, of which mask and component.
     var pins: [(at: CGPoint, mask: Edits.Mask, component: Int)] {
-        masks.flatMap { mask in
+        guard display.pins else { return [] }
+        return masks.flatMap { mask in
             mask.components.enumerated().compactMap { index, component in
                 let p = Gradient(component.shape)?.middle ?? Self.firstPoint(component.shape)
                 guard let p, let at = editor.onScreen(photo: [p], .mask).first ?? nil else { return nil }
@@ -254,7 +287,7 @@ final class MaskTool {
                 let roll = touch.isPencil && handle == .body && PencilSettings.rollTurns ? touch.samples.last.map { PencilRoll($0.roll) } : nil
                 action = .handle(handle, gradient, mask: mask.id, component: componentIndex, from: p, roll: roll, hasMoved: false)
             } else if let pin = pin(at: touch.location) {
-                action = .pin(pin)
+                action = .pin(pin, from: p, at: touch.location)
             }
         }
     }
@@ -284,7 +317,25 @@ final class MaskTool {
             action = .handle(handle, start, mask: mask, component: component, from: from, roll: roll, hasMoved: true)
             live.step { .updateMask(mask, component: component, shape: shape.json) }
         case .takeColors: area?.to = touch.position
-        case .pin, nil: break
+        case .pin(let index, let from, let at):
+            // Pulled, a pin moves its gradient or strokes, selected or not.
+            guard hypot(touch.location.x - at.x, touch.location.y - at.y) > 8, pins.indices.contains(index) else { return }
+            let pin = pins[index]
+            let kept = pin.mask.components[pin.component].shape
+            if let shape = Gradient(kept) {
+                action = .handle(.body, shape, mask: pin.mask.id, component: pin.component, from: from, roll: nil, hasMoved: false)
+            } else if kept["kind"] == "brush" {
+                live.begin()
+                action = .strokes(kept, mask: pin.mask.id, component: pin.component, from: from)
+            } else {
+                return
+            }
+            library.run(.selectMask(pin.mask.id))
+            component = pin.component
+            move(touch)
+        case .strokes(let shape, let mask, let component, let from):
+            live.step { .updateMask(mask, component: component, shape: movedStrokes(shape, by: (p.x - from.x, p.y - from.y))) }
+        case nil: break
         }
     }
 
@@ -306,7 +357,8 @@ final class MaskTool {
             }
             if done { hand = nil }
         case .handle(_, _, _, _, _, _, let hasMoved): if hasMoved { finishDrag(keep: done) }
-        case .pin(let index) where done:
+        case .strokes: finishDrag(keep: done)
+        case .pin(let index, _, _) where done:
             let pins = pins
             guard pins.indices.contains(index) else { return }
             library.run(.selectMask(pins[index].mask.id))
@@ -354,6 +406,19 @@ final class MaskTool {
         case .showPalette: palette = palette == nil ? tip ?? CGPoint(x: editor.frame.midX, y: editor.frame.midY) : nil
         }
     }
+}
+
+/// A brush component with all its strokes somewhere else.
+nonisolated func movedStrokes(_ shape: JSON, by: (x: Double, y: Double)) -> JSON {
+    guard case .object(var fields) = shape else { return shape }
+    fields["strokes"] = .array(
+        shape["strokes"].array.map { stroke in
+            guard case .object(var stroke) = stroke else { return stroke }
+            stroke["points"] = .array(
+                (stroke["points"]?.array ?? []).map { ["x": JSON(($0["x"].double ?? 0) + by.x), "y": JSON(($0["y"].double ?? 0) + by.y)] })
+            return .object(stroke)
+        })
+    return .object(fields)
 }
 
 /// The candidate under a fingertip, the nearest if there are several.

@@ -23,7 +23,9 @@ final class PhotoLayout: UICollectionViewLayout {
         let left = collectionView.safeAreaInsets.left
         let width = collectionView.bounds.width - left - collectionView.safeAreaInsets.right
         guard isStale || laidOut.width != width || laidOut.left != left else { return }
-        if laidOut.width != 0, laidOut.width != width, !geometry.frames.isEmpty {
+        // (a grid at its top stays there)
+        let isAtTop = collectionView.bounds.minY <= -collectionView.adjustedContentInset.top + 1
+        if laidOut.width != 0, laidOut.width != width, !geometry.frames.isEmpty, !isAtTop {
             photoToKeep = photoToKeep ?? geometry.items(from: collectionView.bounds.midY, to: collectionView.bounds.midY).first
         }
         laidOut = (width, left)

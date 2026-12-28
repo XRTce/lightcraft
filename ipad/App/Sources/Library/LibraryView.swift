@@ -5,11 +5,21 @@ import SwiftUI
 struct LibraryView: View {
     @Environment(LibraryModel.self) private var library
     @Environment(Router.self) private var router
+    /// Of the zoom from a cell into the editor.
+    let zoom: Namespace.ID
+    @State private var opened: GridPlace?
+    @State private var covered = PhotoGrid.Contents.Bars()
     @AppStorage("grid.style") private var style = GridStyle.justified
     @AppStorage("grid.size") private var size = 200.0
     @State private var isSelecting = false
-    @State private var stacked: Set<UInt64> = []
-    @State private var missing: Set<UInt64> = []
+    @Environment(StorageModel.self) private var storage
+    @Environment(\.scenePhase) private var phase
+    @State private var work = FileWork()
+    @State private var renaming: Chosen?
+    @State private var moving: FilesToMove?
+    @State private var namesLabels = false
+    @State private var locating: UInt64?
+    @AppStorage(NewPhotosFolder.key) private var watchesFolder = false
     @State private var search = ""
     @State private var isSearching = false
     @State private var isFiltering = false
@@ -18,6 +28,7 @@ struct LibraryView: View {
     @State private var deleting: Deleting?
 
     private struct Deleting { var ids: [UInt64]?; var count: Int }
+    private struct Chosen: Identifiable { var photos: [UInt64]; let id = UUID() }
 
     var body: some View {
         @Bindable var router = router
@@ -40,7 +51,12 @@ struct LibraryView: View {
                 Text("Their edits are lost. The files stay in Files.")
             }
             .onChange(of: router.request, initial: true) { answer() }
-            .task(id: MarksChange(library)) { await readMarks() }
+            .modifier(FileSheets(renaming: Binding { renaming?.photos } set: { if $0 == nil { renaming = nil } }, moving: $moving, locating: $locating, namesLabels: $namesLabels))
+            .overlay(alignment: .bottom) { NoticeView() }
+            .task(id: WatchChange(isOpen: library.engine != nil, isActive: phase == .active, isOn: watchesFolder)) {
+                if phase == .active { await NewPhotosFolder.watch(for: library) }
+            }
+            .onChange(of: router.path.isEmpty) { if router.path.isEmpty { library.setAutoSync(false) } }
             // Commands work on every selected photo, so the person always sees which these are.
             .onChange(of: library.state.selection.ids.count > 1, initial: true) { _, several in if several { isSelecting = true } }
     }
@@ -49,29 +65,37 @@ struct LibraryView: View {
 
     private var content: some View {
         PhotoGrid(
-            library: library, contents: contents, onSelecting: { isSelecting = $0 }, onSize: { size = $0 }, onOpen: router.edit,
-            menu: { ids, active in PhotoActions.sections(for: library.target(ids, active: active, stacked: stacked)) }, perform: perform
+            library: library, contents: contents, onSelecting: { isSelecting = $0 }, onSize: { size = $0 }, onOpen: open, onCovered: { opened = nil },
+            menu: { ids, active in PhotoActions.sections(for: library.target(ids, active: active, isMissing: storage.isOffline(active))) }, perform: perform
         )
+        .overlay(alignment: .topLeading) { if let opened { GridPlaceView(place: opened, namespace: zoom) } }
         .ignoresSafeArea()
         .overlay { if library.engine != nil, library.photos.isEmpty { nothing } }
-        .safeAreaInset(edge: .top, spacing: 0) { bars }
-        .safeAreaInset(edge: .bottom, spacing: 0) { if isSelecting { SelectionBar(perform: perform, stacked: stacked) } }
+        // (over the grid, which is told their heights: a safe area inset does not reach a grid that ignores the safe area)
+        .overlay(alignment: .top) { bars.onGeometryChange(for: Double.self) { $0.size.height } action: { covered.top = $0 } }
+        .overlay(alignment: .bottom) {
+            ZStack { if isSelecting { SelectionBar(perform: perform) } }
+                .onGeometryChange(for: Double.self) { $0.size.height } action: { covered.bottom = $0 }
+        }
     }
 
     private var contents: PhotoGrid.Contents {
         // (read here, so that a new version alone also updates the grid)
         let (all, each) = (library.version, library.versions)
+        let missing = Set(storage.offline.map(\.id))
         return PhotoGrid.Contents(
             engine: library.engine, photos: library.photos, groups: library.groups, selection: library.state.selection, source: PhotoSource(library.state),
-            version: { all + each[$0, default: 0] }, stacked: stacked, missing: missing, orderedAlbum: library.ordinaryAlbum, style: style, size: size,
-            isSelecting: isSelecting)
+            version: { all + each[$0, default: 0] }, missing: missing, orderedAlbum: library.ordinaryAlbum, style: style, size: size,
+            isSelecting: isSelecting, bars: covered)
     }
 
     private var bars: some View {
         VStack(spacing: 0) {
             FilterBar { isFiltering = true }
             if PhotoSource(library.state) == .recentlyDeleted { RecentlyDeletedBar() }
+            FileWorkBar(work: work)
         }
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     @ViewBuilder
@@ -90,28 +114,12 @@ struct LibraryView: View {
         }
     }
 
-    // MARK: Marks
+    private struct WatchChange: Equatable { var isOpen: Bool, isActive: Bool, isOn: Bool }
 
-    /// Which photos are in stacks or have lost their file: asked again when an undo step or another view may have changed it.
-    private struct MarksChange: Equatable {
-        var count: Int, undo: String?, source: String, isOpen: Bool
-
-        init(_ library: LibraryModel) {
-            (count, undo) = (library.photos.count, library.history.undo)
-            (source, isOpen) = (library.state.sourceLabel, library.engine != nil)
-        }
-    }
-
-    private nonisolated struct Page: Decodable, Sendable {
-        nonisolated struct Row: Decodable, Sendable { let id: UInt64 }
-        let photos: [Row]
-    }
-
-    private func readMarks() async {
-        // (while photos are being rated one after another there is nothing new to read)
-        guard library.engine != nil, (try? await Task.sleep(for: .milliseconds(200))) != nil else { return }
-        if let page: Page = await library.ask(.stackedPhotos) { stacked = Set(page.photos.map(\.id)) }
-        if let rows: [Page.Row] = await library.ask(.missingPhotos) { missing = Set(rows.map(\.id)) }
+    /// The zoom's source has to be on screen before the way there begins.
+    private func open(_ place: GridPlace) {
+        opened = place
+        Task { router.edit(place.photo) }
     }
 
     // MARK: Actions
@@ -129,8 +137,23 @@ struct LibraryView: View {
         case .edit(let photo): router.edit(photo)
         case .compare: router.culling = CullStart(photos: library.photos.map(\.id).filter(Set(library.state.selection.ids).contains))
         case .chooseSettings(let purpose): self.purpose = purpose
+        case .rename(let ids): renaming = Chosen(photos: named(ids))
+        case .moveFiles(let ids): moving = .photos(named(ids))
+        case .duplicateFiles(let ids): library.perform([.duplicateFiles(named(ids))])
+        case .convertToDNG(let ids): work.convertToDNG(named(ids), in: library)
+        case .locate(let photo): locating = photo
+        case .toggleTarget(let ids): library.toggleTarget(ids)
+        case .editTogether(let photo):
+            library.setAutoSync(true)
+            router.edit(photo)
         case .deletePermanently(let ids): deleting = Deleting(ids: ids, count: ids?.count ?? library.state.selection.ids.count)
         }
+    }
+
+    /// In the grid's order.
+    private func named(_ ids: [UInt64]?) -> [UInt64] {
+        let chosen = Set(ids ?? library.state.selection.ids)
+        return library.photos.map(\.id).filter(chosen.contains)
     }
 
     private func setSelecting(_ on: Bool) {
@@ -147,6 +170,7 @@ struct LibraryView: View {
         if router.take(.selecting(true)) { isSelecting = true }
         if router.take(.selecting(false)) { setSelecting(false) }
         if router.take(.chooseSettings) { purpose = .copy }
+        if router.take(.rename) { perform(.rename(nil)) }
     }
 
     // MARK: Toolbar
@@ -190,10 +214,11 @@ struct LibraryView: View {
                 Menu("Stacks", systemImage: "square.stack.3d.up") {
                     Button("Stack Photos Taken Within 10 Seconds") { library.run(.autoStack(gap: 10)) }
                     Button("Stack Photos Taken Within a Minute") { library.run(.autoStack(gap: 60)) }
-                    Button("Expand All") { library.run(.expandStacks) }.disabled(stacked.isEmpty)
-                    Button("Collapse All") { library.run(.collapseStacks) }.disabled(stacked.isEmpty)
+                    Button("Expand All") { library.run(.expandStacks) }
+                    Button("Collapse All") { library.run(.collapseStacks) }
                 }
             }
+            Section { Button("Color Label Names…", systemImage: "circle.hexagongrid") { namesLabels = true } }
         }
         .accessibilityIdentifier("more")
     }
@@ -202,22 +227,34 @@ struct LibraryView: View {
 /// What to do with the chosen photos.
 private struct SelectionBar: View {
     @Environment(LibraryModel.self) private var library
+    @Environment(StorageModel.self) private var storage
     let perform: (PhotoAction.Effect) -> Void
-    let stacked: Set<UInt64>
+    @State private var adjusting = false
 
     var body: some View {
         let ids = library.state.selection.ids
         HStack(spacing: 4) {
-            Button("Select All") { library.run(.selectAll) }.accessibilityIdentifier("select-all")
+            Menu("Select") {
+                SelectByItems()
+            }
+            .frame(minHeight: Design.row)
+            .accessibilityIdentifier("select-by")
             Spacer(minLength: 8)
             if let active = library.state.selection.active, !ids.isEmpty {
-                let sections = PhotoActions.sections(for: library.target(nil, active: active, stacked: stacked))
+                let sections = PhotoActions.sections(for: library.target(nil, active: active, isMissing: storage.isOffline(active)))
                 ExportButton(photos: ids).labelStyle(.iconOnly).frame(minWidth: Design.row, minHeight: Design.row)
                 Button("Compare", systemImage: "rectangle.split.2x1") { perform(.compare) }
                     .labelStyle(.iconOnly)
                     .frame(minWidth: Design.row, minHeight: Design.row)
                     .disabled(ids.count < 2)
                     .accessibilityIdentifier("compare")
+                Button("Adjust", systemImage: "slider.horizontal.3") { adjusting = true }
+                    .labelStyle(.iconOnly)
+                    .frame(minWidth: Design.row, minHeight: Design.row)
+                    .popover(isPresented: $adjusting) {
+                        QuickAdjustView().presentationBackground(.regularMaterial).presentationBackgroundInteraction(.enabled).presentationDetents([.medium, .large])
+                    }
+                    .accessibilityIdentifier("quick-adjust")
                 Menu("Actions", systemImage: "ellipsis.circle") {
                     PhotoActionItems(sections: sections, perform: perform)
                     if ids.count > 1 { Section { MergeMenu(photos: ids) } }
@@ -234,10 +271,43 @@ private struct SelectionBar: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 4)
+        // (over photos, glass alone is too clear to read on)
+        .background(.regularMaterial, in: .capsule)
         .glassEffect(in: .capsule)
         .padding(.horizontal, Design.margin)
         .padding(.bottom, 8)
         .frame(maxWidth: 640)
+    }
+}
+
+/// Everything in view, or what has a flag, stars or a label.
+private struct SelectByItems: View {
+    @Environment(LibraryModel.self) private var library
+
+    var body: some View {
+        Button("All Photos", systemImage: "checkmark.circle") { library.run(.selectAll) }
+        Button("None", systemImage: "circle") { library.run(.selectNone) }
+        Section {
+            item("Picks", "flag.fill", ["flag": "pick"])
+            item("Rejects", "flag.slash.fill", ["flag": "reject"])
+            item("Without a Flag", "flag", ["flag": "none"])
+        }
+        Menu("Rating", systemImage: "star") {
+            ForEach((1...5).reversed(), id: \.self) { stars in
+                Button(stars == 5 ? "★★★★★" : "\(String(repeating: "★", count: stars)) or More") { library.run(.selectBy(["rating": JSON(stars)])) }
+            }
+            item("No Rating", "star.slash", ["rating": 0, "ratingOp": "eq"])
+        }
+        Menu("Color Label", systemImage: "circle.hexagongrid") {
+            ForEach(PhotoActions.labels + ["none"], id: \.self) { label in
+                Button(PhotoActions.title(ofLabel: label), systemImage: label == "none" ? "circle" : "circle.fill") { library.run(.selectBy(["label": JSON(label)])) }
+                    .tint(label == "none" ? nil : Color(uiColor: .label(label)))
+            }
+        }
+    }
+
+    private func item(_ title: LocalizedStringKey, _ symbol: String, _ what: [String: JSON]) -> some View {
+        Button(title, systemImage: symbol) { library.run(.selectBy(what)) }
     }
 }
 

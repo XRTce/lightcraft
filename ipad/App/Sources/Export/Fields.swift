@@ -84,3 +84,27 @@ struct NameTemplateField: View {
         .task { tokens = await library.ask(.nameTokens, as: Tokens.self)?.tokens ?? [] }
     }
 }
+
+extension View {
+    /// The bar over a preview with a form beside it: one color across both, or the bar shows where they meet.
+    func barAcrossPreviewAndForm() -> some View {
+        toolbarBackground(Color(.systemGroupedBackground), for: .navigationBar).toolbarBackgroundVisibility(.visible, for: .navigationBar)
+    }
+
+    /// A form beside a preview: beside another view the system leaves its rows without a margin on that side.
+    func formBesidePreview() -> some View { contentMargins(.horizontal, 20, for: .scrollContent) }
+}
+
+/// A menu as a row of a form. (A plain `Menu` opens only when its words are touched, and the rest of the row is dead.)
+struct RowMenu<Items: View>: View {
+    let title: LocalizedStringKey
+    var symbol: String?
+    @ViewBuilder let items: Items
+
+    var body: some View {
+        Menu { items } label: {
+            ZStack { if let symbol { Label(title, systemImage: symbol) } else { Text(title) } }
+                .frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
+        }
+    }
+}

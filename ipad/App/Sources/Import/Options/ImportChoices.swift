@@ -52,8 +52,16 @@ nonisolated struct ImportChoices: Codable, Equatable, Sendable {
     // MARK: Remembering
 
     private static let key = "importChoices"
-    private static var all: [String: ImportChoices] {
+    private static var all: [String: ImportChoices] { stored(key) }
+
+    private static func stored(_ key: String) -> [String: ImportChoices] {
         UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode([String: ImportChoices].self, from: $0) } ?? [:]
+    }
+
+    /// Named by the person, for any source.
+    static var presets: [String: ImportChoices] {
+        get { stored("importPresets") }
+        set { UserDefaults.standard.set(try? JSONEncoder().encode(newValue), forKey: "importPresets") }
     }
 
     static func remembered(for source: String) -> ImportChoices { all[source] ?? ImportChoices() }

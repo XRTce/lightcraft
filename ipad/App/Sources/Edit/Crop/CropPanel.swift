@@ -14,6 +14,14 @@ struct CropPanel: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            HStack {
+                Text("Crop").font(.headline)
+                Spacer()
+                if tool.isSearching { ProgressView() }
+                more
+            }
+            .frame(minHeight: Design.row)
+            .padding(.horizontal, Design.margin)
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     turnButtons
@@ -39,6 +47,22 @@ struct CropPanel: View {
         }
         .onChange(of: library.edits?.crop) { if let edits = library.edits, !suggestions.isEmpty, !isSuggested(edits.crop) { suggestions = [] } }
         .sheet(isPresented: $newAspect) { newAspectForm }
+    }
+
+    private var more: some View {
+        Menu("More", systemImage: "ellipsis.circle") {
+            Toggle("Draw a New Crop", systemImage: "rectangle.dashed", isOn: Binding { tool.drawsBox } set: { (tool.drawsBox, tool.drawsGuides) = ($0, false) })
+                .accessibilityIdentifier("crop-draw")
+            Button("Crop to Film Frame", systemImage: "film") { Task { await tool.cropToFilmFrame() } }.disabled(tool.isSearching)
+            let hidden = tool.allAspects.filter(\.hidden)
+            if !hidden.isEmpty {
+                Menu("Show Hidden Aspect", systemImage: "eye") {
+                    ForEach(hidden) { aspect in Button(LocalizedStringKey(aspect.name)) { tool.change(.hideAspect(aspect.aspect, false)) } }
+                }
+            }
+        }
+        .labelStyle(.iconOnly).font(.title3)
+        .accessibilityIdentifier("crop-more")
     }
 
     // MARK: Turn and flip
@@ -89,18 +113,22 @@ struct CropPanel: View {
                     .buttonStyle(.plain)
                     .hoverEffect()
                     .accessibilityAddTraits(isCurrent(aspect) ? .isSelected : [])
-                    .contextMenu {
-                        if !aspect.builtin {
-                            Button("Delete Aspect", systemImage: "trash", role: .destructive) {
-                                Task {
-                                    await library.run(.deleteAspect(aspect.name)).value
-                                    await tool.loadAspects()
-                                }
-                            }
-                        }
-                    }
+                    .contextMenu { actions(aspect) }
                 }
             }
+        }
+    }
+
+    @ViewBuilder private func actions(_ aspect: CropAspects.Aspect) -> some View {
+        if aspect.builtin {
+            if aspect.aspect != "free", aspect.aspect != "original" {
+                Button("Hide Aspect", systemImage: "eye.slash") { tool.change(.hideAspect(aspect.aspect, true)) }
+            }
+        } else {
+            let own = tool.aspects.filter { !$0.builtin }, place = own.firstIndex(of: aspect) ?? 0
+            Button("Move Forward", systemImage: "arrow.left") { tool.change(.moveAspect(aspect.name, to: place - 1)) }.disabled(place == 0)
+            Button("Move Back", systemImage: "arrow.right") { tool.change(.moveAspect(aspect.name, to: place + 1)) }.disabled(place == own.count - 1)
+            Button("Delete Aspect", systemImage: "trash", role: .destructive) { tool.change(.deleteAspect(aspect.name)) }
         }
     }
 
@@ -134,12 +162,8 @@ struct CropPanel: View {
                     Button("Add") {
                         newAspect = false
                         let name = "\(width.formatted()) × \(height.formatted())"
-                        library.run(.saveAspect(name, width, height))
+                        tool.change(.saveAspect(name, width, height))
                         library.run(.cropAspect(.array([JSON(width), JSON(height)])))
-                        Task {
-                            await library.run(.cropAspects).value
-                            await tool.loadAspects()
-                        }
                     }
                     .disabled(!(width > 0 && height > 0 && max(width, height) / min(width, height) <= 20))
                 }
@@ -157,7 +181,7 @@ struct CropPanel: View {
                 onDrag: { $0 ? tool.beginTurn() : tool.endTurn() })
             HStack {
                 Button("Straighten", systemImage: "level") { library.run(.autoStraighten) }.accessibilityIdentifier("crop-straighten")
-                Button("Suggest a Crop", systemImage: "wand.and.stars") { Task { await suggest() } }
+                Button("Suggest", systemImage: "wand.and.stars") { Task { await suggest() } }.accessibilityLabel("Suggest a Crop")
             }
             .buttonStyle(.bordered)
         }
@@ -190,7 +214,16 @@ struct CropPanel: View {
 
     private var guides: some View {
         @Bindable var tool = tool
-        return Picker("Composition Lines", selection: $tool.guide) {
+        return HStack {
+            Text("Composition Lines").font(.subheadline)
+            Spacer()
+            guidePicker($tool.guide)
+        }
+        .frame(minHeight: Design.row)
+    }
+
+    private func guidePicker(_ guide: Binding<CropGuide>) -> some View {
+        Picker("Composition Lines", selection: guide) {
             Text("None").tag(CropGuide.none)
             Text("Thirds").tag(CropGuide.thirds)
             Text("Grid").tag(CropGuide.grid)
@@ -198,7 +231,7 @@ struct CropPanel: View {
             Text("Diagonals").tag(CropGuide.diagonals)
             Text("Triangles").tag(CropGuide.triangles)
         }
-        .frame(minHeight: Design.row)
+        .labelsHidden()
     }
 
     // MARK: Perspective
@@ -212,7 +245,7 @@ struct CropPanel: View {
                 choice("Level", "level", mode)
                 choice("Vertical", "vertical", mode)
                 choice("Full", "full", mode)
-                Button { tool.drawsGuides.toggle() } label: { label("By Lines", mode == "guided" || tool.drawsGuides) }
+                Button { (tool.drawsGuides, tool.drawsBox) = (!tool.drawsGuides, false) } label: { label("By Lines", mode == "guided" || tool.drawsGuides) }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(tool.drawsGuides ? .isSelected : [])
             }

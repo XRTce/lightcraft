@@ -9,23 +9,26 @@ struct RemovePanel: View {
 
     var body: some View {
         @Bindable var tool = tool
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Text("Remove").font(.headline)
-                    Spacer()
-                    Button("Apple Pencil…", systemImage: "applepencil") { showsPencil = true }.labelStyle(.iconOnly).buttonStyle(PanelIconStyle())
-                }
-                modes
-                Text(hint).font(.footnote).foregroundStyle(.secondary)
-                if let note = tool.note { Label(note, systemImage: "info.circle").font(.footnote) }
-                if tool.mode.isEye { eyes } else { spot }
-                if !tool.mode.isEye {
-                    Divider()
-                    find
-                }
+        VStack(spacing: 0) {
+            HStack {
+                Text("Remove").font(.headline)
+                Spacer()
+                Button("Apple Pencil…", systemImage: "applepencil") { showsPencil = true }.labelStyle(.iconOnly).font(.title3).buttonStyle(PanelIconStyle())
             }
-            .padding(Design.margin)
+            .padding(.horizontal, Design.margin)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    modes
+                    Text(hint).font(.footnote).foregroundStyle(.secondary)
+                    if let note = tool.note { Label(note, systemImage: "info.circle").font(.footnote) }
+                    if tool.mode.isEye { eyes } else { spot }
+                    if !tool.mode.isEye {
+                        Divider()
+                        find
+                    }
+                }
+                .padding([.horizontal, .bottom], Design.margin)
+            }
         }
         .sheet(isPresented: $showsPencil) { PencilSettingsView(pencil: editor.pencil) }
     }
@@ -86,7 +89,7 @@ struct RemovePanel: View {
 
     private func slider(_ title: String.LocalizationValue, _ value: Double, neutral: Double = 50, _ onChange: @escaping (Double) -> Void) -> some View {
         ValueSlider(
-            title: String(localized: title), value: value, range: 0...100, neutral: neutral, onChange: onChange,
+            title: String(localized: title), value: value, range: 0...100, neutral: neutral, fillsFromStart: true, onChange: onChange,
             onDrag: { on in if tool.selected != nil { on ? tool.live.begin() : tool.live.end() } })
     }
 
@@ -102,7 +105,14 @@ struct RemovePanel: View {
             }
             slider("Sensitivity", tool.sensitivity) { tool.sensitivity = $0 }
             HStack {
-                Button("Find Dust", systemImage: "sparkle.magnifyingglass") { Task { await tool.findDust() } }.accessibilityIdentifier("remove-dust")
+                Button("Find Dust", systemImage: "sparkle.magnifyingglass") { Task { await tool.find(.dust) } }.accessibilityIdentifier("remove-dust")
+                Menu("Find", systemImage: "ellipsis") {
+                    Button("Dust and Scratches on Film", systemImage: "film") { Task { await tool.find(.film) } }
+                    Button("Blemishes on Faces", systemImage: "face.smiling") { Task { await tool.find(.blemishes) } }
+                }
+                .labelStyle(.iconOnly)
+                .accessibilityLabel("Find Other Marks")
+                .accessibilityIdentifier("remove-find")
                 if tool.isSearching { ProgressView() }
             }
             .buttonStyle(.bordered)

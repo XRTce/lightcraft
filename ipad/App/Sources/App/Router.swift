@@ -32,7 +32,7 @@ final class Router {
 
     /// What the menu bar wants of a view that keeps the state for it. The view that does it takes it away.
     enum Request: Equatable {
-        case find, filter, selecting(Bool), chooseSettings, newAlbum, newFolder, newSmartAlbum, importPhotos, importFromPhotos, importFromCamera
+        case find, filter, selecting(Bool), chooseSettings, rename, newAlbum, newFolder, newSmartAlbum, importPhotos, importFromPhotos, importFromCamera
     }
     var request: Request?
 

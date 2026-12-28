@@ -2,6 +2,7 @@ import CoreGraphics
 import Foundation
 import LightCraftBridge
 import Observation
+import os
 
 /// Going through photos full screen: one after the other, two against each other, or several side by side.
 @Observable
@@ -36,8 +37,11 @@ final class CullModel {
         current = photos.first ?? 0
         if photos.count == 2 { mode = .compare(photos[0], photos[1]); current = photos[1] }
         if photos.count > 2 { mode = .survey(Array(photos.prefix(Self.most))) }
-        if mode == .single { select(current) }
     }
+
+    /// Once, when the view appears. SwiftUI makes a model each time the view around it is drawn and keeps only the first, so
+    /// `init` must change nothing: a command sent from there selected the first photo again and again, and never let go.
+    func start() { if mode == .single { select(current) } }
 
     /// More photos than this side by side are smaller than in the grid.
     static let most = 12
@@ -53,13 +57,32 @@ final class CullModel {
     func marks(of photo: UInt64) -> GridPhotoMarks? { library.photos.first { $0.id == photo }.map(GridPhotoMarks.init) }
     var place: Int? { library.photos.firstIndex { $0.id == current } }
 
+    // MARK: Measuring
+
+    /// `NextPhoto`: from asking for another photo until it is on screen. With the photo loaded ahead that is one frame.
+    private static let signposter = OSSignposter(subsystem: "io.github.xrtce.LightCraftPad", category: "culling")
+    @ObservationIgnored private var awaited: (photo: UInt64, interval: OSSignpostIntervalState)?
+
+    private func expect(_ photo: UInt64) {
+        if let awaited { Self.signposter.endInterval("NextPhoto", awaited.interval, "skipped") }
+        awaited = (photo, Self.signposter.beginInterval("NextPhoto", "ready: \(self.pictures[photo] != nil)"))
+    }
+
+    /// The view shows this photo's picture now.
+    func appeared(_ photo: UInt64) {
+        guard let awaited, awaited.photo == photo else { return }
+        Self.signposter.endInterval("NextPhoto", awaited.interval)
+        self.awaited = nil
+    }
+
     // MARK: Moving
 
     func step(_ by: Int) {
         dropDetails()
         switch mode {
         case .single:
-            if let next = neighbour(of: current, by) { select(next) }
+            guard let next = neighbour(of: current, by) else { return }
+            select(next)
         case .compare(let kept, let candidate):
             guard var next = neighbour(of: candidate, by) else { return }
             if next == kept { guard let after = neighbour(of: next, by) else { return }; next = after }
@@ -68,7 +91,9 @@ final class CullModel {
         case .survey(let photos):
             guard let at = photos.firstIndex(of: current) else { return }
             current = photos[(at + by + photos.count) % photos.count]
+            return load()
         }
+        expect(current)
         load()
     }
 
@@ -80,7 +105,7 @@ final class CullModel {
     /// The zoom stays, to compare sharpness from photo to photo; the sharp parts are loaded anew.
     private func dropDetails() { for id in pictures.keys { pictures[id]?.detail = nil } }
 
-    private var selecting = 0
+    @ObservationIgnored private var selecting = 0
 
     private func select(_ photo: UInt64) {
         current = photo
@@ -156,8 +181,8 @@ final class CullModel {
 
     // MARK: Pictures
 
-    private var loading: Task<Void, Never>?
-    private var settling: Task<Void, Never>?
+    @ObservationIgnored private var loading: Task<Void, Never>?
+    @ObservationIgnored private var settling: Task<Void, Never>?
 
     /// What is on screen first, then where the person probably goes next.
     private var wanted: [UInt64] {

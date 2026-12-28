@@ -3,10 +3,12 @@ import UIKit
 
 /// Choose photos on a connected camera. Import copies them here first and then goes on as every import does.
 struct CameraView: View {
-    @State private var session = CameraSession(finder: USBCameraFinder())
+    @State private var session: CameraSession
     @Environment(ImportModel.self) private var importer
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
+
+    init(finder: any CameraFinder = USBCameraFinder()) { _session = State(initialValue: CameraSession(finder: finder)) }
 
     var body: some View {
         NavigationStack {

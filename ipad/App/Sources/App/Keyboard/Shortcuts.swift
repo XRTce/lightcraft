@@ -7,7 +7,7 @@ nonisolated enum MenuPlace: String, CaseIterable, Sendable { case app, file, edi
 nonisolated enum MenuAct: Hashable, Sendable {
     case undo, redo, copy, paste, selectAll, deselectAll, selectOnlyActive, chooseSettings
     case importPhotos, export, exportAgain, print, slideshow, merge(MergeKind)
-    case newAlbum, newFolder, newSmartAlbum, find, filter
+    case newAlbum, newFolder, newSmartAlbum, find, filter, toggleFilter, autoSync, target, rename
     case grid, editPhoto, cull, compare, survey, step(Int), newWindow, sidebar, filmstrip, info, keywords
     case place(Router.Place), tool(EditTool), section(String), mask(MaskKind), whiteBalance, upright
     case before, sideBySide, split, clipping, maskTint, cropGuide, visualizeSpots, lockAspect, turnCrop
@@ -119,7 +119,7 @@ nonisolated extension Shortcut {
         .item("develop.reset", "Cmd+Shift+R", .photo, "Reset Settings", .selection, call: Call("develop.reset")),
         .item("crop.reset", "Cmd+Alt+R", .photo, "Reset Crop", .selection, call: Call("crop.reset")),
         .item("version.create", "Cmd+Shift+S", .photo, "Create Version", .selection, call: Call("version.create")),
-        .item("develop.autoSync", "Cmd+Alt+Shift+A", .photo, "Edit All Selected Photos Together", .several, call: Call("develop.autoSync")),
+        .item("develop.autoSync", "Cmd+Alt+Shift+A", .photo, "Edit All Selected Photos Together", .several, .autoSync),
         .item("photo.rotateLeft", "Cmd+[", .photo, "Rotate Left", .selection, call: Call("photo.rotateLeft")),
         .item("photo.rotateRight", "Cmd+]", .photo, "Rotate Right", .selection, call: Call("photo.rotateRight")),
         .item("photo.virtualCopy", "Cmd+'", .photo, "Create Virtual Copy", .selection, call: Call("photo.virtualCopy")),
@@ -132,6 +132,8 @@ nonisolated extension Shortcut {
         .item("dialog.mergeHdr", "Ctrl+H", .photo, "Merge to HDR…", .several, .merge(.hdr)),
         .item("dialog.mergePanorama", "Ctrl+M", .photo, "Merge to Panorama…", .several, .merge(.panorama)),
         .item("dialog.mergeHdrPanorama", "", .photo, "Merge to HDR Panorama…", .several, .merge(.hdrPanorama)),
+        .item("dialog.rename", "F2", .photo, "Rename Files…", .gridSelection, .rename),
+        .item("album.toggleTarget", "B", .photo, "Add to Target Album", .gridSelection, .target),
         .item("photo.delete", "Delete", .photo, "Delete", .selectionOutside(.remove), call: Call("photo.delete")),
     ]
 
@@ -172,7 +174,7 @@ nonisolated extension Shortcut {
         .item("view.survey", "N", .view, "Compare All Selected", .several, .survey),
         .item("view.slideshow", "Cmd+Alt+Enter", .view, "Slideshow", .photos, .slideshow),
         .item("view.filterBar", "Shift+F", .view, "Filter…", .grid, .filter),
-        .item("library.toggleFilters", "Cmd+L", .view, "Filter On or Off", .always, call: Call("library.toggleFilters")),
+        .item("library.toggleFilters", "Cmd+L", .view, "Filter On or Off", .always, .toggleFilter),
         .item("panel.info", "I", .view, "Info", .always, .info),
         .item("view.leftPanel", "Cmd+Shift+L", .view, "Sidebar", .always, .sidebar),
         .item("view.filmstrip", "/", .view, "Filmstrip", .editor, .filmstrip),
@@ -299,6 +301,5 @@ nonisolated extension Shortcut {
         Shortcut("photo.editInExternal", "Cmd+Alt+E", .none("Share opens a photo in other apps.")),
         Shortcut("app.openLibrary", "Cmd+O", .none("The app has one library.")),
         Shortcut("app.showInFinder", "Cmd+R", .none("There is no Finder; the originals are in the Files app.")),
-        Shortcut("dialog.rename", "F2", .none("The app does not rename files after import.")),
     ]
 }

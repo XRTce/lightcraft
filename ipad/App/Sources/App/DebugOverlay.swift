@@ -20,10 +20,12 @@ private struct Measurements: View {
     @State private var frames = FrameClock()
     @State private var renderer = ""
     @State private var memory = ""
+    @State private var picture = ""
 
     var body: some View {
         VStack(alignment: .leading) {
             Text(verbatim: "frame \(frames.worst.formatted(.number.precision(.fractionLength(1)))) ms worst")
+            Text(verbatim: picture)
             Text(verbatim: memory)
             Text(verbatim: renderer)
         }
@@ -38,6 +40,7 @@ private struct Measurements: View {
         .onDisappear { frames.stop() }
         .task {
             while !Task.isCancelled {
+                picture = "picture \((LoupeTiming.last ?? 0).formatted(.number.precision(.fractionLength(0)))) ms from request to screen"
                 memory = "\(Memory.used.formatted(.byteCount(style: .memory))) used, \(Int64(os_proc_available_memory()).formatted(.byteCount(style: .memory))) left"
                 renderer = (try? await library.engine?.ask(.gpuState, as: Renderer.self))?.text ?? "no library"
                 try? await Task.sleep(for: .seconds(1))

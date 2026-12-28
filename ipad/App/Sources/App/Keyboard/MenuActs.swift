@@ -22,7 +22,7 @@ extension Router {
     private func allowsWhileCulling(_ item: Shortcut) -> Bool {
         switch item.work {
         case .call: true
-        case .act(let act): [.undo, .redo, .copy, .paste].contains(act)
+        case .act(let act): [.undo, .redo, .copy, .paste, .target].contains(act)
         case nil: false
         }
     }
@@ -92,8 +92,6 @@ extension Router {
             return stars == 0 ? String(localized: "No Rating") : String(repeating: "★", count: stars)
         case "photo.flag": return FilterText.flag(call.parameters["flag"]?.string ?? "none")
         case "photo.label": return PhotoActions.title(ofLabel: call.parameters["label"]?.string ?? "none")
-        case "develop.autoSync":
-            return answer["on"].bool == true ? String(localized: "Edits now change all selected photos") : String(localized: "Edits change one photo again")
         case "keyword.toggleFromSet", "keyword.toggleShortcut":
             let words = answer["keywords"].array.compactMap(\.string)
             return (words.isEmpty ? answer["keyword"].string.map { [$0] } ?? [] : words).joined(separator: ", ").nonEmpty
@@ -133,6 +131,12 @@ extension Router {
             if isCompact { column = column == .sidebar ? .detail : .sidebar } else { withAnimation { sidebar = sidebar == .detailOnly ? .all : .detailOnly } }
         case .find: request = .find
         case .filter: request = .filter
+        case .toggleFilter: library.toggleFilter()
+        case .autoSync:
+            library.setAutoSync(!library.isAutoSyncing)
+            say(library.isAutoSyncing ? String(localized: "Edits now change all selected photos") : String(localized: "Edits change one photo again"))
+        case .target: library.toggleTarget(cull.map { [$0.current] })
+        case .rename: request = .rename
         case .grid: if isPhotoWindow { closeWindow() } else { showGrid() }
         case .place(let wanted): if !isPhotoWindow { path = []; place = wanted }
         case .editPhoto: if editor == nil, let photo { edit(photo) }
