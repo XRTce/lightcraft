@@ -7,7 +7,11 @@ final class Router {
     var path: [UInt64] = []
     var sidebar = NavigationSplitViewVisibility.automatic
     enum Place: String { case photos, people, map }
-    var place = Place.photos
+    /// People and the map have a stack of their own. One that takes over while the photos' stack still shows an editor
+    /// inherits a path it cannot read, and SwiftUI stops the app: so the editor closes first, whoever changes this.
+    var place = Place.photos {
+        willSet { if newValue != .photos, !path.isEmpty { path = [] } }
+    }
     /// A photo the map shows when it opens.
     var mapped: UInt64?
     /// Metadata beside the grid.

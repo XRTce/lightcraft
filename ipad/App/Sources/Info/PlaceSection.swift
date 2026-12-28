@@ -35,8 +35,6 @@ struct PlaceSection: View {
                         if info.placed > 0 {
                             Button("Show in Map", systemImage: "map") {
                                 router.mapped = ids.first
-                                // (SwiftUI stops the app when a stack that still shows an editor is replaced)
-                                router.path = []
                                 router.place = .map
                             }
                             .accessibilityIdentifier("place-map")

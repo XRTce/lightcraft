@@ -109,3 +109,12 @@ struct ParityTests {
         _ = try await engine.ask(.lookUpLenses(of: page.photos.map(\.id)), as: Answer.self)
     }
 }
+
+@Test func anotherPlaceClosesTheEditorFirst() {
+    let router = Router()
+    router.edit(7)
+    router.place = .map
+    #expect(router.path.isEmpty && router.place == .map)
+    router.edit(7)
+    #expect(router.path == [7] && router.place == .photos)
+}
