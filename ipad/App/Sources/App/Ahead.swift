@@ -34,23 +34,53 @@ final class Ahead {
 
     // MARK: Editing
 
-    private nonisolated struct Place: Equatable, Sendable { let photo: UInt64; let backward: Bool; let pixels: CGSize }
-    @ObservationIgnored private var last: Place?
-    @ObservationIgnored private var wanted: Place?
+    /// How many photos to prepare in the direction the person goes, and behind them. Heat and an empty battery matter more.
+    nonisolated static func plan(_ wanted: Int, saving: Bool, heat: ProcessInfo.ThermalState) -> (next: Int, behind: Int) {
+        guard wanted > 0, !saving, heat != .serious, heat != .critical else { return (0, 0) }
+        return heat == .fair ? (1, 0) : (wanted, 1)
+    }
+
+    @ObservationIgnored private var last: RenderedPictures.Key?
     @ObservationIgnored private var work: Task<Void, Never>?
 
-    /// Call once `photo` is on screen. Does it once for each photo, and stops by itself when the person goes on.
-    func prepare(after photo: UInt64, backward: Bool, pixels: CGSize, _ engine: Engine) {
-        let place = Place(photo: photo, backward: backward, pixels: pixels)
-        guard editing > 0, place != last else { return }
-        (last, wanted) = (place, place)
-        guard work == nil else { return }
+    /// Call once the picture of `key` is on screen: the photos around it are decoded and rendered as the editor will show them,
+    /// one after another. Going on to another photo stops it after the one it is at.
+    func prepare(around key: RenderedPictures.Key, backward: Bool, _ library: LibraryModel) {
+        let process = ProcessInfo.processInfo
+        let plan = Self.plan(editing, saving: process.isLowPowerModeEnabled, heat: process.thermalState)
+        guard plan.next > 0, key != last, let engine = library.engine else { return }
+        last = key
+        let before = work
+        before?.cancel()
         work = Task {
-            while let next = wanted {
-                wanted = nil
-                await engine.prepareAhead(next.photo, backward: next.backward, width: Int(next.pixels.width), height: Int(next.pixels.height))
+            await before?.value
+            for (back, most) in [(backward, plan.next), (!backward, plan.behind)] where most > 0 && !Task.isCancelled {
+                for photo in await engine.prepareAhead(key.photo, backward: back, most: most, pixels: key.pixels) {
+                    if Task.isCancelled { return }
+                    await render(photo, like: key, engine, library)
+                }
             }
-            work = nil
         }
+    }
+
+    func stop() { work?.cancel(); last = nil }
+
+    private func render(_ photo: UInt64, like key: RenderedPictures.Key, _ engine: Engine, _ library: LibraryModel) async {
+        var key = key
+        key.photo = photo
+        let version = library.version(of: photo)
+        guard library.rendered.picture(key, version: version) == nil, let map = try? await engine.photoMap(photo, cropped: true),
+            let made = try? await engine.frameAhead(.settled(key), hdr: key.hdr), version == library.version(of: photo)
+        else { return }
+        library.rendered.keep(.init(picture: made.picture, histogram: made.histogram, map: map), as: key, version: version)
+    }
+}
+
+nonisolated extension ViewRequest {
+    /// The whole photo as the editor shows it once nothing moves any more.
+    static func settled(_ key: RenderedPictures.Key) -> ViewRequest {
+        ViewRequest(
+            photo: key.photo, maxWidth: UInt32(key.pixels.width), maxHeight: UInt32(key.pixels.height), draft: false, cropped: true, before: false,
+            overlay: .none, part: nil)
     }
 }

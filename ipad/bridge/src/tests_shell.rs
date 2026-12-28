@@ -35,13 +35,14 @@ fn the_next_photos_are_decoded_before_they_are_opened() {
         [SourceLevel::Thumb, SourceLevel::Preview].iter().any(|level| s.media.has_source(PhotoId(id), *level))
     };
     run(&core, "prefs.setBackgroundPrep", json!({"settings": {"develop": {"ahead": 0}}}));
-    assert_eq!(core.prepare_ahead(here, false, 800, 600, 0), 0, "switched off");
+    assert_eq!(core.prepare_ahead(here, false, 9, 800, 600, 0), [], "switched off");
     run(&core, "prefs.setBackgroundPrep", json!({"settings": {"develop": {"ahead": 1}}}));
-    assert_eq!(core.prepare_ahead(here, false, 800, 600, 0), 1);
+    assert_eq!(core.prepare_ahead(here, false, 0, 800, 600, 0), [], "none wanted");
+    assert_eq!(core.prepare_ahead(here, false, 9, 800, 600, 0), [next]);
     assert!(held(next) && !held(second) && !held(before));
-    assert_eq!(core.prepare_ahead(here, true, 800, 600, 0), 1);
+    assert_eq!(core.prepare_ahead(here, true, 9, 800, 600, 0), [before]);
     assert!(held(before), "the other way round");
     // The person has gone on: nothing is decoded for where they were.
     run(&core, "library.select", json!({"ids": [second]}));
-    assert_eq!(core.prepare_ahead(here, false, 800, 600, 0), 0);
+    assert_eq!(core.prepare_ahead(here, false, 9, 800, 600, 0), []);
 }

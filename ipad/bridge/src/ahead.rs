@@ -10,17 +10,18 @@ use crate::Core;
 impl Core {
     /// Decode the photos after `photo` (before it with `backward`), so that they open at once for editing: as many as the
     /// library's preparation settings say (`prefs.backgroundPrep`) and `available_memory` (bytes, 0: not known) allows. For a
-    /// view of `max_width` x `max_height`. Blocks; stops when another photo becomes the active one. Returns how many are ready.
-    pub fn prepare_ahead(&self, photo: u64, backward: bool, max_width: u32, max_height: u32, available_memory: u64) -> u32 {
+    /// view of `max_width` x `max_height`, and no more than `most`. Blocks; stops when another photo becomes the active one.
+    /// Returns those that are ready.
+    pub fn prepare_ahead(&self, photo: u64, backward: bool, most: u32, max_width: u32, max_height: u32, available_memory: u64) -> Vec<u64> {
         let (w, h) = (max_width.max(1) as usize, max_height.max(1) as usize);
         let photos = {
             let mut s = self.lock();
             let settings = s.prep_settings();
             let (_, ids) = s.visible_shared();
-            let Some(at) = ids.iter().position(|id| id.0 == photo) else { return 0 };
+            let Some(at) = ids.iter().position(|id| id.0 == photo) else { return vec![] };
             let next: Box<dyn Iterator<Item = &PhotoId>> = if backward { Box::new(ids[..at].iter().rev()) } else { Box::new(ids[at + 1..].iter()) };
             let near: Vec<_> = next
-                .take(settings.ahead(Mode::Develop))
+                .take(settings.ahead(Mode::Develop).min(most as usize))
                 .filter_map(|id| s.catalog.photo(*id))
                 .filter(|p| !p.is_video() && (settings.scope(Mode::Develop) != Scope::Marked || marked(&s, p.id)))
                 .map(|p| (p.id, NeighbourCost::of(p, false, None)))
@@ -29,7 +30,7 @@ impl Core {
             let costs: Vec<_> = near.iter().map(|n| n.1).collect();
             NeighbourPlan::new(&costs, room).decode.into_iter().map(|i| near[i].0).collect::<Vec<_>>()
         };
-        let mut ready = 0;
+        let mut ready = vec![];
         for id in photos {
             let job = {
                 let mut s = self.lock();
@@ -41,7 +42,7 @@ impl Core {
             let Some(job) = job else { continue };
             // (a photo that cannot be read says so when it is opened)
             if self.finish(memory::in_background(|| job.run())).is_ok() {
-                ready += 1;
+                ready.push(id.0);
             }
         }
         ready

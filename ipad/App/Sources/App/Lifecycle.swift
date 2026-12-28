@@ -7,6 +7,7 @@ extension LibraryModel {
     func enterBackground() async {
         guard let engine else { return }
         pace = .pause
+        ahead.stop()
         engine.pauseThumbnails(true)
         let time = UIApplication.shared.beginBackgroundTask(withName: "Save library")
         await report { try await engine.saveAll() }

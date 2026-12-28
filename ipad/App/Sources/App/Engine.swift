@@ -196,11 +196,21 @@ nonisolated final class Engine: Sendable {
         }
     }
 
-    /// Decode the photos the person probably opens next.
-    func prepareAhead(_ photo: UInt64, backward: Bool, width: Int, height: Int) async {
-        _ = try? await on(ahead) { [core] in
+    /// Decode the photos the person probably opens next, `most` of them. Returns those that are ready.
+    func prepareAhead(_ photo: UInt64, backward: Bool, most: Int, pixels: CGSize) async -> [UInt64] {
+        let ready = try? await on(ahead) { [core] in
             core.prepareAhead(
-                photo: photo, backward: backward, maxWidth: UInt32(width), maxHeight: UInt32(height), availableMemory: UInt64(os_proc_available_memory()))
+                photo: photo, backward: backward, most: UInt32(most), maxWidth: UInt32(pixels.width), maxHeight: UInt32(pixels.height),
+                availableMemory: UInt64(os_proc_available_memory()))
+        }
+        return ready ?? []
+    }
+
+    /// The editor's picture of a photo that is not on screen yet, behind everything the person waits for.
+    func frameAhead(_ request: ViewRequest, hdr: Bool) async throws -> (picture: LoupePicture, histogram: [Float]) {
+        try await on(ahead) { [core] in
+            let view = try core.frame(request: request, hdr: hdr)
+            return (try LoupePicture(view.frame), view.histogram)
         }
     }
 

@@ -129,12 +129,23 @@ final class EditorModel {
     func show(_ photo: UInt64) {
         guard photo != self.photo else { return }
         self.photo = photo
-        picture = nil
+        trial = nil
+        asked = .now
+        if let kept = plainKey.flatMap({ library.rendered.picture($0, version: library.version(of: photo)) }) {
+            (picture, histogram, isWholePhoto) = (kept.picture, kept.histogram, false)
+            map = kept.map
+            arrived()
+        } else {
+            // (the photo before stays a moment: most pictures are there before an empty screen would be noticed)
+            map = nil
+            blank = Task {
+                try? await Task.sleep(for: .milliseconds(250))
+                if !Task.isCancelled, map == nil, photo == self.photo { picture = nil }
+            }
+        }
         detail = nil
         before = nil
         beforeDetail = nil
-        trial = nil
-        map = nil
         failure = nil
         if library.state.selection.active != photo || !library.state.selection.ids.contains(photo) { library.run(.select([photo])) }
         invalidate()
@@ -181,6 +192,23 @@ final class EditorModel {
 
     // MARK: Rendering
 
+    /// What the picture is of when it is one that can be kept: whole, with all edits and nothing drawn on it.
+    private var plainKey: RenderedPictures.Key? {
+        guard let photo, pixels.width > 0, !isCropping, !showsBefore, trial == nil, overlay == .none else { return nil }
+        return .init(photo: photo, pixels: pixels, hdr: showsHDR)
+    }
+    /// When the photo was asked for, until its picture is there.
+    @ObservationIgnored private var asked: ContinuousClock.Instant?
+    @ObservationIgnored private var blank: Task<Void, Never>?
+    /// How long the last change to another photo took, until its settled picture was handed to the screen.
+    @ObservationIgnored private(set) var switching: Duration?
+
+    private func arrived() {
+        blank?.cancel()
+        if let asked { switching = .now - asked }
+        asked = nil
+    }
+
     private var stale = false
     @ObservationIgnored private var isGoingBack = false
     private var rendering: Task<Void, Never>?
@@ -195,7 +223,7 @@ final class EditorModel {
                 await render()
             }
             rendering = nil
-            if let photo, let engine = library.engine, !library.isDragging, picture != nil { library.ahead.prepare(after: photo, backward: isGoingBack, pixels: pixels, engine) }
+            if let key = plainKey, !library.isDragging, picture != nil, map != nil { library.ahead.prepare(around: key, backward: isGoingBack, library) }
         }
     }
 
@@ -215,10 +243,19 @@ final class EditorModel {
                 if photo == self.photo, trial == self.trial { (self.map, picture, detail, failure) = (map, image, nil, nil) }
                 return
             }
-            let whole = try await engine.frame(request(), hdr: showsHDR && cropped, asImage: !cropped)
+            let key = draft ? nil : plainKey, version = library.version(of: photo)
+            let whole: (picture: LoupePicture, histogram: [Float])
+            if let key, let kept = library.rendered.picture(key, version: version) {
+                whole = (kept.picture, kept.histogram)
+            } else {
+                let made = try await engine.frame(request(), hdr: showsHDR && cropped, asImage: !cropped)
+                whole = (made.picture, made.histogram)
+                if let key { library.rendered.keep(.init(picture: made.picture, histogram: made.histogram, map: map), as: key, version: version) }
+            }
             guard photo == self.photo, cropped == !isCropping else { return }
             isWholePhoto = !cropped
             (self.map, picture, histogram, failure) = (map, whole.picture, whole.histogram, nil)
+            arrived()
             // (a drag changes only the edited side)
             if isComparing, !draft || before == nil {
                 let image = try await engine.view(request(before: true)).image
@@ -236,7 +273,7 @@ final class EditorModel {
                 if photo == self.photo, part == visible { beforeDetail = (sharp.image, part) }
             }
         } catch {
-            if photo == self.photo { failure = text(of: error) }
+            if photo == self.photo { blank?.cancel(); picture = map == nil ? nil : picture; failure = text(of: error) }
         }
     }
 }

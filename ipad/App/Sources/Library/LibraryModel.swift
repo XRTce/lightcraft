@@ -39,6 +39,8 @@ final class LibraryModel {
 
     /// Makes the next photos ready.
     let ahead = Ahead()
+    /// The editor's pictures of the last photos.
+    let rendered = RenderedPictures()
 
     private let folder: URL?
 
