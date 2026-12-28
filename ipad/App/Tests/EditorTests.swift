@@ -212,6 +212,37 @@ struct EditorTests {
         #expect(Set(after.filter(\.isOwnPreset).map(\.name)) == ["Harbour", "Quarry"])
     }
 
+    /// The two kinds of preset files people have from other apps, chosen under Presets or under Profiles.
+    @Test(arguments: [false, true]) func presetsOfOtherAppsAreRead(asProfiles: Bool) async throws {
+        let engine = try await Engine.open(nil)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let old = folder.appending(path: "Old Pier.lrtemplate"), new = folder.appending(path: "New Pier.xmp")
+        try Data("""
+            s = { id = "1", internalName = "Old Pier", title = "Old Pier", type = "Develop",
+                value = { settings = { Exposure2012 = 0.5, CameraProfile = "Some Camera", ToneCurvePV2012 = { 0, 10, 255, 240, }, }, uuid = "1", }, version = 0, }
+            """.utf8).write(to: old)
+        try Data("""
+            <x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+            <rdf:Description rdf:about="" xmlns:crs="http://ns.adobe.com/camera-raw-settings/1.0/" crs:PresetType="Normal"
+              crs:UUID="00112233445566778899AABBCCDDEEFF" crs:ProcessVersion="11.0" crs:Exposure2012="+0.25" crs:HasSettings="True">
+            <crs:Name><rdf:Alt><rdf:li xml:lang="x-default">New Pier</rdf:li></rdf:Alt></crs:Name></rdf:Description></rdf:RDF></x:xmpmeta>
+            """.utf8).write(to: new)
+        let paths = [old, new].map { $0.path(percentEncoded: false) }
+        func bringIn() async throws -> [LookImport] {
+            var results: [LookImport] = []
+            for call in LookImport.calls(for: paths, asProfiles: asProfiles) { results.append(try await engine.ask(call)) }
+            return results
+        }
+        let first = try await bringIn()
+        #expect(first.flatMap(\.imported).count == 2, "\(first.map(\.report))")
+        #expect(first.flatMap(\.leftOut) == ["CameraProfile"], "the person is told")
+        let all: [LookItem] = try await engine.ask(.presets)
+        #expect(Set(all.filter(\.isOwnPreset).map(\.name)) == ["Old Pier", "New Pier"])
+        // (again: the answer that says so has another form)
+        #expect(try await bringIn().flatMap(\.imported).isEmpty)
+    }
+
     /// Fifty pictures are made while a slider is dragged; the slider must not wait for them.
     @Test func fiftyPresetPicturesDoNotHoldUpASlider() async throws {
         let (library, editor) = try await editing()

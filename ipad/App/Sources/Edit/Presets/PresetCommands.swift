@@ -54,14 +54,35 @@ nonisolated struct LookImport: Decodable, Sendable {
     var effects: [JSON]?
     /// Profiles found among presets.
     var lookProfiles: [JSON]?
+    /// `[[file, why]]`
+    var lookProfilesSkipped: [[JSON]]?
+    /// The mask effects are there, but could not be written to disk.
+    var notSaved: String?
+
+    /// Settings of the presets that LightCraft has nothing like, by the names their files use.
+    var leftOut: [String] { Set(imported.flatMap { $0["unmapped"].array.compactMap(\.string) }).sorted() }
+
+    /// (only their import looks for profiles)
+    var isOfPresets: Bool { lookProfiles != nil }
+
+    /// What was chosen for Presets or Profiles, sorted by what it is: files of either kind end in `.xmp`, and the engine tells
+    /// them apart only among presets.
+    static func calls(for paths: [String], asProfiles: Bool) -> [Call] {
+        guard asProfiles else { return [.importPresets(paths)] }
+        let isPreset = { (path: String) in ["xmp", "lrtemplate", "lcpreset"].contains(URL(filePath: path).pathExtension.lowercased()) }
+        let presets = paths.filter(isPreset), others = paths.filter { !isPreset($0) }
+        return (presets.isEmpty ? [] : [.importPresets(presets)]) + (others.isEmpty ? [] : [.importProfiles(others)])
+    }
 
     /// What to tell the person: how many arrived, and every file that did not.
     var report: String {
         var lines = [String(localized: "\(imported.count) imported.")]
-        if let n = lookProfiles?.count, n > 0 { lines.append(String(localized: "\(n) of the files were profiles; they are under Profiles.")) }
+        if let n = lookProfiles?.count, n > 0 { lines.append(String(localized: "Profiles, listed under Profiles: \(n).")) }
         if let n = effects?.count, n > 0 { lines.append(String(localized: "\(n) became mask effects.")) }
         if let n = skipped?.double, n > 0 { lines.append(String(localized: "\(Int(n)) were already there.")) }
-        let left = (failed ?? []) + (skipped?.array ?? []).map(\.array)
+        let left = (failed ?? []) + (skipped?.array ?? []).map(\.array) + (lookProfilesSkipped ?? [])
+        if !leftOut.isEmpty { lines.append(String(localized: "Without a counterpart here and left out: \(leftOut.formatted()).")) }
+        if let notSaved { lines.append(notSaved) }
         if !left.isEmpty { lines.append(String(localized: "Not imported:") + "\n" + failures(left)) }
         return lines.joined(separator: "\n")
     }

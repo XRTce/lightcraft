@@ -128,3 +128,53 @@ impl Core {
         }
     }
 }
+
+/// A part of the loaded GPS track, recorded without a break.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct TrackLine {
+    /// Of the track photos are tagged from; `false` for the file's other tracks.
+    pub active: bool,
+    pub points: Vec<Place>,
+}
+
+/// More points than this in all are not drawn: a map shows no difference.
+const TRACK_POINTS: usize = 20_000;
+
+#[uniffi::export]
+impl Core {
+    /// What `map.trackLog` loaded, to draw it.
+    pub fn track_lines(&self) -> Vec<TrackLine> {
+        let s = self.lock();
+        let Some(track) = &s.map.track else { return Vec::new() };
+        let step = track.log.points.len().div_ceil(TRACK_POINTS).max(1);
+        let mut lines = BTreeMap::<(u32, u32), Vec<Place>>::new();
+        for p in &track.log.points {
+            lines.entry((p.track, p.segment)).or_default().push(Place { latitude: p.latitude, longitude: p.longitude });
+        }
+        lines
+            .into_iter()
+            .map(|((number, _), points)| {
+                let last = points.len().saturating_sub(1);
+                let points = points.into_iter().enumerate().filter(|(i, _)| i % step == 0 || *i == last).map(|(_, p)| p).collect();
+                TrackLine { active: track.active.is_none_or(|a| a == number as usize), points }
+            })
+            .collect()
+    }
+}
+
+/// The keywords with a part of their own in the keyword list.
+#[derive(Debug, Clone, Default, PartialEq, Eq, uniffi::Record)]
+pub struct KeywordMarks {
+    /// What `keyword.toggleShortcut` adds and removes.
+    pub shortcut: Vec<String>,
+    /// New keywords go inside this one.
+    pub parent: Option<String>,
+}
+
+#[uniffi::export]
+impl Core {
+    pub fn keyword_marks(&self) -> KeywordMarks {
+        let s = self.lock();
+        KeywordMarks { shortcut: s.catalog.keyword_shortcut(), parent: s.catalog.default_keyword_parent() }
+    }
+}

@@ -24,8 +24,8 @@ nonisolated struct SelectionDisplay: Codable, Equatable, Sendable {
     static var kept: Self { UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(Self.self, from: $0) } ?? Self() }
     func keep() { UserDefaults.standard.set(try? JSONEncoder().encode(self), forKey: Self.key) }
 
-    /// `mask`: the selected one.
-    func overlay(of mask: Int?) -> Overlay {
+    /// `mask`: the selected one. `strength`: less than 1 while it fades.
+    func overlay(of mask: Int?, strength: Double = 1) -> Overlay {
         let view: MaskView =
             switch style {
             case .color: .color
@@ -34,7 +34,7 @@ nonisolated struct SelectionDisplay: Codable, Equatable, Sendable {
             case .photoOnWhite: .photoOnWhite
             case .whiteOnBlack: .whiteOnBlack
             }
-        let opacity = UInt8(opacity.clamped(to: 0...100))
+        let opacity = UInt8((opacity * strength).clamped(to: 0...100))
         if all { return .mask(id: nil, view: view, tint: color, opacity: opacity) }
         return mask.flatMap(UInt16.init(exactly:)).map { .mask(id: $0, view: view, tint: color, opacity: opacity) } ?? .none
     }
@@ -61,9 +61,19 @@ final class MaskTool {
     /// `nil`: touches only take hold of handles and pins, and pan elsewhere.
     var hand: Hand? { didSet { editor.isDrawing = hand == .brush } }
     var erases = false
-    var brush: Brush { didSet { UserDefaults.standard.set(try? JSONEncoder().encode(brush), forKey: "mask.brush") } }
+    var brush: Brush {
+        didSet {
+            UserDefaults.standard.set(try? JSONEncoder().encode(brush), forKey: "mask.brush")
+            if hand == .brush, brush != oldValue { preview.changed() }
+        }
+    }
+    let preview = BrushPreview()
     /// Show where the mask works.
     var showsTint = true
+    /// It is shown just now because a slider changes where it works: how strongly, from 1 down to nothing.
+    private(set) var glimpse: Double?
+    @ObservationIgnored private var fading: Task<Void, Never>?
+    @ObservationIgnored private var isShaping = false
     var display = SelectionDisplay.kept { didSet { display.keep() } }
     /// The photo is shown as it would be without any mask.
     var hidesMasks = false
@@ -112,8 +122,9 @@ final class MaskTool {
     }
 
     var overlay: Overlay {
-        if hidesMasks { return .withoutMasks }
-        return showsTint && !masks.isEmpty ? display.overlay(of: mask?.id) : .none
+        if hidesMasks, glimpse == nil { return .withoutMasks }
+        guard !masks.isEmpty, let strength = showsTint ? 1 : glimpse else { return .none }
+        return display.overlay(of: mask?.id, strength: strength)
     }
 
     // MARK: Making masks
@@ -199,8 +210,43 @@ final class MaskTool {
 
     /// Around a slider drag. `tintStays`: the slider changes where the mask works, not what it does.
     func drag(_ on: Bool, tintStays: Bool = false) {
-        if on, !tintStays { showsTint = false }
+        if on {
+            fading?.cancel()
+            glimpse = tintStays ? 1 : nil
+            if !tintStays { showsTint = false }
+        } else if glimpse != nil {
+            fade()
+        }
+        isShaping = on && tintStays
         on ? live.begin() : live.end()
+    }
+
+    /// The selection goes away a moment after it was changed, if the person does not have it shown anyway.
+    private func fade() {
+        fading?.cancel()
+        // (only a colour can be there by half)
+        let steps = display.style.hasColor && !showsTint ? [0.6, 0.3, 0.1] : []
+        fading = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(600))
+            for step in steps where !Task.isCancelled {
+                self?.glimpse = step
+                try? await Task.sleep(for: .milliseconds(70))
+            }
+            if !Task.isCancelled { self?.glimpse = nil }
+        }
+    }
+
+    /// For a value that was typed: there is no drag around it.
+    private func showChange() {
+        guard !isShaping else { return }
+        glimpse = 1
+        fade()
+    }
+
+    func refine(_ value: Double) {
+        guard let mask else { return }
+        live.step { .refineMask(mask.id, value) }
+        showChange()
     }
     func adjust(_ key: String, _ value: Double) {
         guard let mask else { return }
@@ -210,6 +256,7 @@ final class MaskTool {
         guard let mask, let componentIndex, case .object(var shape) = mask.components[componentIndex].shape else { return }
         shape[field] = JSON(value)
         live.step { .updateMask(mask.id, component: componentIndex, shape: .object(shape)) }
+        showChange()
     }
 
     // MARK: Touches
@@ -270,6 +317,13 @@ final class MaskTool {
         }
     }
 
+    /// -1 where the picture shows the photo mirrored: what turns clockwise on screen turns the other way on the photo.
+    private var turningSense: Double {
+        let p = editor.onPhoto([Position(x: 0.5, y: 0.5), Position(x: 0.51, y: 0.5), Position(x: 0.5, y: 0.51)], .mask)
+        guard p.count == 3 else { return 1 }
+        return (p[1].x - p[0].x) * (p[2].y - p[0].y) < (p[1].y - p[0].y) * (p[2].x - p[0].x) ? -1 : 1
+    }
+
     private func onMask(_ touch: LoupeTouch) -> Position? { editor.onPhoto([touch.position], .mask).first }
 
     private func begin(_ touch: LoupeTouch) {
@@ -309,7 +363,8 @@ final class MaskTool {
         case .handle(let handle, let start, let mask, let component, let from, var roll, let hasMoved):
             var (shape, snapped) = start.dragged(handle, from: from, to: p, on: scale)
             if let radians = touch.samples.last?.roll { roll?.moved(to: radians) }
-            if let roll, abs(roll.degrees) > 4 { shape = shape.turned(by: roll.degrees, on: scale) }
+            // (nobody holds the barrel quite still)
+            if let roll, abs(roll.degrees) > 4 { shape = shape.turned(by: (roll.degrees - (roll.degrees > 0 ? 4 : -4)) * turningSense, on: scale) }
             if snapped, !wasSnapped { editor.pencil.snapped(touch.location) }
             wasSnapped = snapped
             dragged = shape

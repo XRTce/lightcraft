@@ -262,9 +262,18 @@ struct PresetsPanel: View {
     private func importFiles(_ urls: [URL]) {
         let asProfiles = showsProfiles
         Task {
-            let result = await withAccess(to: urls) { await library.ask(asProfiles ? .importProfiles($0) : .importPresets($0), as: LookImport.self) }
-            imported = result?.report
+            var results: [LookImport] = []
+            await withAccess(to: urls) { paths in
+                for call in LookImport.calls(for: paths, asProfiles: asProfiles) {
+                    if let result = await library.ask(call, as: LookImport.self) { results.append(result) }
+                }
+            }
             await load()
+            // (show what came, also when it is of the other kind)
+            if asProfiles, results.count == 1, let result = results.first, !result.imported.isEmpty, result.isOfPresets, (result.lookProfiles ?? []).isEmpty {
+                editor.adjust.browsesProfiles = false
+            }
+            if !results.isEmpty { imported = results.map(\.report).joined(separator: "\n") }
         }
     }
 

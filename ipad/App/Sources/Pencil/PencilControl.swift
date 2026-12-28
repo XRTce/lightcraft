@@ -10,6 +10,8 @@ final class PencilControl {
 
     /// Set by the tool in use. The place is the tip's, in the loupe's coordinates, if the Pencil hovers.
     @ObservationIgnored var onAction: ((PencilAction, CGPoint?) -> Void)?
+    /// The real pressure of an earlier sample, by its ``LoupeTouch/Sample/update``. Set by the tool in use.
+    @ObservationIgnored var onLatePressure: ((_ update: Int, _ pressure: Double) -> Void)?
     /// Something snapped into place at this point of the loupe: a tap in the hand.
     @ObservationIgnored var snapped: (CGPoint) -> Void = { _ in }
 

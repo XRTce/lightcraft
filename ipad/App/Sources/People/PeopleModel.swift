@@ -43,7 +43,7 @@ final class PeopleModel {
     nonisolated struct Unnamed: Decodable, Sendable { let total: Int; let faces: [Face] }
     nonisolated struct Progress: Decodable, Sendable { let photosDone: Int?; let pendingPhotos: Int; let saveError: String? }
     nonisolated struct Downloads: Decodable, Sendable {
-        nonisolated struct One: Decodable, Identifiable, Sendable { let id: String; let state: String; let bytes: Int64; let total: Int64?; let error: String? }
+        nonisolated struct One: Decodable, Identifiable, Sendable { let id: String; let state: String; let bytes: Int64?; let total: Int64?; let error: String? }
         let running: Bool
         let downloads: [One]
     }
@@ -65,9 +65,13 @@ final class PeopleModel {
 
     var shown: [Person] { people.filter { !hidden.contains($0.name) } }
 
+    func loadPeople() async {
+        await library.report { people = try await library.engine?.people().sorted { $0.photos > $1.photos } ?? [] }
+    }
+
     func refresh() async {
         models = await library.ask(.faceModels)
-        await library.report { people = try await library.engine?.people().sorted { $0.photos > $1.photos } ?? [] }
+        await loadPeople()
         unnamed = await library.ask(.unnamedFaces)
         if models?.isReady == true { progress = await library.ask(.faceProgress) }
     }
@@ -100,6 +104,16 @@ final class PeopleModel {
             await library.run(.recognizeFaces(true)).value
             await refresh()
         }
+    }
+
+    func recognize(_ on: Bool) async {
+        await library.run(.recognizeFaces(on)).value
+        await refresh()
+    }
+
+    func remove(_ model: FaceModels.Model) async {
+        await library.run(.removeFaceModel(model.id)).value
+        await refresh()
     }
 
     func cancelDownload() { for one in downloads where one.state == "running" { library.run(.cancelFaceDownload(one.id)) } }

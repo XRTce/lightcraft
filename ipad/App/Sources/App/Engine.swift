@@ -320,6 +320,28 @@ nonisolated final class Engine: Sendable {
         }
     }
 
+    /// The faces and pets marked in a photo, and the picture their boxes lie on.
+    func faces(in photo: UInt64) async throws -> [FaceBox] {
+        try await on(commands) { [core] in core.faces(photo: photo) }
+    }
+
+    func facePhoto(_ photo: UInt64, longEdge: Int) async throws -> CGImage {
+        try await on(output) { [core] in try core.facePhoto(photo: photo, longEdge: UInt32(longEdge)).cgImage() }
+    }
+
+    func trackLines() async throws -> [TrackLine] {
+        try await on(commands) { [core] in core.trackLines() }
+    }
+
+    func keywordMarks() async throws -> KeywordMarks {
+        try await on(commands) { [core] in core.keywordMarks() }
+    }
+
+    /// Returns when the last photo of the other app's catalog is in the library. Cancel it through its task.
+    func importCatalog(_ file: URL, replacingEdits: Bool) async throws -> CatalogSummary {
+        try await on(imports) { [core] in try core.importCatalog(path: file.path(percentEncoded: false), replaceEdits: replacingEdits) }
+    }
+
     /// Photos whose originals are on drives, or missing.
     func drivePhotos() async throws -> [DrivePhoto] {
         try await on(backups) { [core] in core.drivePhotos() }

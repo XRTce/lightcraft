@@ -14,6 +14,15 @@ extension XCUIElement {
     }
 }
 
+extension XCUIElement {
+    /// Drags one of the app's sliders and keeps the finger down for some seconds.
+    @MainActor
+    func drag(by part: Double, holding seconds: Double) {
+        coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)).press(
+            forDuration: 0.05, thenDragTo: coordinate(withNormalizedOffset: CGVector(dx: 0.5 + part, dy: 0.75)), withVelocity: .default, thenHoldForDuration: seconds)
+    }
+}
+
 extension XCTestCase {
     /// A picture of the screen, kept with the result; with `both`, one on its side as well.
     @MainActor

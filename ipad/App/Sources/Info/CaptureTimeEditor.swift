@@ -37,9 +37,9 @@ struct CaptureTimeEditor: View {
                             Text("Later").tag(false)
                             Text("Earlier").tag(true)
                         }
-                        Stepper("\(days) days", value: $days, in: 0...3650)
-                        Stepper("\(hours) hours", value: $hours, in: 0...23)
-                        Stepper("\(minutes) minutes", value: $minutes, in: 0...59)
+                        Stepper("^[\(days) day](inflect: true)", value: $days, in: 0...3650)
+                        Stepper("^[\(hours) hour](inflect: true)", value: $hours, in: 0...23)
+                        Stepper("^[\(minutes) minute](inflect: true)", value: $minutes, in: 0...59)
                     } footer: {
                         Text("For a camera that was set to another time zone, shift by the hours between them.")
                     }
@@ -74,7 +74,7 @@ struct CaptureTimeEditor: View {
         Task {
             guard let left = await library.ask(call, as: Result.self)?.unreadable else { return }
             let count = left.array.isEmpty ? Int(left.double ?? 0) : left.array.count
-            if count > 0 { library.failure = String(localized: "\(count) photos have no capture time that could be shifted. They are unchanged.") }
+            if count > 0 { library.failure = counted("Without a capture time that could be shifted, so unchanged: ^[\(count) photo](inflect: true).") }
         }
     }
 }
