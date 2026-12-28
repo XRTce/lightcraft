@@ -31,7 +31,7 @@ struct ExportSheet: View {
             GeometryReader { window in
                 if window.size.width > 700 {
                     HStack(spacing: 0) {
-                        preview.frame(maxWidth: .infinity, maxHeight: .infinity).background(Design.surround)
+                        preview.frame(maxWidth: .infinity, maxHeight: .infinity).background(Design.surround, ignoresSafeAreaEdges: .bottom)
                         form(withPreview: false).frame(width: 380)
                     }
                 } else {
@@ -131,7 +131,7 @@ struct ExportSheet: View {
 
     private func form(withPreview: Bool) -> some View {
         Form {
-            if withPreview { Section { preview.frame(height: 220) } }
+            if withPreview { Section { preview.frame(maxWidth: .infinity).frame(height: 220) } }
             destination
             presets
             if several == nil {

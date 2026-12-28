@@ -12,6 +12,7 @@ nonisolated struct Shot: Identifiable, Sendable {
     var bytes: UInt64 { files.reduce(0) { $0 + $1.bytes } }
     /// `YYYY-MM-DD`, or empty when the file does not say.
     var day: String { String((files[0].captured ?? "").prefix(10)) }
+    var isVideo: Bool { files[0].video }
     var isRawAndJPEG: Bool { files.count > 1 }
     /// Some of its files are not in the library.
     var isNew: Bool { files.contains { $0.state == .new } }
@@ -266,8 +267,13 @@ nonisolated extension ImportSummary {
     /// The result in words. Problems name their files, the first few of them. `backup`: where the second copies went.
     func message(backup: String? = nil) -> String {
         let count = imported.count + restored.count
-        var lines = [String(localized: "\(count) photos imported.")]
-        if let backup, backedUp > 0 { lines.append(String(localized: "\(Int(backedUp)) second copies are on “\(backup)”, checked against the originals.")) }
+        var lines = [count == 1 ? String(localized: "1 item imported.") : String(localized: "\(count) items imported.")]
+        if let backup, backedUp > 0 { 
+            lines.append(
+                backedUp == 1
+                    ? String(localized: "1 second copy is on “\(backup)”, checked against its original.")
+                    : String(localized: "\(Int(backedUp)) second copies are on “\(backup)”, checked against the originals."))
+        }
         if cancelled { lines.append(String(localized: "Stopped before the end.")) }
         if let stopped { lines.append(stopped) }
         if duplicates > 0 { lines.append(String(localized: "\(Int(duplicates)) were in the library already.")) }

@@ -26,9 +26,9 @@ struct TestSources: ViewModifier {
                     }
                 }
             }
-            .overlay(alignment: .bottomLeading) {
+            .overlay(alignment: .bottom) {
                 if let file {
-                    Image(systemName: "photo.fill").font(.largeTitle).padding().background(.regularMaterial)
+                    Image(systemName: "photo.fill").font(.largeTitle).padding().background(.regularMaterial).padding(.bottom, 200)
                         .onDrag { NSItemProvider(contentsOf: URL(filePath: file)) ?? NSItemProvider() }
                         .accessibilityElement().accessibilityLabel("Test File").accessibilityIdentifier("test-file")
                 }

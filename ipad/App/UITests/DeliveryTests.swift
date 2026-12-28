@@ -46,7 +46,7 @@ final class DeliveryTests: XCTestCase {
         let any = app.descendants(matching: .any)
 
         XCTAssertTrue(app.buttons["Import 7"].waitForExistence(timeout: 90))
-        XCTAssertTrue(app.buttons["IMG_1000.jpeg"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.buttons["HDR_0.jpg"].waitForExistence(timeout: 30))
         keep("import-review")
         app.buttons["import-options"].tap()
         XCTAssertTrue(any["import-backup"].waitForExistence(timeout: 30))
@@ -57,7 +57,7 @@ final class DeliveryTests: XCTestCase {
         importAll(app, 7)
         keep("import-result")
 
-        app.alerts.buttons["Merge 1 HDR Brackets…"].tap()
+        app.alerts.buttons["Merge HDR Bracket…"].tap()
         XCTAssertTrue(any["merge-preview"].waitForExistence(timeout: 90))
         keep("merge")
         app.buttons["merge-start"].tap()
@@ -72,7 +72,7 @@ final class DeliveryTests: XCTestCase {
         XCTAssertTrue(app.buttons["Import 0"].waitForExistence(timeout: 60), "the same card offers nothing again")
         keep("import-again")
         app.buttons["Show Imported"].firstMatch.exists ? app.buttons["Show Imported"].firstMatch.tap() : app.switches["Show Imported"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["IMG_1000.jpeg"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.buttons["HDR_0.jpg"].waitForExistence(timeout: 30))
         keep("import-known")
         app.buttons["Cancel"].tap()
     }
@@ -174,7 +174,7 @@ final class DeliveryTests: XCTestCase {
         app.alerts.buttons["OK"].tap()
         let cell = any.matching(identifier: "photo-cell").firstMatch
         XCTAssertTrue(cell.waitForExistence(timeout: 60))
-        any["test-file"].press(forDuration: 1.5, thenDragTo: cell, withVelocity: .slow, thenHoldForDuration: 1)
+        any["test-file"].firstMatch.press(forDuration: 1.5, thenDragTo: cell, withVelocity: .slow, thenHoldForDuration: 1)
         XCTAssertTrue(app.buttons["Import 1"].waitForExistence(timeout: 60), "the dropped photo is offered")
         keep("drop")
         app.buttons["import-start"].tap()

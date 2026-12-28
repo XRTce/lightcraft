@@ -32,7 +32,8 @@ struct EditorView: View {
 
     var body: some View {
         GeometryReader { window in
-            let wide = window.size.width > 700
+            // (beside each other only where the photo and its marks keep enough room: not on an iPad mini held upright)
+            let wide = window.size.width > 800
             if let video {
                 VStack(spacing: 0) {
                     VideoStage(photo: video).frame(maxWidth: .infinity, maxHeight: .infinity)

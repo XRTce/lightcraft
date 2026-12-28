@@ -90,6 +90,20 @@ struct ShowTests {
         let frame = try await VideoFrames.saveFrame(of: file, at: CMTime(value: 1, timescale: 1), name: "Frame")
         #expect(CGImageSourceCreateWithURL(frame as CFURL, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) }?.width == 640)
         #expect(try Data(contentsOf: file) == before)
+
+        // the card's video joins the library with what the system knows of it
+        let (library, home) = try await TestMedia.library()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let importer = ImportModel(library: library)
+        await importer.open([folder])
+        #expect(importer.shots.count == 1 && importer.shots[0].isVideo)
+        await importer.startImport()
+        try await TestMedia.wait { library.photos.count == 1 }
+        #expect(library.photos[0].video && library.photos[0].width == 640 && library.photos[0].height == 360)
+        #expect(try await library.engine?.thumbnail(library.photos[0].id, longEdge: 200).width == 200)
+        await importer.open([folder])
+        #expect(importer.shots.first?.isNew == false, "not offered again")
+        importer.close()
         [clip, frame].forEach { try? FileManager.default.removeItem(at: $0.deletingLastPathComponent()) }
     }
 }

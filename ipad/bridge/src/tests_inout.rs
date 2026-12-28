@@ -6,7 +6,7 @@ use std::sync::Arc;
 use serde_json::{Value, json};
 
 use super::tests::{card, ids, library_of, paths, run};
-use super::{Core, Part, slide_motion};
+use super::{CandidateState, Core, Part, slide_motion};
 
 fn text(p: &Path) -> String {
     p.to_string_lossy().into_owned()
@@ -201,4 +201,63 @@ fn slides_follow_the_layout_a_template_and_the_title_screens() {
         assert!(part.x >= 0.0 && part.y >= 0.0 && part.x + part.width <= 1.0001 && part.y + part.height <= 1.0001, "{part:?}");
     }
     assert!((way.start.width - way.end.width).abs() > 0.01);
+}
+
+#[test]
+fn videos_are_copied_with_the_same_care_as_photos() {
+    let dir = tempfile::tempdir().unwrap();
+    let (source, second) = (dir.path().join("card"), dir.path().join("second"));
+    card(&source, 1);
+    std::fs::create_dir(&second).unwrap();
+    let clips = [source.join("A.MOV"), source.join("DCIM/A.MOV")];
+    std::fs::create_dir(source.join("DCIM")).unwrap();
+    for (n, clip) in clips.iter().enumerate() {
+        std::fs::write(clip, vec![n as u8; 3 << 20]).unwrap();
+    }
+    let core = Core::open(text(&dir.path().join("Library"))).unwrap();
+    let offered = |core: &Core| {
+        let found = core.review_import(vec![text(&source)]).unwrap().candidates();
+        found.into_iter().filter(|c| c.video && c.state == CandidateState::New).map(|c| c.path).collect::<Vec<_>>()
+    };
+    assert_eq!(offered(&core).len(), 2);
+
+    let videos: Vec<Value> = clips.iter().map(|c| json!({"path": c, "width": 64, "height": 36, "duration": 2.5, "captured": "2026-05-12T10:00:00"})).collect();
+    let params = |mode: &str| json!({"paths": [source.join("IMG_0000.jpg")], "videos": videos, "mode": mode, "albumName": "Clips", "backup": second, "keywords": ["trip"]});
+    let summary = core.import_photos(params("copy").to_string(), None).unwrap();
+    assert_eq!((summary.failed.len(), summary.no_backup.len(), &summary.stopped), (0, 0, &None), "{summary:?}");
+    let films: Vec<_> = core.grid().into_iter().filter(|p| p.video).collect();
+    assert_eq!((films.len(), films[0].width, films[0].captured.as_deref()), (2, 64, Some("2026-05-12T10:00:00")));
+    let stored: Vec<Vec<u8>> = films.iter().map(|f| std::fs::read(core.video_file(f.id).unwrap()).unwrap()).collect();
+    assert!(stored.iter().all(|s| s.len() == 3 << 20) && stored[0] != stored[1], "two clips of one name are two files");
+    assert_eq!(files(&second).iter().filter(|f| f.extension().is_some_and(|e| e == "MOV")).count(), 2);
+    assert_eq!(offered(&core), Vec::<String>::new(), "the library has them");
+    let again = core.import_photos(json!({"paths": [], "videos": videos, "mode": "move"}).to_string(), None).unwrap();
+    assert_eq!((again.imported.len(), again.duplicates), (0, 2));
+    assert!(clips.iter().all(|c| c.exists()), "nothing is removed that was not copied now");
+
+    // one undo step takes the whole import back
+    run(&core, "edit.undo", json!({}));
+    assert!(core.grid().is_empty());
+}
+
+#[test]
+fn a_moved_video_leaves_the_card_only_with_its_second_copy() {
+    let dir = tempfile::tempdir().unwrap();
+    let (source, blocked) = (dir.path().join("card"), dir.path().join("blocked"));
+    std::fs::create_dir(&source).unwrap();
+    std::fs::write(&blocked, b"not a folder").unwrap();
+    let clip = source.join("B.MP4");
+    std::fs::write(&clip, vec![7; 1 << 20]).unwrap();
+    let core = Core::open(text(&dir.path().join("Library"))).unwrap();
+    let import = |backup: Value| core.import_photos(json!({"paths": [], "videos": [{"path": clip}], "mode": "move", "backup": backup}).to_string(), None);
+    match import(json!(blocked)) {
+        Ok(summary) => assert_eq!((summary.no_backup.len(), summary.kept.len()), (1, 1), "{summary:?}"),
+        Err(_) => assert!(core.grid().is_empty()),
+    }
+    assert!(clip.exists());
+
+    let core = Core::open(text(&dir.path().join("Other"))).unwrap();
+    let summary = core.import_photos(json!({"paths": [], "videos": [{"path": clip}], "mode": "move"}).to_string(), None).unwrap();
+    assert_eq!((summary.imported.len(), summary.kept.len()), (1, 0), "{summary:?}");
+    assert!(!clip.exists() && std::fs::read(core.video_file(summary.imported[0]).unwrap()).unwrap() == vec![7; 1 << 20]);
 }

@@ -26,6 +26,7 @@ mod segment;
 mod server;
 mod storage;
 mod tasks;
+mod videos;
 mod view;
 
 pub use backup::{BackupInfo, BackupSummary, RestoreSummary, backup_info};

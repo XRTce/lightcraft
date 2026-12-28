@@ -79,7 +79,7 @@ private struct ImportModifier: ViewModifier {
             }
             .alert("Import", isPresented: Binding { importer.result != nil } set: { if !$0 { importer.result = nil } }, presenting: importer.result) { _ in
                 if !importer.brackets.isEmpty {
-                    Button("Merge \(importer.brackets.count) HDR Brackets…") { router.output = .merge(.hdr, importer.brackets.flatMap(\.self)) }
+                    Button(importer.brackets.count == 1 ? "Merge HDR Bracket…" : "Merge \(importer.brackets.count) HDR Brackets…") { router.output = .merge(.hdr, importer.brackets.flatMap(\.self)) }
                 }
                 Button("OK") {}
             } message: { result in
@@ -159,7 +159,7 @@ private struct ImportReviewView: View {
                     ToolbarItemGroup(placement: .bottomBar) {
                         Toggle("Show Imported", isOn: $showsKnown)
                         Spacer()
-                        TextField("New Album (optional)", text: $importer.albumName).frame(width: 260).textFieldStyle(.roundedBorder)
+                        TextField("New Album (optional)", text: $importer.albumName).frame(width: 220).padding(.horizontal, 12).textFieldStyle(.plain)
                         Spacer()
                         Button(allChosen ? "Choose None" : "Choose All") { choose(shown, !allChosen) }
                     }
@@ -257,20 +257,27 @@ private struct ShotCell: View {
                 .overlay(alignment: .topLeading) {
                     if shot.isRawAndJPEG { Text("RAW+JPEG").font(.caption2.bold()).padding(4).background(.thinMaterial, in: .capsule).padding(4) }
                 }
-                .opacity(shot.isNew ? 1 : 0.4)
+                .overlay(alignment: .bottomLeading) {
+                    if shot.isVideo { Image(systemName: "video.fill").font(.caption).padding(6).background(.thinMaterial, in: .capsule).padding(4) }
+                }
+                .opacity(shot.isNew || shot.problem != nil ? 1 : 0.4)
                 .clipShape(.rect(cornerRadius: 6))
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .hoverEffect()
         .disabled(!shot.isNew)
-        .accessibilityLabel(shot.name)
+        .accessibilityLabel(shot.isVideo ? Text("Video \(shot.name)") : Text(shot.name))
         .accessibilityValue(shot.problem ?? (shot.isNew ? "" : String(localized: "Already in the library")))
         .accessibilityAddTraits(chosen ? .isSelected : [])
         .task {
             guard image == nil, shot.problem == nil, let review = importer.review else { return }
             // (no picture is no reason to stop an import: the cell stays empty)
-            image = try? await library.engine?.candidateThumbnail(review, shot.id, longEdge: 320)
+            image = if shot.isVideo {
+                try? await VideoFrames.image(of: URL(filePath: shot.files[0].path), longEdge: 320)
+            } else {
+                try? await library.engine?.candidateThumbnail(review, shot.id, longEdge: 320)
+            }
         }
     }
 }

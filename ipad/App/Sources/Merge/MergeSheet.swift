@@ -25,10 +25,14 @@ struct MergeSheet: View {
     var body: some View {
         NavigationStack {
             GeometryReader { window in
-                let layout = window.size.width > 700 ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+                // (a merged photo is wide, and the options are few: below it, unless the window is wide, too)
+                let beside = window.size.width > 700 && window.size.width > window.size.height
+                let layout = beside ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
                 layout {
-                    preview.frame(maxWidth: .infinity, maxHeight: .infinity).background(Design.surround).environment(\.colorScheme, .dark)
-                    form.frame(width: window.size.width > 700 ? 340 : nil, height: window.size.width > 700 ? nil : window.size.height * 0.55)
+                    preview.frame(maxWidth: .infinity, maxHeight: .infinity).environment(\.colorScheme, .dark)
+                        // (not below the bar: it would swallow the title)
+                        .background(Design.surround, ignoresSafeAreaEdges: .bottom)
+                    form.frame(width: beside ? 340 : nil, height: beside ? nil : min(300, window.size.height * 0.5))
                 }
             }
             .navigationTitle(kind.title)

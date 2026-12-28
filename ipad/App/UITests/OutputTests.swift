@@ -42,7 +42,7 @@ final class OutputTests: XCTestCase {
         app.buttons["print-start"].tap()
         XCTAssertTrue(app.navigationBars["Options"].waitForExistence(timeout: 60) || app.staticTexts["Printer"].waitForExistence(timeout: 30), "the system's print panel")
         keep("print-system")
-        app.buttons["Cancel"].firstMatch.tap()
+        app.navigationBars["Options"].buttons.firstMatch.tap()
         XCTAssertTrue(app.buttons["print-start"].waitForExistence(timeout: 30))
         app.buttons["Cancel"].tap()
 
@@ -50,18 +50,32 @@ final class OutputTests: XCTestCase {
         XCTAssertTrue(any["slide"].waitForExistence(timeout: 60))
         keep("slideshow")
         app.buttons["slideshow-settings"].tap()
-        XCTAssertTrue(any["slideshow-layout"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.navigationBars["Slideshow"].waitForExistence(timeout: 30))
         keep("slideshow-settings")
-        for (page, title) in [("slideshow-templates", "Templates"), ("slideshow-layout", "Layout and Background"), ("slideshow-overlays", "Text and Ratings"), ("slideshow-titles", "Intro and Ending")] {
+        for (page, title) in [
+            ("slideshow-templates", "Templates"), ("slideshow-layout", "Layout and Background"), ("slideshow-overlays", "Text and Ratings"),
+            ("slideshow-titles", "Intro and Ending"),
+        ] {
+            reveal(app, any[page].firstMatch)
             any[page].firstMatch.tap()
             XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 30))
-            if page == "slideshow-overlays" {
-                for _ in 0..<4 where !any["slide-add-text"].firstMatch.isHittable { app.navigationBars[title].firstMatch.exists ? app.collectionViews.firstMatch.swipeUp() : () }
-            }
             keep(page)
+            if page == "slideshow-overlays" {
+                reveal(app, any["slide-add-text"].firstMatch)
+                any["slide-add-text"].firstMatch.tap()
+                reveal(app, app.buttons["Remove This Text"].firstMatch)
+                keep("slideshow-text")
+            }
+            if page == "slideshow-titles" {
+                any["title-enabled"].switches.firstMatch.tap()
+                XCTAssertTrue(any["slide"].waitForExistence(timeout: 30))
+                keep("slideshow-intro")
+            }
             app.navigationBars[title].buttons.firstMatch.tap()
         }
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.05)).tap()
+        app.navigationBars["Slideshow"].buttons["Done"].tap()
+        XCTAssertTrue(any["slide"].waitForExistence(timeout: 30))
+        keep("slideshow-styled")
         app.buttons["slideshow-close"].tap()
         XCTAssertTrue(any["loupe"].waitForExistence(timeout: 30))
     }
@@ -72,5 +86,10 @@ final class OutputTests: XCTestCase {
         shot.name = name
         shot.lifetime = .keepAlways
         add(shot)
+    }
+
+    @MainActor
+    private func reveal(_ app: XCUIApplication, _ element: XCUIElement) {
+        for _ in 0..<12 where !(element.exists && element.isHittable) { app.collectionViews.firstMatch.swipeUp(velocity: .slow) }
     }
 }

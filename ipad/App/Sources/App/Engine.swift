@@ -176,8 +176,9 @@ nonisolated final class Engine: Sendable {
     }
 
     /// Returns when the last file is done; photos join the grid as they arrive. Cancel it through its task.
-    /// `options` are `library.import`'s.
+    /// `options` are `library.import`'s; videos may be among its `paths`.
     func importPhotos(_ options: JSON, from review: ImportReview? = nil) async throws -> ImportSummary {
+        let options = await VideoFrames.apart(options)
         let json = String(decoding: try JSONEncoder().encode(options), as: UTF8.self)
         return try await on(imports) { [core] in try core.importPhotos(params: json, review: review) }
     }

@@ -17,7 +17,7 @@ struct ExportButton: View {
             if let last = exporter.last {
                 Button { exporter.exportAgain(photos) } label: {
                     Label("Export Again", systemImage: "arrow.clockwise")
-                    Text("To “\(last.place)” with the last settings")
+                    Text("To “\(last.place)”")
                 }
                 .keyboardShortcut("e")
                 .disabled(exporter.isRunning)

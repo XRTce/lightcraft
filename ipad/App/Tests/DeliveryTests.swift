@@ -26,7 +26,7 @@ struct DeliveryTests {
         #expect(summary(3, []).message(backup: "SSD").contains("3 second copies are on “SSD”"))
         let failure = ImportFailure(path: "/Card/A.JPG", reason: "the drive is full")
         let text = summary(2, [failure]).message(backup: "SSD")
-        #expect(text.contains("3 photos imported") && text.contains("2 second copies") && text.contains("1 were imported, but have no second copy:\nA.JPG: the drive is full"))
+        #expect(text.contains("3 items imported") && text.contains("2 second copies") && text.contains("1 were imported, but have no second copy:\nA.JPG: the drive is full"))
         #expect(text.contains("originals were not removed"))
     }
 
@@ -41,7 +41,7 @@ struct DeliveryTests {
         importer.choices.removesOriginals = true
         importer.chosen = [importer.shots[0].id]
         await importer.startImport()
-        #expect(importer.result?.contains("1 second copies") == true, "\(importer.result ?? library.failure ?? "")")
+        #expect(importer.result?.contains("1 second copy") == true, "\(importer.result ?? library.failure ?? "")")
         #expect(try FileManager.default.contentsOfDirectory(atPath: card.path(percentEncoded: false)).count == 1, "its original went, checked twice")
 
         // the drive is unplugged

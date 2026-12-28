@@ -215,7 +215,7 @@ struct SlideshowView: View {
                         look += 1
                         Task { await readSettings() }
                     }
-                    .frame(minWidth: 380, idealWidth: 380, minHeight: 480, idealHeight: 600)
+                    .frame(idealWidth: 380, idealHeight: 600)
                     .onDisappear { preview = nil }
                 }
         }

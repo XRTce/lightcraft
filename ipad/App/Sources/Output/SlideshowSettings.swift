@@ -12,6 +12,7 @@ struct SlideshowSettings: View {
     @Binding var preview: SlideOrder.Item?
     let restyled: () -> Void
     @Environment(LibraryModel.self) private var library
+    @Environment(\.dismiss) private var dismiss
     @State private var style: SlideStyle?
 
     var body: some View {
@@ -47,6 +48,7 @@ struct SlideshowSettings: View {
             }
             .formStyle(.grouped)
             .navigationTitle("Slideshow")
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .navigationBarTitleDisplayMode(.inline)
         }
         .task {
