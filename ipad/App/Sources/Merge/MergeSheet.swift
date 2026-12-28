@@ -32,11 +32,12 @@ struct MergeSheet: View {
                     preview.frame(maxWidth: .infinity, maxHeight: .infinity).environment(\.colorScheme, .dark)
                         // (not below the bar: it would swallow the title)
                         .background(Design.surround, ignoresSafeAreaEdges: .bottom)
-                    form.frame(width: beside ? 340 : nil, height: beside ? nil : min(300, window.size.height * 0.5))
+                    form.formBesidePreview().frame(width: beside ? 340 : nil, height: beside ? nil : min(300, window.size.height * 0.5))
                 }
             }
             .navigationTitle(kind.title)
             .navigationBarTitleDisplayMode(.inline)
+            .barAcrossPreviewAndForm()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {

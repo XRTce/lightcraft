@@ -73,6 +73,50 @@ struct ShowTests {
         #expect(PDFDocument(url: file)?.pageCount == 2)
     }
 
+    @Test func aPackageOfSizesIsLaidOutAndKeptAsATemplate() async throws {
+        let library = LibraryModel(folder: nil)
+        let engine = try await library.opened()
+        try await TestMedia.wait { library.photos.count > 2 }
+        try await engine.run(Call("print.reset"))
+        let photos = library.photos.prefix(2).map(\.id)
+        let before = UserDefaults.standard.data(forKey: "pageSettings")
+        defer { UserDefaults.standard.set(before, forKey: "pageSettings") }
+        let model = PrintModel(photos: photos, library: library)
+        model.settings = PageSettings()
+        model.settings.layout = .free
+        await model.begin()
+        defer { model.end() }
+        model.add(CGSize(width: 4, height: 6))
+        try await TestMedia.wait { model.frames.count == 1 && model.canPrint }
+        model.add(CGSize(width: 3, height: 2))
+        try await TestMedia.wait { model.frames.count == 2 && model.canPrint }
+        #expect(model.frames.map(\.photo) == photos, "each size takes the next photo")
+        let small = try #require(model.frames.last)
+        model.move(small, x: 4, y: 8)
+        try await TestMedia.wait { model.frames.last?.rect.y == 8 }
+        model.put(small, onPage: 0)
+        model.addPage()
+        try await TestMedia.wait { model.pageCount == 2 && model.page == 1 }
+        #expect(model.frames.isEmpty, "a new page is empty")
+
+        let name = "Test \(UUID().uuidString)"
+        model.saveTemplate(name)
+        try await TestMedia.wait { model.templates.contains { $0.name == name } }
+        model.settings.layout = .photos
+        model.settings.margin = 1
+        try await TestMedia.wait { model.pageCount == 1 && model.canPrint }
+        model.apply(try #require(model.templates.first { $0.name == name }))
+        try await TestMedia.wait { model.settings.layout == .free && model.frames.count == 2 && model.frames.allSatisfy { $0.photo != nil } }
+        #expect(model.settings.margin == 0.25 && library.failure == nil, "\(library.failure ?? "")")
+        var file: URL?
+        try await TestMedia.wait { model.canPrint }
+        model.prepare { file = $0 }
+        try await TestMedia.wait { file != nil }
+        #expect(PDFDocument(url: try #require(file))?.pageCount == 2)
+        model.delete(try #require(model.templates.first { $0.name == name }))
+        try await TestMedia.wait { !model.templates.contains { $0.name == name } }
+    }
+
     @Test(arguments: [AVVideoCodecType.h264, .hevc])
     func aVideoPlaysAndATrimLeavesTheOriginalAlone(_ codec: AVVideoCodecType) async throws {
         let folder = try TestMedia.folder()

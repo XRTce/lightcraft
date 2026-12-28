@@ -2,6 +2,30 @@ nonisolated extension Call {
     /// {settings: {layout, image, page, job}, papers: [{name, width, height}], …}; lengths are inches.
     static let printSettings = Call("print.get")
     static func setPrint(_ change: [String: JSON]) -> Call { Call("print.set", change) }
+    /// A frame of a package; lengths are inches. → {id, cell, pages}
+    static func addFrame(_ frame: [String: JSON]) -> Call { Call("print.cell.add", frame) }
+    static func moveFrame(_ id: Int, _ x: Double, _ y: Double, snaps: Bool) -> Call {
+        Call("print.cell.move", ["id": JSON(id), "x": JSON(x), "y": JSON(y), "snap": JSON(snaps)])
+    }
+    static func resizeFrame(_ id: Int, _ width: Double, _ height: Double, snaps: Bool) -> Call {
+        Call("print.cell.resize", ["id": JSON(id), "width": JSON(width), "height": JSON(height), "snap": JSON(snaps)])
+    }
+    static func deleteFrame(_ id: Int) -> Call { Call("print.cell.delete", ["id": JSON(id)]) }
+    static func setFramePhoto(_ id: Int, _ photo: UInt64) -> Call { Call("print.cell.photo", ["id": JSON(id), "photo": JSON(photo)]) }
+    static func setFramePage(_ id: Int, _ page: Int) -> Call { Call("print.cell.page", ["id": JSON(id), "page": JSON(page)]) }
+    /// `order`: toBack, backward, forward or toFront.
+    static func stackFrame(_ id: Int, _ order: String) -> Call { Call("print.cell.stack", ["id": JSON(id), "order": JSON(order)]) }
+    static let packFrames = Call("print.layout.autoLayout")
+    static let clearFrames = Call("print.layout.clear")
+    /// {page, pages}
+    static let newPrintPage = Call("print.layout.newPage")
+    /// {templates: [{name, folder}]}
+    static let printTemplates = Call("print.template.list")
+    static func savePrintTemplate(_ name: String) -> Call { Call("print.template.save", ["name": JSON(name)]) }
+    static func applyPrintTemplate(_ name: String) -> Call { Call("print.template.apply", ["name": JSON(name)]) }
+    static func deletePrintTemplate(_ name: String) -> Call { Call("print.template.delete", ["name": JSON(name)]) }
+    static func importPrintTemplate(_ path: String) -> Call { Call("print.template.import", ["path": JSON(path)]) }
+    static func exportPrintTemplate(_ name: String, to path: String) -> Call { Call("print.template.export", ["name": JSON(name), "path": JSON(path)]) }
 
     static func slideshowPlayback(_ change: [String: JSON] = [:]) -> Call { Call("slideshow.playback", change) }
     /// {templates: [{id, name}]}

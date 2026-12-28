@@ -47,10 +47,12 @@ final class DeliveryTests: XCTestCase {
 
         XCTAssertTrue(app.buttons["Import 7"].waitForExistence(timeout: 90))
         XCTAssertTrue(app.buttons["HDR_0.jpg"].waitForExistence(timeout: 30))
-        keep("import-review")
+        keep("import-review", both: true)
         app.buttons["import-options"].tap()
-        XCTAssertTrue(any["import-backup"].waitForExistence(timeout: 30))
-        keep("import-options")
+        XCTAssertTrue(app.navigationBars["Import Options"].waitForExistence(timeout: 30))
+        keep("import-options", both: true)
+        app.reveal(any["import-backup"].firstMatch)
+        XCTAssertTrue(any["import-backup"].firstMatch.exists)
         app.swipeUp()
         keep("import-options-end")
         app.navigationBars["Import Options"].buttons["Done"].tap()
@@ -59,7 +61,7 @@ final class DeliveryTests: XCTestCase {
 
         app.alerts.buttons["Merge HDR Bracket…"].tap()
         XCTAssertTrue(any["merge-preview"].waitForExistence(timeout: 90))
-        keep("merge")
+        keep("merge", both: true)
         app.buttons["merge-start"].tap()
         XCTAssertTrue(app.alerts["Merge"].waitForExistence(timeout: 120))
         app.alerts.buttons["Open"].tap()
@@ -147,7 +149,7 @@ final class DeliveryTests: XCTestCase {
         cell.tap()
         let first = any["Start of the clip"]
         XCTAssertTrue(first.waitForExistence(timeout: 60))
-        keep("video")
+        keep("video", both: true)
         let grab = first.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         grab.press(forDuration: 0.1, thenDragTo: grab.withOffset(CGVector(dx: 200, dy: 0)))
         let clip = any.matching(identifier: "video-clip").firstMatch
@@ -179,13 +181,5 @@ final class DeliveryTests: XCTestCase {
         keep("drop")
         app.buttons["import-start"].tap()
         XCTAssertTrue(app.alerts["Import"].waitForExistence(timeout: 60))
-    }
-
-    @MainActor
-    private func keep(_ name: String) {
-        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        shot.name = name
-        shot.lifetime = .keepAlways
-        add(shot)
     }
 }

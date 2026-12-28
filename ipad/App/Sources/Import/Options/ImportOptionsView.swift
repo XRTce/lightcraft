@@ -111,7 +111,7 @@ struct ImportOptionsView: View {
             }
             .accessibilityIdentifier("import-preset-save")
             if !saved.isEmpty {
-                Menu("Delete Import Preset") {
+                RowMenu(title: "Delete Import Preset") {
                     ForEach(saved.keys.sorted(), id: \.self) { name in
                         Button(name, role: .destructive) {
                             ImportChoices.presets[name] = nil

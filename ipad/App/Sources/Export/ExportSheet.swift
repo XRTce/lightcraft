@@ -32,7 +32,7 @@ struct ExportSheet: View {
                 if window.size.width > 700 {
                     HStack(spacing: 0) {
                         preview.frame(maxWidth: .infinity, maxHeight: .infinity).background(Design.surround, ignoresSafeAreaEdges: .bottom)
-                        form(withPreview: false).frame(width: 380)
+                        form(withPreview: false).formBesidePreview().frame(width: 380)
                     }
                 } else {
                     form(withPreview: true)
@@ -40,6 +40,7 @@ struct ExportSheet: View {
             }
             .navigationTitle(photos.count == 1 ? "Export Photo" : "Export \(photos.count) Photos")
             .navigationBarTitleDisplayMode(.inline)
+            .barAcrossPreviewAndForm()
             .toolbar { toolbar }
         }
         .task { await exporter.loadPresets() }
@@ -190,7 +191,7 @@ struct ExportSheet: View {
                     .accessibilityAddTraits(several.contains(preset.name) ? .isSelected : [])
                 }
             } else {
-                Menu("Use Preset") {
+                RowMenu(title: "Use Preset") {
                     ForEach(exporter.presets) { preset in Button(preset.name) { exporter.settings = preset.settings } }
                 }
                 .accessibilityIdentifier("export-preset")
@@ -200,7 +201,7 @@ struct ExportSheet: View {
                 }
                 let own = exporter.presets.filter { !$0.builtin }
                 if !own.isEmpty {
-                    Menu("Delete Preset") {
+                    RowMenu(title: "Delete Preset") {
                         ForEach(own) { preset in Button(preset.name, role: .destructive) { Task { await exporter.deletePreset(preset.name) } } }
                     }
                 }

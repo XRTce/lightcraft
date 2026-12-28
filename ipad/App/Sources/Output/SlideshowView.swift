@@ -216,16 +216,20 @@ struct SlideshowView: View {
                         Task { await readSettings() }
                     }
                     .frame(idealWidth: 380, idealHeight: 600)
+                    // (opaque: the photo behind made the headings hard to read)
+                    .presentationBackground(Color(.systemGroupedBackground))
                     .onDisappear { preview = nil }
                 }
         }
         .padding(8)
-        .glassEffect(in: .capsule)
+        // (dark, so the white symbols stay readable on a bright photo)
+        .glassEffect(.regular.tint(.black.opacity(0.5)), in: .capsule)
         .onChange(of: playback.randomOrder) { order.shuffle(playback.randomOrder) }
     }
 
     private func button(_ title: LocalizedStringKey, _ symbol: String, _ action: @escaping () -> Void) -> some View {
-        Button(title, systemImage: symbol, action: action).labelStyle(.iconOnly).frame(width: Design.row, height: Design.row).hoverEffect()
+        Button(title, systemImage: symbol, action: action).labelStyle(.iconOnly).foregroundStyle(.white)
+            .frame(width: Design.row, height: Design.row).contentShape(.rect).hoverEffect()
     }
 }
 
