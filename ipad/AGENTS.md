@@ -28,8 +28,9 @@ start the task again from zero.
 ## Finish
 
 Set `status: done` in the task file when every acceptance box is ticked, get the *iPad* workflow green, and mark the PR
-ready. Merging (squash, into `ipad`) needs the owner's go-ahead, by root rule 4: per PR, or once for the whole run if the
-owner says so when starting you.
+ready. Then merge it yourself (squash, into `ipad`): the owner gave a standing go-ahead for that on 2026-12-28, for PRs into
+this fork's `ipad` with green checks. Everything else in root rule 4 still needs asking, above all tags and releases.
+Only a merge brings work to others, so do it as soon as the PR is green.
 If a task cannot go on, set `status: blocked`, write why in Handover, and merge that so the board shows it.
 New work you discover is a new task file, not scope for yours.
 

@@ -15,17 +15,21 @@ Files, drives and Photos, Apple Pencil, background work, and HDR display.
 
 ## Build
 
-On a Mac with Xcode 27 (CI uses the `xcode-27` image), [rustup](https://rustup.rs) and `brew install xcodegen`:
+On a Mac with [Homebrew](https://brew.sh) and Xcode 26.4 or newer, one script installs what is missing and builds:
 
 ```sh
-ipad/scripts/generate.sh sim        # or: device, all
-open ipad/App/LightCraftPad.xcodeproj
-ipad/scripts/test-app.sh            # unit and UI tests; screenshots in ipad/build/screenshots
+git clone -b ipad --filter=blob:none https://github.com/XRTce/lightcraft && cd lightcraft
+ipad/scripts/mac.sh test      # all tests in the iPad simulator, then the screenshots
+ipad/scripts/mac.sh open      # opens Xcode, ready to run on your own iPad
+ipad/scripts/mac.sh ipa       # the unsigned .ipa for SideStore or iloader
 ```
+
+The first build compiles the whole engine; later ones only what changed. To test a task that is still in progress:
+`git fetch && git switch ipad-task/<ID>`, then the same commands.
 
 On Linux only the bridge builds: `cd ipad/bridge && cargo test`. CI compiles and tests the app.
 
-To run on your own iPad, use `generate.sh device`, pick your team under Signing & Capabilities, and press Run. A free
+To run on your own iPad, connect it, use `mac.sh open`, pick your team under Signing & Capabilities, and press Run. A free
 Apple ID works; its builds expire after 7 days.
 
 ## Install on an iPad without a developer account

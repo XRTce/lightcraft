@@ -10,9 +10,7 @@ struct LibraryView: View {
             ScrollView {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 180), spacing: 4)], spacing: 4) {
                     ForEach(model.photos, id: \.id) { photo in
-                        NavigationLink(value: photo.id) { ThumbnailCell(photo: photo) }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("photo-cell")
+                        ThumbnailCell(photo: photo)
                     }
                 }
             }
@@ -36,16 +34,36 @@ private struct ThumbnailCell: View {
     let photo: GridPhoto
     @Environment(LibraryModel.self) private var model
     @State private var image: CGImage?
+    @State private var failure: String?
 
     var body: some View {
-        Color(.secondarySystemBackground)
-            .aspectRatio(1, contentMode: .fit)
-            .overlay {
-                if let image { Image(decorative: image, scale: 1).resizable().scaledToFill() }
-            }
-            .clipped()
-            .contentShape(.rect)
-            .accessibilityLabel(photo.name)
-            .task(id: model.version(of: photo.id)) { image = try? await model.engine?.thumbnail(photo.id, longEdge: 384) }
+        NavigationLink(value: photo.id) {
+            Color(.secondarySystemBackground)
+                .aspectRatio(1, contentMode: .fit)
+                .overlay {
+                    if let image {
+                        Image(decorative: image, scale: 1).resizable().scaledToFill()
+                    } else if failure != nil {
+                        Image(systemName: "exclamationmark.triangle").foregroundStyle(.secondary)
+                    }
+                }
+                .clipped()
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(photo.name)
+        .accessibilityValue(failure ?? "")
+        .accessibilityIdentifier(image == nil ? "photo-cell-empty" : "photo-cell")
+        .task(id: model.version(of: photo.id)) { await load() }
+    }
+
+    private func load() async {
+        guard let engine = model.engine else { return }
+        do {
+            image = try await engine.thumbnail(photo.id, longEdge: 384)
+            failure = nil
+        } catch {
+            failure = text(of: error)
+        }
     }
 }
