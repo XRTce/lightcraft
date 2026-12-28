@@ -102,7 +102,7 @@ struct CalibrationSection: View {
                 PartTitle("Channel Mixer")
                 Spacer()
                 Button("Swap Red and Blue", systemImage: "arrow.left.arrow.right") { library.run(.swapRedAndBlue) }
-                    .labelStyle(.iconOnly).frame(width: Design.row, height: Design.row)
+                    .labelStyle(.iconOnly).buttonStyle(PanelIconStyle())
                 AimButton(editor: editor, aim: .mixerNeutral, title: "Pick a Neutral Spot", symbol: "eyedropper")
             }
             ControlList(editor: editor, develop: develop, section: .calibration, part: .channelMixer)

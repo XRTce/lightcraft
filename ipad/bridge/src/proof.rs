@@ -58,8 +58,17 @@ mod tests {
         core.execute("library.select".into(), format!(r#"{{"ids": [{photo}]}}"#)).unwrap();
         core.set_control("color.saturation".into(), 100.0).unwrap();
         let shown = |proof: Option<SoftProof>| {
-            let request =
-                ViewRequest { photo, max_width: 200, max_height: 200, draft: false, cropped: true, before: false, overlay: Overlay::None, part: None, proof };
+            let request = ViewRequest {
+                photo,
+                max_width: 200,
+                max_height: 200,
+                draft: false,
+                cropped: true,
+                before: false,
+                overlay: Overlay::None,
+                part: None,
+                proof,
+            };
             core.view(request).map(|v| v.pixels.rgba)
         };
         let proof = |space: &str, warns| SoftProof { space: space.into(), profile: 0, warns_output: warns, warns_screen: false };

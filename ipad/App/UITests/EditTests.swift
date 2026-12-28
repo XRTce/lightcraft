@@ -11,8 +11,14 @@ final class EditTests: XCTestCase {
         let cell = element("photo-cell", in: app)
         XCTAssertTrue(cell.waitForExistence(timeout: 60))
         cell.tap()
-        XCTAssertTrue(app.sliders["Exposure"].waitForExistence(timeout: 60))
+        XCTAssertTrue(element("histogram", in: app).waitForExistence(timeout: 60))
         return app
+    }
+
+    /// Only this section open, so it is on screen without scrolling: a swipe that begins on a graph moves the graph.
+    @MainActor
+    private func openPhoto(at section: String) -> XCUIApplication {
+        openPhoto(["light", "curve", "color", "mixer", "grading", "effects"].flatMap { ["-panel.\($0)", $0 == section ? "YES" : "NO"] })
     }
 
     /// The app remembers which sections were open the last time.
@@ -82,13 +88,10 @@ final class EditTests: XCTestCase {
 
     @MainActor
     func testCurvePointsMoveWithAFinger() {
-        let app = openPhoto()
-        open("Tone Curve", in: app)
+        let app = openPhoto(at: "curve")
         app.segmentedControls.buttons["RGB"].firstMatch.tap()
         let curve = element("curve", in: app)
         XCTAssertTrue(curve.waitForExistence(timeout: 10))
-        let panel = element("adjust-panel", in: app)
-        for _ in 0..<4 where curve.frame.maxY > panel.frame.maxY { panel.swipeUp(velocity: .slow) }
         // A tap adds a point, and a drag that starts beside it (22 points are within reach) takes it along, also straight down.
         let middle = curve.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         middle.tap()
@@ -100,7 +103,38 @@ final class EditTests: XCTestCase {
             MainActor.assumeIsolated { (point.value as? String)?.contains("128, output 128") == false && (point.value as? String)?.hasPrefix("Input 128") == true }
         }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [moved], timeout: 10), .completed, "\(point.value ?? "")")
+        // The keys then move it one level at a time.
+        let height = Int((point.value as? String ?? "").split(separator: " ").last ?? "") ?? -1
+        app.typeKey(.upArrow, modifierFlags: [])
+        XCTAssertTrue(point.wait(for: \.stringValue, toEqual: "Input 128, output \(height + 1)", timeout: 10), point.stringValue)
         keep("edit-curve-points")
+    }
+
+    @MainActor
+    func testTheColorWheelFollowsFingerAndKeys() {
+        let app = openPhoto(at: "grading")
+        let wheel = element("color-wheel", in: app), undo = app.navigationBars.buttons["Undo"]
+        XCTAssertTrue(wheel.waitForExistence(timeout: 10))
+        // The handle moves as far as the finger, wherever that is put down: about half the radius to the right.
+        let from = wheel.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.7))
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: wheel.frame.width / 4, dy: 0)))
+        XCTAssertTrue(undo.wait(for: \.isEnabled, toEqual: true, timeout: 10))
+        let numbers = wheel.stringValue.split { !$0.isNumber }.compactMap { Int($0) }
+        XCTAssertEqual(numbers.first, 0, wheel.stringValue)
+        let saturation = numbers.last ?? 0
+        XCTAssertTrue((40...60).contains(saturation), wheel.stringValue)
+        func value(_ hue: Int, _ saturation: Int) -> Bool { wheel.wait(for: \.stringValue, toEqual: "Hue \(hue) degrees, saturation \(saturation) percent", timeout: 10) }
+        for _ in 0..<3 { app.typeKey(.upArrow, modifierFlags: []) }
+        app.typeKey(.leftArrow, modifierFlags: [])
+        XCTAssertTrue(value(1, saturation + 3), wheel.stringValue)
+        app.typeKey(.leftArrow, modifierFlags: .shift)
+        XCTAssertTrue(value(11, saturation + 3), wheel.stringValue)
+        keep("edit-wheel")
+        // (Undo waits for the engine, as a person sees by the photo)
+        undo.tap()
+        XCTAssertTrue(value(0, saturation), "the keys are one step: \(wheel.stringValue)")
+        undo.tap()
+        XCTAssertTrue(undo.wait(for: \.isEnabled, toEqual: false, timeout: 10))
     }
 
     @MainActor
@@ -144,4 +178,8 @@ final class EditTests: XCTestCase {
         shot.lifetime = .keepAlways
         add(shot)
     }
+}
+
+private extension XCUIElement {
+    var stringValue: String { value as? String ?? "" }
 }

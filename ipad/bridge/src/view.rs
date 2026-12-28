@@ -181,7 +181,8 @@ impl Core {
         let p = s.catalog.photo(id)?;
         let area = p.develop.orientation.map_norm_rect(p.meta.focus.as_ref()?.rect);
         let to_picture = frame(&s, id, true, PhotoSpace::Image)?.norm_to_out(1, 1);
-        let corners = [(area.x0, area.y0), (area.x1, area.y0), (area.x0, area.y1), (area.x1, area.y1)].map(|(x, y)| to_picture.apply(Point::new(x, y)));
+        let corners =
+            [(area.x0, area.y0), (area.x1, area.y0), (area.x0, area.y1), (area.x1, area.y1)].map(|(x, y)| to_picture.apply(Point::new(x, y)));
         let low = |v: fn(&Point) -> f64| corners.iter().map(v).fold(f64::INFINITY, f64::min);
         let high = |v: fn(&Point) -> f64| corners.iter().map(v).fold(f64::NEG_INFINITY, f64::max);
         let (x0, x1, y0, y1) = (low(|p| p.x), high(|p| p.x), low(|p| p.y), high(|p| p.y));

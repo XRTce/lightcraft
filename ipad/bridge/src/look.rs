@@ -39,7 +39,10 @@ pub struct PresetGroups {
 impl Core {
     pub fn preset_groups(&self) -> PresetGroups {
         let s = self.lock();
-        PresetGroups { created: s.presets.created_groups().iter().cloned().collect(), favorites: s.presets.favorite_groups().iter().cloned().collect() }
+        PresetGroups {
+            created: s.presets.created_groups().iter().cloned().collect(),
+            favorites: s.presets.favorite_groups().iter().cloned().collect(),
+        }
     }
 
     /// The photo as it would be with `look`, fitting `max_width` x `max_height`, in Display P3. Changes nothing.

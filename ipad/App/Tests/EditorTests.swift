@@ -43,6 +43,22 @@ struct EditorTests {
         try await wait("and nothing is left to undo") { library.history.undo == nil }
     }
 
+    @Test func aDragRightAfterAnotherIsAStepOfItsOwn() async throws {
+        let (library, _) = try await editing()
+        for value in [1.0, 2.0] {
+            library.beginDrag()
+            library.set("light.exposure", to: value - 0.5)
+            library.set("light.exposure", to: value)
+            library.endDrag()
+        }
+        try await wait("both are in") { !library.isDragging && library.develop?.control("light.exposure")?.value == 2 }
+        await library.run(.undo).value
+        try await wait("the second is taken back") { library.develop?.control("light.exposure")?.value == 1 }
+        await library.run(.undo).value
+        try await wait("then the first") { library.develop?.control("light.exposure")?.value == 0 }
+        try await wait { library.history.undo == nil }
+    }
+
     @Test func beforeIsShownAtTheSameZoomAndPlace() async throws {
         let (library, editor) = try await editing()
         library.set("light.exposure", to: 1.5)

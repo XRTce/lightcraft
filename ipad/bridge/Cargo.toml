@@ -37,6 +37,7 @@ uniffi = { version = "=0.32.2", default-features = false }
 
 [dev-dependencies]
 lightcraft-merge = { path = "../../crates/merge" }
+lightcraft-raw = { path = "../../crates/raw" }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 tempfile = "3"
 

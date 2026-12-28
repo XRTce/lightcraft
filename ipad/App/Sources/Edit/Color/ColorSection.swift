@@ -152,7 +152,7 @@ struct PointColorView: View {
                 showsRange = false
                 library.run(.deletePointColor(index))
             }
-            .labelStyle(.iconOnly).frame(width: Design.row, height: Design.row)
+            .labelStyle(.iconOnly).buttonStyle(PanelIconStyle())
         }
     }
 

@@ -30,8 +30,11 @@ private struct FadingPanel: ViewModifier {
             .mask {
                 Color.clear.overlay(alignment: .topLeading) {
                     if let held {
-                        ForEach(Array(([held.insetBy(dx: -8, dy: -4)] + fade.kept.values).enumerated()), id: \.offset) { _, place in
-                            RoundedRectangle(cornerRadius: 8).frame(width: place.width, height: place.height).offset(x: place.minX, y: place.minY)
+                        // (an overlay alone would centre them on each other)
+                        ZStack(alignment: .topLeading) {
+                            ForEach(Array(([held.insetBy(dx: -8, dy: -4)] + fade.kept.values).enumerated()), id: \.offset) { _, place in
+                                RoundedRectangle(cornerRadius: 8).frame(width: place.width, height: place.height).offset(x: place.minX, y: place.minY)
+                            }
                         }
                     }
                 }

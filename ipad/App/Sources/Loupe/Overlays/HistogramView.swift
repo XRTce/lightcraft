@@ -5,6 +5,7 @@ import SwiftUI
 struct HistogramView: View {
     let editor: EditorModel
     let develop: Develop
+    var height = 92.0
     @State private var dragged: (zone: HistogramZone, from: Double)?
     private var library: LibraryModel { editor.library }
 
@@ -17,7 +18,7 @@ struct HistogramView: View {
                 .gesture(drag(box.size.width))
                 .simultaneousGesture(SpatialTapGesture(count: 2).onEnded { library.reset(HistogramZone(at: $0.location.x / box.size.width).control) })
         }
-        .frame(height: 92)
+        .frame(height: height)
         .background(.black.opacity(0.35), in: .rect(cornerRadius: 6))
         .overlay(alignment: .topLeading) { if let dragged { label(dragged.zone) } }
         .accessibilityElement()

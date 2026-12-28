@@ -14,7 +14,7 @@ struct AdjustPanel: View {
                     if roomy { HistogramView(editor: editor, develop: develop).staysWhileHeld("histogram").padding(Design.margin) }
                     ScrollView {
                         VStack(spacing: 0) {
-                            if !roomy { HistogramView(editor: editor, develop: develop).staysWhileHeld("histogram").padding(Design.margin) }
+                            if !roomy { HistogramView(editor: editor, develop: develop, height: 52).staysWhileHeld("histogram").padding(Design.margin) }
                             AdjustActions(editor: editor, develop: develop, edits: edits)
                             AdjustNotices(editor: editor, develop: develop)
                             if let why = develop.previewOnly {

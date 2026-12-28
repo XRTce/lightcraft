@@ -2979,6 +2979,7 @@ dependencies = [
  "lightcraft-immich",
  "lightcraft-merge",
  "lightcraft-preview",
+ "lightcraft-raw",
  "serde",
  "serde_json",
  "tempfile",

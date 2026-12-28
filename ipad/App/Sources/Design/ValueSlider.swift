@@ -72,6 +72,7 @@ struct ValueSlider: View {
         .gesture(PanelDrag(onlySideways: true, onBegan: { _ in begin() }, onMoved: move, onEnded: end))
         .simultaneousGesture(TapGesture(count: 2).onEnded { onReset?() ?? onChange(neutral) })
         .holdsPanel(last != nil)
+        .onChange(of: value) { arrived() }
         .focusable()
         .focused($focused)
         .onKeyPress(keys: [.leftArrow, .rightArrow], phases: [.down, .repeat]) { key in
@@ -148,12 +149,20 @@ struct ValueSlider: View {
         settle()
     }
 
-    /// Keeps the thumb still until the engine's value arrives.
+    /// Keeps the thumb still until the engine's value arrives; for a second, in case the engine made it another one.
     private func settle() {
+        guard !arrived() else { return }
         Task {
-            try? await Task.sleep(for: .milliseconds(200))
+            try? await Task.sleep(for: .seconds(1))
             if last == nil, nudging == nil { dragged = nil }
         }
+    }
+
+    @discardableResult
+    private func arrived() -> Bool {
+        guard last == nil, nudging == nil, let dragged, abs(dragged - value) < step / 2 else { return false }
+        self.dragged = nil
+        return true
     }
 }
 

@@ -292,7 +292,7 @@ private struct PointCurve: View {
     @State private var selected: Int?
     @State private var isMoving = false
     @State private var nudging: Task<Void, Never>?
-    @FocusState private var isFocused: Bool
+    @State private var hasKeys = false
 
     init(editor: EditorModel, channel: CurveChannel, stored: [Edits.Point]) {
         self.editor = editor
@@ -321,9 +321,12 @@ private struct PointCurve: View {
             .background(.black.opacity(0.35), in: .rect(cornerRadius: 6))
             .holdsPanel(isMoving)
             .onDisappear { endNudging() }
-            .focusable()
-            .focused($isFocused)
-            .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow, .delete, .deleteForward], phases: [.down, .repeat], action: press)
+            .overlay { RoundedRectangle(cornerRadius: 6).stroke(Color.accentColor, lineWidth: hasKeys ? 1.5 : 0) }
+            .background { ArrowKeys(isOn: $hasKeys, deletes: true) { _ = press($0, large: $1) } }
+            .focusable(interactions: .edit)
+            .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow, .delete, .deleteForward], phases: [.down, .repeat]) {
+                press($0.key, large: $0.modifiers.contains(.shift))
+            }
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Tone Curve")
             .accessibilityIdentifier("curve")
@@ -366,7 +369,7 @@ private struct PointCurve: View {
     }
 
     private func grab(_ at: CGPoint, _ size: CGSize) {
-        isFocused = true
+        hasKeys = true
         let place = Position(x: at.x / size.width, y: 1 - at.y / size.height)
         var now = points
         if let near = now.nearest(place, within: Design.row / 2 / size.width) {
@@ -430,10 +433,10 @@ private struct PointCurve: View {
         self.selected = nil
     }
 
-    private func press(_ key: KeyPress) -> KeyPress.Result {
+    private func press(_ key: KeyEquivalent, large: Bool) -> KeyPress.Result {
         guard let selected, points.points.indices.contains(selected) else { return .ignored }
-        let step = (key.modifiers.contains(.shift) ? 10.0 : 1) / 255
-        switch key.key {
+        let step = (large ? 10.0 : 1) / 255
+        switch key {
         case .leftArrow: nudge(selected, -step, 0)
         case .rightArrow: nudge(selected, step, 0)
         case .upArrow: nudge(selected, 0, step)

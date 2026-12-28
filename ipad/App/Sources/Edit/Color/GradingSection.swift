@@ -108,7 +108,7 @@ struct ColorWheel: View {
     @State private var start: (point: CGPoint, onRim: Bool)?
     /// Ends a run of key presses.
     @State private var nudging: Task<Void, Never>?
-    @FocusState private var isFocused: Bool
+    @State private var hasKeys = false
 
     private var shown: (hue: Double, saturation: Double) { dragged ?? (hue, saturation) }
 
@@ -139,10 +139,15 @@ struct ColorWheel: View {
         }
         .aspectRatio(1, contentMode: .fit)
         .holdsPanel(start != nil)
+        .onChange(of: [hue, saturation]) { arrived() }
         .onDisappear { endNudging() }
-        .focusable()
-        .focused($isFocused)
-        .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow], phases: [.down, .repeat], action: press)
+        .overlay { Circle().stroke(Color.accentColor, lineWidth: hasKeys ? 2 : 0).padding(-4) }
+        .background { ArrowKeys(isOn: $hasKeys) { press($0, large: $1) } }
+        .focusable(interactions: .edit)
+        .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow], phases: [.down, .repeat]) {
+            press($0.key, large: $0.modifiers.contains(.shift))
+            return .handled
+        }
         .accessibilityElement()
         .accessibilityLabel(Text(title))
         .accessibilityValue(Text("Hue \(Int(shown.hue)) degrees, saturation \(Int(shown.saturation)) percent"))
@@ -161,7 +166,6 @@ struct ColorWheel: View {
             let from = hypot(down.x - radius, down.y - radius)
             let now = shown
             start = (point: point(now.hue, now.saturation, radius), onRim: from > radius * 0.88 && now.saturation > 0 && now.saturation < 80)
-            isFocused = true
             onDrag(true)
         } onMoved: { touch, way in
             guard let start else { return }
@@ -174,6 +178,7 @@ struct ColorWheel: View {
             start = nil
             onDrag(false)
             settle()
+            hasKeys = true
         }
     }
 
@@ -204,21 +209,29 @@ struct ColorWheel: View {
         settle()
     }
 
+    /// Keeps the handle still until the engine's values arrive; for a second, in case the engine made them others.
     private func settle() {
+        guard !arrived() else { return }
         Task {
-            try? await Task.sleep(for: .milliseconds(200))
+            try? await Task.sleep(for: .seconds(1))
             if start == nil, nudging == nil { dragged = nil }
         }
     }
 
-    private func press(_ key: KeyPress) -> KeyPress.Result {
-        let step = key.modifiers.contains(.shift) ? 10.0 : 1
-        switch key.key {
+    @discardableResult
+    private func arrived() -> Bool {
+        guard start == nil, nudging == nil, let dragged, abs(dragged.hue - hue) < 0.5, abs(dragged.saturation - saturation) < 0.5 else { return false }
+        self.dragged = nil
+        return true
+    }
+
+    private func press(_ key: KeyEquivalent, large: Bool) {
+        let step = large ? 10.0 : 1
+        switch key {
         case .leftArrow: change(shown.hue + step, shown.saturation)
         case .rightArrow: change(shown.hue - step, shown.saturation)
         case .upArrow: change(shown.hue, shown.saturation + step)
         default: change(shown.hue, shown.saturation - step)
         }
-        return .handled
     }
 }

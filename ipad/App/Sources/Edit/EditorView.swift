@@ -35,7 +35,7 @@ struct EditorView: View {
                     FilmstripView(editor: editor)
                 }
                 ToolPanel(editor: editor)
-                    .frame(width: wide ? 340 : nil, height: wide ? nil : window.size.height * 0.42)
+                    .frame(width: wide ? 340 : nil, height: wide ? nil : window.size.height * 0.46)
                 ToolRail(editor: editor, vertical: wide)
             }
         }
@@ -48,10 +48,16 @@ struct EditorView: View {
         .toolbarColorScheme(.dark, for: .navigationBar)
         .task(id: photo) { editor.show(photo) }
         .onChange(of: look) { editor.invalidate() }
-        .onKeyPress(.leftArrow) { editor.step(-1); return .handled }
-        .onKeyPress(.rightArrow) { editor.step(1); return .handled }
+        .onKeyPress(.leftArrow) { step(-1) }
+        .onKeyPress(.rightArrow) { step(1) }
         .onKeyPress("y") { editor.compare = editor.compare == .sideBySide ? .off : .sideBySide; return .handled }
         .onKeyPress("j") { editor.showClipping(!editor.adjust.showsClipping); return .handled }
+    }
+
+    private func step(_ by: Int) -> KeyPress.Result {
+        guard !ArrowKeys.areTaken else { return .ignored }
+        editor.step(by)
+        return .handled
     }
 
     /// The unedited photo beside the edited one, or above it where the space is tall.

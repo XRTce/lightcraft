@@ -120,8 +120,12 @@ final class LibraryModel {
     /// Between ``beginDrag()`` and ``endDrag()``; ``isDragging`` lasts until the engine has taken in the end.
     private var isHeld = false
     /// Not yet sent. A slider that moves faster than the engine answers skips values instead of queueing them.
-    private var waiting: [String: Double] = [:]
-    private var sending: Task<Void, Never>?
+    /// Each drag has its own, so a value never slips into the drag before it.
+    private final class Values {
+        var waiting: [String: Double] = [:]
+        var sending: Task<Void, Never>?
+    }
+    private var values = Values()
 
     /// The grid and the sidebar were not brought up to date during the drag.
     private var libraryIsStale = false
@@ -138,10 +142,11 @@ final class LibraryModel {
         guard isHeld else { return Task {} }
         isHeld = false
         // (in line like any command, so a drag that follows at once begins after this one's end)
-        let previous = last, sending = sending, engine = engine
+        let previous = last, values = values, engine = engine
+        self.values = Values()
         let end = Task {
             await previous?.value
-            await sending?.value
+            await values.sending?.value
             await report { try await engine?.run(.endInteraction) }
         }
         last = end
@@ -157,16 +162,17 @@ final class LibraryModel {
 
     /// Move a develop slider.
     func set(_ control: String, to value: Double) {
-        waiting[control] = value
-        guard sending == nil else { return }
+        let values = values
+        values.waiting[control] = value
+        guard values.sending == nil else { return }
         let begun = last
-        sending = Task {
+        values.sending = Task {
             // (not before the drag it belongs to has begun, or the first value is an undo step of its own)
             await begun?.value
-            while let (id, value) = waiting.popFirst() {
+            while let (id, value) = values.waiting.popFirst() {
                 await report { try await engine?.setControl(id, to: value) }
             }
-            sending = nil
+            values.sending = nil
         }
     }
 
