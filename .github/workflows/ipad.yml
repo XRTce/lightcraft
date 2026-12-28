@@ -1,0 +1,62 @@
+name: iPad
+
+# The iPad app's gate (ipad/AGENTS.md). Upstream's own workflows cover the engine.
+on:
+  push:
+    branches: [ipad]
+    paths: [ipad/**, crates/**, .github/workflows/ipad.yml]
+  pull_request:
+    paths: [ipad/**, crates/**, .github/workflows/ipad.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ipad-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  bridge:
+    name: Bridge (Rust)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: ipad/bridge }
+      - run: ipad/scripts/board.py --check
+      - run: cargo fmt --check
+        working-directory: ipad/bridge
+      - run: cargo clippy --locked --all-targets -- -D warnings
+        working-directory: ipad/bridge
+      - run: cargo test --locked
+        working-directory: ipad/bridge
+
+  app:
+    name: App (simulator)
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: ipad/bridge }
+      - run: brew install xcodegen
+      - run: ipad/scripts/generate.sh sim
+      - run: ipad/scripts/test-app.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots
+          path: ipad/build/screenshots
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: xcresult
+          path: ipad/build/tests.xcresult

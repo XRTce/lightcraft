@@ -1,0 +1,74 @@
+# XcodeGen project. The .xcodeproj is generated and never committed: run ../scripts/generate.sh.
+name: LightCraftPad
+options:
+  bundleIdPrefix: io.github.xrtce
+  deploymentTarget: { iOS: "26.0" }
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+    TARGETED_DEVICE_FAMILY: "2"
+    SUPPORTS_MACCATALYST: NO
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: NO
+targets:
+  # The generated bindings get a module of their own, so their isolation rules are not the app's.
+  LightCraftBridge:
+    type: library.static
+    platform: iOS
+    sources: [../build/Generated]
+    settings:
+      base:
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+        SWIFT_VERSION: "5.0"
+    dependencies:
+      - framework: ../build/LightCraftBridgeFFI.xcframework
+        embed: false
+  LightCraftPad:
+    type: application
+    platform: iOS
+    sources: [Sources]
+    dependencies:
+      - target: LightCraftBridge
+      - framework: ../build/LightCraftBridgeFFI.xcframework
+        embed: false
+      # What the Rust static library calls.
+      - sdk: Metal.framework
+      - sdk: QuartzCore.framework
+      - sdk: Security.framework
+      - sdk: SystemConfiguration.framework
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: LightCraft
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ITSAppUsesNonExemptEncryption: false
+        LSRequiresIPhoneOS: true
+        UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: true }
+        UILaunchScreen: {}
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+  LightCraftPadTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies: [{ target: LightCraftPad }]
+    settings: { base: { GENERATE_INFOPLIST_FILE: YES } }
+  LightCraftPadUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies: [{ target: LightCraftPad }]
+    settings: { base: { GENERATE_INFOPLIST_FILE: YES } }
+schemes:
+  LightCraftPad:
+    build: { targets: { LightCraftPad: all } }
+    run: { config: Debug }
+    test:
+      targets: [LightCraftPadTests, LightCraftPadUITests]
+      commandLineArguments: { "-demo": true }
