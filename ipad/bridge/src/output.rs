@@ -1,5 +1,6 @@
 //! Print pages, contact sheets and slides without holding the engine while they render.
 
+use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -41,7 +42,9 @@ pub fn name_example(template: String, name: Option<String>, captured: Option<Str
         photo.file_name = name;
         photo.captured = captured;
     }
-    import::file_name(&template, &photo, number as usize, "")
+    let extension = Path::new(&photo.file_name).extension().map(|e| format!(".{}", e.to_string_lossy()));
+    let name = import::file_name(&template, &photo, number as usize, "");
+    extension.and_then(|e| name.strip_suffix(e.as_str())).unwrap_or(&name).to_owned()
 }
 
 #[uniffi::export]

@@ -474,8 +474,8 @@ fn an_export_can_be_larger_than_its_photo_and_wider_than_srgb() {
     let larger = json!({"format": "tiff", "bitDepth": 16, "colorSpace": "proPhoto", "percent": 150, "dontEnlarge": false}).to_string();
     let summary = core.export_photos(first, larger, folder).unwrap();
     let bytes = std::fs::read(&summary.files[0]).unwrap();
-    let info = lightcraft_codecs::decode(&bytes).unwrap();
-    assert!(info.width > before.0 as usize && info.height > before.1 as usize);
+    let info = lightcraft_codecs::decode(&bytes, Default::default()).unwrap();
+    assert!(info.width > before.0 && info.height > before.1);
     assert!(bytes.windows(8).any(|w| w == b"ProPhoto" || w == b"P\0r\0o\0P\0"), "the profile is in the file");
 }
 
