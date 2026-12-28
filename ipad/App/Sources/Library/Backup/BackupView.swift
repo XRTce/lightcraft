@@ -23,6 +23,11 @@ struct BackupView: View {
             } footer: {
                 Text("The library you have now is kept in the Files app under another name.")
             }
+            Section {
+                NavigationLink("Import a Lightroom Catalog") { CatalogImportView() }.accessibilityIdentifier("backup-catalog")
+            } footer: {
+                Text("Brings photos, albums, ratings, keywords and most edits over from Adobe Lightroom Classic.")
+            }
         }
         .disabled(backup.isRunning && backup.task == nil)
         .navigationTitle("Library Backup")
@@ -30,16 +35,7 @@ struct BackupView: View {
             guard case .success(let folder) = picked else { return }
             Task { if restoring { await backup.look(in: folder) } else { await backup.backUp(to: folder) } }
         }
-        .confirmationDialog("Restore This Backup?", isPresented: Binding { backup.found != nil } set: { if !$0 { backup.found = nil } }, titleVisibility: .visible, presenting: backup.found) { found in
-            Button("Replace Library", role: .destructive) { Task { await backup.restore(found) } }
-        } message: { found in
-            Text("\(Int(found.info.photos)) photos, \(size(found.info.bytes)), backed up on \(Date(timeIntervalSince1970: Double(found.info.created)).formatted(date: .long, time: .shortened)). It takes the place of the library you have now.")
-        }
-        .alert("Library Backup", isPresented: Binding { backup.outcome != nil } set: { if !$0 { backup.outcome = nil } }) {
-            Button("OK") {}
-        } message: {
-            Text(backup.outcome ?? "")
-        }
+        .asksBeforeRestoring(backup)
         .onChange(of: backup.isRunning, initial: true) { _, running in UIApplication.shared.isIdleTimerDisabled = running }
     }
 
@@ -58,11 +54,25 @@ struct BackupView: View {
         restoring = toRestore
         picking = true
     }
-
-    private func size(_ bytes: UInt64) -> String { Int64(clamping: bytes).formatted(.byteCount(style: .file)) }
 }
 
-private struct BackupProgress: View {
+extension View {
+    /// Asks before a backup that was found takes the library's place, and says what a backup or restore did.
+    func asksBeforeRestoring(_ backup: BackupModel, seen: @escaping () -> Void = {}) -> some View {
+        confirmationDialog("Restore This Backup?", isPresented: Binding { backup.found != nil } set: { if !$0 { backup.found = nil } }, titleVisibility: .visible, presenting: backup.found) { found in
+            Button("Replace Library", role: .destructive) { Task { await backup.restore(found) } }
+        } message: { found in
+            Text("\(Int(found.info.photos)) photos, \(Int64(clamping: found.info.bytes).formatted(.byteCount(style: .file))), backed up on \(Date(timeIntervalSince1970: Double(found.info.created)).formatted(date: .long, time: .shortened)). It takes the place of the library you have now.")
+        }
+        .alert("Library Backup", isPresented: Binding { backup.outcome != nil } set: { if !$0 { backup.outcome = nil } }) {
+            Button("OK", action: seen)
+        } message: {
+            Text(backup.outcome ?? "")
+        }
+    }
+}
+
+struct BackupProgress: View {
     let task: LightCraftBridge.BackgroundTask
     @Environment(BackupModel.self) private var backup
 

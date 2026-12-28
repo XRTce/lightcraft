@@ -23,7 +23,7 @@ struct StorageView: View {
             if !storage.offline.isEmpty { missing }
         }
         .navigationTitle("Photos on Drives")
-        .task(id: storage.photos.count + library.tasks.count) { previews = await library.ask(.smartPreviews) }
+        .task(id: storage.photos.count + library.tasks.count) { previews = try? await library.engine?.ask(.smartPreviews) }
         .refreshable {
             if await storage.openFolders() { library.redrawAll() }
             await storage.refresh()
@@ -74,28 +74,31 @@ struct StorageView: View {
         } header: {
             Text("Folders on Drives")
         } footer: {
-            Text("The originals stay where they are and take no space on this iPad. LightCraft only reads them. Photos with a smart preview can be edited while the drive is away.")
+            Text("The originals stay where they are and take no space on this iPad. LightCraft does not change them. Photos with a smart preview can be edited while the drive is away.")
         }
     }
 
-    private var previewSection: some View {
-        Section("Smart Previews") {
-            if let previews {
-                LabeledContent("On This iPad", value: "\(previews.count) (\(previews.bytes.formatted(.byteCount(style: .file))))")
-            }
-            if !withoutPreview.isEmpty {
-                Button("Make for \(withoutPreview.count) Connected Photos") { library.run(.makeSmartPreviews(of: withoutPreview)) }
-                    .disabled(library.tasks.contains { $0.kind == "smartPreviews" })
-            }
-            if let task = library.tasks.first(where: { $0.kind == "smartPreviews" }) {
-                ProgressView(value: task.total > 0 ? Double(min(task.done, task.total)) / Double(task.total) : nil) { Text("Making smart previews…") }
-            }
-            let made = storage.photos.values.filter { $0.smartPreview && !$0.offline }.map(\.id)
-            if !made.isEmpty {
-                Button("Delete Those of Connected Photos", role: .destructive) {
-                    Task {
-                        await library.run(.deleteSmartPreviews(of: made)).value
-                        await storage.refresh()
+    @ViewBuilder private var previewSection: some View {
+        // (nothing to say without a library on disk)
+        if previews != nil || !storage.photos.isEmpty {
+            Section("Smart Previews") {
+                if let previews {
+                    LabeledContent("On This iPad", value: "\(previews.count) (\(previews.bytes.formatted(.byteCount(style: .file))))")
+                }
+                if !withoutPreview.isEmpty {
+                    Button("Make for \(withoutPreview.count) Connected Photos") { library.run(.makeSmartPreviews(of: withoutPreview)) }
+                        .disabled(library.tasks.contains { $0.kind == "smartPreviews" })
+                }
+                if let task = library.tasks.first(where: { $0.kind == "smartPreviews" }) {
+                    ProgressView(value: task.total > 0 ? Double(min(task.done, task.total)) / Double(task.total) : nil) { Text("Making smart previews…") }
+                }
+                let made = storage.photos.values.filter { $0.smartPreview && !$0.offline }.map(\.id)
+                if !made.isEmpty {
+                    Button("Delete Those of Connected Photos", role: .destructive) {
+                        Task {
+                            await library.run(.deleteSmartPreviews(of: made)).value
+                            await storage.refresh()
+                        }
                     }
                 }
             }
@@ -118,22 +121,6 @@ struct StorageView: View {
     private func pick(toFind: Bool) {
         finding = toFind
         picking = true
-    }
-}
-
-/// On a grid cell: the original is out of reach. Empty when it is there.
-struct OfflineBadge: View {
-    let photo: UInt64
-    @Environment(StorageModel.self) private var storage
-
-    var body: some View {
-        if let state = storage.photos[photo], state.offline {
-            Image(systemName: state.smartPreview ? "externaldrive.badge.xmark" : "externaldrive.trianglebadge.exclamationmark")
-                .font(.caption)
-                .padding(5)
-                .background(.thinMaterial, in: .circle)
-                .accessibilityLabel(state.smartPreview ? "Original not connected, can be edited" : "Original not connected")
-        }
     }
 }
 

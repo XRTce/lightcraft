@@ -250,7 +250,7 @@ struct PersonView: View {
 }
 
 /// A name, typed or one the library knows.
-private struct NamePicker: View {
+struct NamePicker: View {
     let title: LocalizedStringKey
     let suggested: String?
     let done: (String) -> Void

@@ -8,6 +8,8 @@ final class PhotoCell: UICollectionViewCell {
         var version: Int
         var isStacked = false
         var isMissing = false
+        /// Missing, but its smart preview is here: it can be edited.
+        var hasStandIn = false
         /// Taps choose photos instead of opening them.
         var isSelecting = false
     }
@@ -131,7 +133,7 @@ final class PhotoCell: UICollectionViewCell {
         if photo.edited { parts.append(String(localized: "Edited")) }
         if photo.video { parts.append(String(localized: "Video")) }
         if contents.isStacked { parts.append(String(localized: "In a stack")) }
-        if contents.isMissing { parts.append(String(localized: "Original not found")) }
+        if contents.isMissing { parts.append(contents.hasStandIn ? String(localized: "Original not connected, can be edited") : String(localized: "Original not found")) }
         accessibilityValue = parts.joined(separator: ", ")
         accessibilityCustomActions = contents.isStacked
             ? [UIAccessibilityCustomAction(name: String(localized: "Expand or collapse the stack")) { [weak self] _ in self?.toggleStack(); return true }] : nil
@@ -173,7 +175,7 @@ private final class MarksLabel: UILabel {
         if let label = photo.label { symbols.append(("circle.fill", UIColor.label(label))) }
         if photo.edited { symbols.append(("slider.horizontal.3", .white)) }
         if photo.video { symbols.append(("video.fill", .white)) }
-        if contents.isMissing { symbols.append(("questionmark.folder.fill", .systemYellow)) }
+        if contents.isMissing { symbols.append(contents.hasStandIn ? ("externaldrive.badge.xmark", .white) : ("questionmark.folder.fill", .systemYellow)) }
         isHidden = symbols.isEmpty
         guard !symbols.isEmpty else { return }
         let key = symbols.map(\.0).joined() + (photo.label ?? "")

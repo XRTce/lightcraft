@@ -586,3 +586,42 @@ fn a_file_that_is_no_catalog_is_refused_and_changes_nothing() {
     assert!(core.tasks().is_empty());
     assert_eq!(core.grid().len(), 1);
 }
+
+/// A catalog as another app keeps it: an SQLite file with two photos, of which one is where it says, and an album.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_catalog_brings_ratings_and_albums_and_names_what_it_cannot_find() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(dir.path().join("Photos")).unwrap();
+    let from = card(&dir.path().join("Photos"), 1).remove(0);
+    let name = from.file_name().unwrap().to_string_lossy();
+    let catalog = dir.path().join("Trip.lrcat");
+    let sql = format!(
+        "create table AgLibraryRootFolder (id_local INTEGER PRIMARY KEY, absolutePath, name, relativePathFromCatalog);
+         insert into AgLibraryRootFolder values (1, '{root}/', 'Photos', '');
+         create table AgLibraryFolder (id_local INTEGER PRIMARY KEY, rootFolder, pathFromRoot);
+         insert into AgLibraryFolder values (1, 1, 'Photos/');
+         create table AgLibraryFile (id_local INTEGER PRIMARY KEY, folder, idx_filename);
+         insert into AgLibraryFile values (1, 1, '{name}'), (2, 1, 'gone.jpg');
+         create table Adobe_images (id_local INTEGER PRIMARY KEY, id_global, rootFile, fileFormat, fileWidth, fileHeight, rating, pick, captureTime);
+         insert into Adobe_images values (1, 'image-1', 1, 'JPG', 20, 10, 4, 1, '2026-02-03T04:05:06'), (2, 'image-2', 2, 'JPG', 20, 10, 2, 0, '2026-02-03T04:05:07');
+         create table AgLibraryCollection (id_local INTEGER PRIMARY KEY, creationId, name, parent, systemOnly);
+         insert into AgLibraryCollection values (1, 'com.adobe.ag.library.collection', 'Keepers', null, 0);
+         create table AgLibraryCollectionImage (id_local INTEGER PRIMARY KEY, collection, image);
+         insert into AgLibraryCollectionImage values (1, 1, 1);
+         create table Adobe_variablesTable (id_local INTEGER PRIMARY KEY, id_global, name, type, value);
+         insert into Adobe_variablesTable values (1, 'v', 'Adobe_storeProviderID', null, '968AF29B-EEE2-481E-8AF9-55DD82965F49');",
+        root = text(dir.path())
+    );
+    assert!(std::process::Command::new("sqlite3").arg(&catalog).arg(sql).status().unwrap().success());
+
+    let core = open(&dir.path().join("library"));
+    let done = core.import_catalog(text(&catalog), false).unwrap();
+    assert_eq!((done.photos, done.albums, done.cancelled), (2, 1, false), "{done:?}");
+    assert_eq!(done.missing.len(), 1, "{done:?}");
+    let mut ratings: Vec<_> = core.grid().iter().map(|p| p.rating).collect();
+    ratings.sort_unstable();
+    assert_eq!(ratings, [2, 4]);
+    let again = core.import_catalog(text(&catalog), false).unwrap();
+    assert_eq!((again.added, core.grid().len()), (0, 2), "{again:?}");
+}

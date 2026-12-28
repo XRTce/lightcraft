@@ -32,7 +32,12 @@ nonisolated final class Engine: Sendable {
     /// The person's library, visible in Files. `nil` with `-demo` (UI tests, previews): a generated library in memory,
     /// which photos cannot be copied into.
     static var libraryFolder: URL? {
-        ProcessInfo.processInfo.arguments.contains("-demo") ? nil : URL.documentsDirectory.appending(path: "LightCraft Library")
+        let arguments = ProcessInfo.processInfo.arguments
+        #if DEBUG
+        // (UI tests open a library of their own)
+        if let at = arguments.firstIndex(of: "-library"), arguments.indices.contains(at + 1) { return URL(filePath: arguments[at + 1]) }
+        #endif
+        return arguments.contains("-demo") ? nil : URL.documentsDirectory.appending(path: "LightCraft Library")
     }
 
     /// Where the engine keeps settings and downloaded models: its default is beside Documents, where iPadOS lets no app write.
@@ -257,6 +262,28 @@ nonisolated final class Engine: Sendable {
                 done.resume(with: Result { try core.facePicture(photo: photo, face: face, edge: UInt32(edge)).cgImage() })
             }
         }
+    }
+
+    /// The faces and pets marked in a photo, and the picture their boxes lie on.
+    func faces(in photo: UInt64) async throws -> [FaceBox] {
+        try await on(commands) { [core] in core.faces(photo: photo) }
+    }
+
+    func facePhoto(_ photo: UInt64, longEdge: Int) async throws -> CGImage {
+        try await on(output) { [core] in try core.facePhoto(photo: photo, longEdge: UInt32(longEdge)).cgImage() }
+    }
+
+    func trackLines() async throws -> [TrackLine] {
+        try await on(commands) { [core] in core.trackLines() }
+    }
+
+    func keywordMarks() async throws -> KeywordMarks {
+        try await on(commands) { [core] in core.keywordMarks() }
+    }
+
+    /// Returns when the last photo of the other app's catalog is in the library. Cancel it through its task.
+    func importCatalog(_ file: URL, replacingEdits: Bool) async throws -> CatalogSummary {
+        try await on(imports) { [core] in try core.importCatalog(path: file.path(percentEncoded: false), replaceEdits: replacingEdits) }
     }
 
     /// Photos whose originals are on drives, or missing.

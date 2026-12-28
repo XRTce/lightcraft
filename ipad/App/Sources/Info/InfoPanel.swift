@@ -21,6 +21,7 @@ struct InfoPanel: View {
                     InfoHeader(info: info, ids: ids)
                     InfoTexts(info: info, ids: ids)
                     PanelSection(String(localized: "Keywords"), id: "info.keywords", isOpen: true) { KeywordEditor(info: info, ids: ids) }
+                    if ids.count == 1, let photo = ids.first { FacesSection(photo: photo) }
                     PlaceSection(info: info, ids: ids)
                     CameraSection(info: info, ids: ids)
                 }
@@ -83,6 +84,15 @@ private struct InfoMenu: View {
     @State private var naming = false
     @State private var name = ""
     @State private var showsAll = false
+    @State private var showsKeywords = false
+    @State private var reading = false
+    @State private var outcome: String?
+
+    private nonisolated struct Files: Decodable, Sendable {
+        nonisolated struct Failure: Decodable, Sendable { let error: String }
+        let failed: [Failure]
+        let written: [String]?
+    }
 
     var body: some View {
         Menu {
@@ -101,7 +111,15 @@ private struct InfoMenu: View {
                 Button("Copy Information", systemImage: "doc.on.doc") { library.run(.copyInfo) }
                 Button("Paste Information", systemImage: "doc.on.clipboard") { library.run(.pasteInfo(to: ids)) }
             }
-            if ids.count == 1 { Button("All Metadata…", systemImage: "list.bullet.rectangle") { showsAll = true } }
+            Section {
+                Button("Manage Keywords…", systemImage: "tag") { showsKeywords = true }.accessibilityIdentifier("info-keywords")
+                if ids.count == 1 { Button("All Metadata…", systemImage: "list.bullet.rectangle") { showsAll = true } }
+            }
+            // (files that other apps read, too: Finder, the desktop app, other editors)
+            Section("XMP Files beside the Originals") {
+                Button("Save to Files", systemImage: "square.and.arrow.down") { Task { await exchange(.saveInfoToFiles(of: ids)) } }
+                Button("Read from Files…", systemImage: "arrow.up.doc") { reading = true }
+            }
         } label: {
             Image(systemName: "ellipsis.circle").font(.title3).frame(width: Design.row, height: Design.row).contentShape(.rect)
         }
@@ -119,7 +137,24 @@ private struct InfoMenu: View {
         } message: {
             Text("Keeps the creator, copyright and place of the active photo, to use on others. A preset of the same name is replaced.")
         }
+        .sheet(isPresented: $showsKeywords) { KeywordManagerSheet() }
+        .confirmationDialog("Read Metadata from Files?", isPresented: $reading, titleVisibility: .visible) {
+            Button("Read") { Task { await exchange(.readInfoFromFiles(of: ids)) } }
+        } message: {
+            Text("Information, ratings and edits in the files replace those here. You can undo it.")
+        }
+        .alert("XMP Files", isPresented: Binding { outcome != nil } set: { if !$0 { outcome = nil } }) { Button("OK") {} } message: { Text(outcome ?? "") }
         .sheet(isPresented: $showsAll) { if let id = ids.first { AllMetadataView(photo: id) } }
+    }
+
+    private func exchange(_ call: Call) async {
+        guard let done = await library.ask(call, as: Files.self) else { return }
+        guard !done.failed.isEmpty else {
+            outcome = done.written.map { String(localized: "\($0.count) XMP files were saved.") } ?? String(localized: "The files were read.")
+            return
+        }
+        let reasons = Set(done.failed.map(\.error)).sorted().prefix(3).joined(separator: "\n")
+        library.failure = String(localized: "\(done.failed.count) of \(ids.count) photos were left out:\n\(reasons)")
     }
 
     private func change(_ call: Call) {

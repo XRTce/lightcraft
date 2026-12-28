@@ -10,6 +10,7 @@ struct LibraryView: View {
     @State private var isSelecting = false
     @State private var stacked: Set<UInt64> = []
     @State private var missing: Set<UInt64> = []
+    @Environment(StorageModel.self) private var storage
     @State private var search = ""
     @State private var isSearching = false
     @State private var isFiltering = false
@@ -44,7 +45,7 @@ struct LibraryView: View {
                 Text("Their edits are lost. The files stay in Files.")
             }
             .background { if usesKeys { keys } }
-            .task(id: MarksChange(library)) { await readMarks() }
+            .task(id: MarksChange(library, storage)) { await readMarks() }
             // Commands work on every selected photo, so the person always sees which these are.
             .onChange(of: library.state.selection.ids.count > 1, initial: true) { _, several in if several { isSelecting = true } }
     }
@@ -67,7 +68,7 @@ struct LibraryView: View {
         let (all, each) = (library.version, library.versions)
         return PhotoGrid.Contents(
             engine: library.engine, photos: library.photos, groups: library.groups, selection: library.state.selection, source: PhotoSource(library.state),
-            version: { all + each[$0, default: 0] }, stacked: stacked, missing: missing, orderedAlbum: library.ordinaryAlbum, style: style, size: size,
+            version: { all + each[$0, default: 0] }, stacked: stacked, missing: missing, standIns: storage.standIns, orderedAlbum: library.ordinaryAlbum, style: style, size: size,
             isSelecting: isSelecting)
     }
 
@@ -98,10 +99,10 @@ struct LibraryView: View {
 
     /// Which photos are in stacks or have lost their file: asked again when an undo step or another view may have changed it.
     private struct MarksChange: Equatable {
-        var count: Int, undo: String?, source: String, isOpen: Bool
+        var count: Int, undo: String?, source: String, isOpen: Bool, offline: Int
 
-        init(_ library: LibraryModel) {
-            (count, undo) = (library.photos.count, library.history.undo)
+        init(_ library: LibraryModel, _ storage: StorageModel) {
+            (count, undo, offline) = (library.photos.count, library.history.undo, storage.offline.count)
             (source, isOpen) = (library.state.sourceLabel, library.engine != nil)
         }
     }

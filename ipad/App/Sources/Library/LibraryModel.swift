@@ -27,7 +27,7 @@ final class LibraryModel {
     /// Slows background work down when the battery is low or the iPad is hot.
     var limitPace: (Pace) -> Pace = { $0 }
 
-    private let folder: URL?
+    let folder: URL?
 
     init(folder: URL? = Engine.libraryFolder) { self.folder = folder }
 

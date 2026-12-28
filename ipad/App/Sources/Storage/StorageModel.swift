@@ -21,6 +21,8 @@ final class StorageModel {
     private(set) var folders: [Folder]
     /// Every photo that depends on a drive or is missing.
     private(set) var photos: [UInt64: DrivePhoto] = [:]
+    /// Out of reach, but with a smart preview here.
+    private(set) var standIns: Set<UInt64> = []
     private(set) var isAdding = false
     /// What adding or finding did, until the person has seen it.
     var outcome: String?
@@ -116,6 +118,7 @@ final class StorageModel {
         known = library.photos.count
         await library.report {
             photos = Dictionary(try await engine.drivePhotos().map { ($0.id, $0) }) { $1 }
+            standIns = Set(photos.values.filter { $0.offline && $0.smartPreview }.map(\.id))
         }
         checking = false
     }

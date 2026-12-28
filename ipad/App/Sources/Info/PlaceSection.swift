@@ -10,6 +10,7 @@ struct PlaceSection: View {
     @State private var picking = false
     @State private var asksToDownload = false
     @State private var filling = false
+    @State private var saving = false
 
     var body: some View {
         PanelSection(String(localized: "Place"), id: "info.place", isOpen: true) {
@@ -29,15 +30,23 @@ struct PlaceSection: View {
                     Button(info.placed == 0 ? "Choose Place…" : "Change Place…", systemImage: "mappin.and.ellipse") { picking = true }
                         .accessibilityIdentifier("info-place")
                     Spacer()
-                    if info.placed > 0 {
-                        Menu {
-                            Button("Fill In Place Names", systemImage: "text.badge.plus") { Task { await fill() } }
-                            Button("Remove Place", systemImage: "trash", role: .destructive) { library.run(.removePlace(of: ids)) }
-                        } label: {
-                            Image(systemName: "ellipsis").frame(width: Design.row, height: Design.row).contentShape(.rect)
+                    Menu {
+                        if info.placed > 0 { Button("Fill In Place Names", systemImage: "text.badge.plus") { Task { await fill() } } }
+                        Section {
+                            if let place = info.places.first {
+                                Button("Copy Coordinates", systemImage: "doc.on.doc") { UIPasteboard.general.string = Coordinates.text(place.coordinate) }
+                            }
+                            Button("Paste Coordinates", systemImage: "doc.on.clipboard") { Task { await paste() } }
                         }
-                        .accessibilityLabel("More for Place")
+                        if info.placed > 0 {
+                            Button("Save This Place…", systemImage: "mappin.square") { saving = true }
+                            Button("Remove Place", systemImage: "trash", role: .destructive) { library.run(.removePlace(of: ids)) }
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis").frame(width: Design.row, height: Design.row).contentShape(.rect)
                     }
+                    .accessibilityLabel("More for Place")
+                    .accessibilityIdentifier("place-more")
                 }
                 .font(.subheadline)
                 .frame(minHeight: Design.row)
@@ -48,6 +57,9 @@ struct PlaceSection: View {
             }
         }
         .sheet(isPresented: $picking) { PlacePicker(start: info.places.first?.coordinate, ids: ids) }
+        .sheet(isPresented: $saving) {
+            if let place = info.places.first { SavedPlaceForm(place: SavedPlace(at: place.coordinate, name: info.texts.first { $0.id == "location" && !$0.mixed }?.value ?? "")) {} }
+        }
         .confirmationDialog("Download Place Names?", isPresented: $asksToDownload, titleVisibility: .visible) {
             Button("Download") { Task { await download() } }
         } message: {
@@ -57,6 +69,25 @@ struct PlaceSection: View {
 
     private nonisolated struct Status: Decodable, Sendable { let downloaded: Bool; let downloading: Bool; let lastError: String? }
     private nonisolated struct Filled: Decodable, Sendable { let looked: Int; let found: Int }
+
+    private nonisolated struct Found: Decodable, Sendable {
+        nonisolated struct Point: Decodable, Sendable { let lat: Double; let lon: Double }
+        let coordinates: Point?
+    }
+
+    /// Coordinates as maps and other apps write them.
+    private func paste() async {
+        guard let text = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else {
+            library.failure = String(localized: "There are no coordinates to paste.")
+            return
+        }
+        // (a text that is no coordinates is looked up as a town, which may need the list of towns: neither is a place to paste)
+        guard let point = try? await library.engine?.ask(.findPlace(String(text.prefix(200))), as: Found.self).coordinates else {
+            library.failure = String(localized: "“\(String(text.prefix(60)))” is not a pair of coordinates like 46.62, 8.04.")
+            return
+        }
+        library.run(.setPlace(latitude: point.lat, longitude: point.lon, of: ids))
+    }
 
     private func fill() async {
         guard let status = await library.ask(.placeNames, as: Status.self) else { return }
@@ -84,6 +115,11 @@ struct PlaceSection: View {
         if status?.downloaded == true { await fill() }
         else if library.failure == nil { library.failure = status?.lastError ?? String(localized: "The place names were not downloaded.") }
     }
+}
+
+nonisolated enum Coordinates {
+    /// Six decimals are a hand's width.
+    static func text(_ c: CLLocationCoordinate2D) -> String { String(format: "%.6f, %.6f", locale: Locale(identifier: "en_US_POSIX"), c.latitude, c.longitude) }
 }
 
 extension Place {

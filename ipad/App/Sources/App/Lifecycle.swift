@@ -33,10 +33,46 @@ private struct LifecycleModifier: ViewModifier {
                 default: break
                 }
             }
+            .onChange(of: model.failure) { Failure.show(model) }
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
                 Task { await model.report { try await model.engine?.freeMemory() } }
             }
     }
+}
+
+/// The one way an error reaches the person. An alert of the window that is in use, over whatever it shows: SwiftUI's
+/// alerts do not appear while the view that has them presents a sheet, and the error would be lost.
+private enum Failure {
+    static func show(_ model: LibraryModel) {
+        guard model.failure != nil, let host = front(), !(host is UIAlertController) else { return }
+        // (a sheet or menu on its way out takes the alert with it)
+        guard !host.isBeingDismissed, !host.isBeingPresented else {
+            Task {
+                try? await Task.sleep(for: .milliseconds(200))
+                show(model)
+            }
+            return
+        }
+        let shown = model.failure
+        let alert = UIAlertController(title: String(localized: "Something went wrong"), message: shown, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: String(localized: "OK"), style: .default) { _ in
+            // (what failed meanwhile is shown next)
+            if model.failure == shown { model.failure = nil } else { Task { show(model) } }
+        })
+        host.present(alert, animated: true)
+    }
+
+    private static func front() -> UIViewController? {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.sorted { $0.activationState.order < $1.activationState.order }
+        let windows = scenes.compactMap(\.keyWindow) + scenes.flatMap(\.windows)
+        var top = windows.first?.rootViewController
+        while let next = top?.presentedViewController { top = next }
+        return top
+    }
+}
+
+private extension UIScene.ActivationState {
+    var order: Int { self == .foregroundActive ? 0 : self == .foregroundInactive ? 1 : 2 }
 }
 
 extension View {
@@ -49,7 +85,9 @@ extension View {
 struct LibraryUnavailableView: View {
     let error: any Error
     @Environment(LibraryModel.self) private var model
+    @Environment(BackupModel.self) private var backup
     @State private var confirming = false
+    @State private var picking = false
 
     private var inUse: Bool {
         if case .LibraryInUse = error as? CoreError { true } else { false }
@@ -59,12 +97,28 @@ struct LibraryUnavailableView: View {
         ContentUnavailableView {
             Label("The Library Can't Be Opened", systemImage: "externaldrive.badge.exclamationmark")
         } description: {
-            Text(text(of: error))
-            if !inUse { Text("Your photos and edits have not been changed.") }
+            if inUse {
+                Text(text(of: error))
+            } else {
+                Text("The file that lists your photos and edits can't be read. The photos themselves have not been changed.")
+                Text(text(of: error)).font(.caption).foregroundStyle(.tertiary).textSelection(.enabled)
+            }
         } actions: {
-            Button("Try Again") { model.start() }.buttonStyle(.borderedProminent)
-            if !inUse { Button("Start a New Library…") { confirming = true } }
+            if backup.isRunning {
+                if let task = backup.task { BackupProgress(task: task).frame(maxWidth: 420) } else { ProgressView() }
+            } else {
+                Button("Try Again") { model.start() }.buttonStyle(.borderedProminent).accessibilityIdentifier("library-retry")
+                if !inUse {
+                    Button("Restore from a Backup…") { picking = true }.accessibilityIdentifier("library-restore")
+                    Button("Start a New Library…") { confirming = true }.accessibilityIdentifier("library-new")
+                }
+            }
         }
+        .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { picked in
+            guard case .success(let folder) = picked else { return }
+            Task { await backup.look(in: folder) }
+        }
+        .asksBeforeRestoring(backup) { model.start() }
         .confirmationDialog("Start a New Library?", isPresented: $confirming, titleVisibility: .visible) {
             Button("Start a New Library") { Task { await model.startNewLibrary() } }
         } message: {
