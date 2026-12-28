@@ -84,18 +84,18 @@ nonisolated enum FilterText {
         for (id, title) in texts { if let text = filter[id].string { add(id, "\(title): \(text)") } }
         if let date = filter["date"].string { add("date", DateTimeline.title(date)) }
         switch (filter["dateFrom"].string, filter["dateTo"].string) {
-        case (let from?, let to?): add("dates", "\(from) – \(to)", ["dateFrom": .null, "dateTo": .null])
-        case (let from?, nil): add("dates", String(localized: "From \(from)"), ["dateFrom": .null])
-        case (nil, let to?): add("dates", String(localized: "Until \(to)"), ["dateTo": .null])
+        case (let from?, let to?): add("dates", "\(DateTimeline.title(from)) – \(DateTimeline.title(to))", ["dateFrom": .null, "dateTo": .null])
+        case (let from?, nil): add("dates", String(localized: "From \(DateTimeline.title(from))"), ["dateFrom": .null])
+        case (nil, let to?): add("dates", String(localized: "Until \(DateTimeline.title(to))"), ["dateTo": .null])
         case (nil, nil): break
         }
         if !filter["only"].array.isEmpty || filter["onlyNone"].bool == true { add("only", String(localized: "Chosen Photos"), ["only": [], "onlyNone": false]) }
         let rules = filter["ruleSet"]["rules"].array.count
-        if rules > 0 { add("ruleSet", String(localized: "\(rules) rules")) }
+        if rules > 0 { add("ruleSet", counted("^[\(rules) rule](inflect: true)")) }
         if let folder = filter["folder"].string { add("folder", URL(filePath: folder).lastPathComponent) }
         if let folder = filter["libraryFolder"].string { add("libraryFolder", URL(filePath: folder).lastPathComponent) }
         if let imported = filter["importedFrom"].string ?? filter["imported"].string {
-            add("imported", String(localized: "Imported \(imported.prefix(10))"), ["imported": .null, "importedFrom": .null])
+            add("imported", String(localized: "Imported \(DateTimeline.title(String(imported.prefix(10))))"), ["imported": .null, "importedFrom": .null])
         }
         return chips
     }

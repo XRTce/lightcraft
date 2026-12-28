@@ -32,8 +32,8 @@ final class FileWork {
             }
             let skipped = done - converted - failures.count
             var lines: [String] = []
-            if skipped > 0 { lines.append(String(localized: "\(skipped) photos were left as they are: they are no raw photos, or their DNG belongs to another photo.")) }
-            if !failures.isEmpty { lines.append(String(localized: "\(failures.count) photos could not be converted. \(failures[0])")) }
+            if skipped > 0 { lines.append(counted("Left as before: ^[\(skipped) photo](inflect: true). Only raw photos can be converted, and not when the DNG belongs to another photo.")) }
+            if !failures.isEmpty { lines.append(counted("Not converted: ^[\(failures.count) photo](inflect: true).") + " " + failures[0]) }
             lines += Set(warnings).sorted().prefix(3)
             if !lines.isEmpty { library.failure = lines.joined(separator: "\n") }
         }
@@ -51,8 +51,8 @@ final class FileWork {
                     if let first = failed.first {
                         let why = first["error"].string ?? ""
                         library.failure = save
-                            ? String(localized: "The metadata of \(failed.count) photos could not be saved. \(why)")
-                            : String(localized: "\(failed.count) photos have no metadata file that can be read. \(why)")
+                            ? counted("Metadata not saved: ^[\(failed.count) photo](inflect: true).") + " " + why
+                            : counted("Without a metadata file that can be read: ^[\(failed.count) photo](inflect: true).") + " " + why
                     }
                     return
                 }

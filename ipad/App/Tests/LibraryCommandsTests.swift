@@ -223,6 +223,19 @@ struct LibraryFilesTests {
         try await wait { library.folders.shortened.first?.label == "green" }
     }
 
+    @Test func aFolderTakenOutKeepsItsFilesAndComesBackWithUndo() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = root.appending(path: "Shoot", directoryHint: .isDirectory)
+        let (a, b) = (try photo("a.jpg", .red, in: folder), try photo("b.jpg", .blue, in: folder))
+        let library = try await open([a, b])
+        await library.run(.removeFolder(folder.path(percentEncoded: false).trimmingSuffix("/"))).value
+        try await wait { library.photos.isEmpty }
+        #expect(exists(a) && exists(b))
+        await library.run(.undo).value
+        try await wait { library.photos.count == 2 && !library.folders.isEmpty }
+        #expect(library.failure == nil)
+    }
+
     @Test func savingAFoldersMetadataWritesAFilePerPhoto() async throws {
         defer { try? FileManager.default.removeItem(at: root) }
         let folder = root.appending(path: "Shoot", directoryHint: .isDirectory)

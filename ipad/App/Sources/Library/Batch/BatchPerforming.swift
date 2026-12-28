@@ -42,22 +42,22 @@ nonisolated func leftOut(by call: Call, _ answer: JSON) -> String? {
     func count(_ key: String) -> Int { answer[key].double.map { Int($0) } ?? answer[key].array.count }
     switch call.id {
     case "develop.matchExposure" where count("skipped") > 0:
-        return String(localized: "\(count("skipped")) photos were not changed: they don't say how they were exposed.")
+        return counted("Not changed: ^[\(count("skipped")) photo](inflect: true) without exposure data.")
     case "develop.paste", "develop.sync", "develop.pastePrevious":
         var parts: [String] = []
-        if count("notMeasured") > 0 { parts.append(String(localized: "\(count("notMeasured")) film negatives could not be measured.")) }
+        if count("notMeasured") > 0 { parts.append(counted("Not measured: ^[\(count("notMeasured")) film negative](inflect: true).")) }
         if count("keptOwnProfile") > 0 {
-            parts.append(String(localized: "\(count("keptOwnProfile")) photos kept their own profile, because the copied one is made for another camera."))
+            parts.append(counted("Own profile kept: ^[\(count("keptOwnProfile")) photo](inflect: true). The copied profile is made for another camera."))
         }
         return parts.isEmpty ? nil : parts.joined(separator: "\n")
     case "album.addPhotos" where count("skipped") > 0:
-        return String(localized: "\(count("skipped")) photos are not in the library yet and were not added.")
+        return counted("Not added, because not in the library yet: ^[\(count("skipped")) photo](inflect: true).")
     case "folder.synchronize" where count("failed") > 0:
-        return String(localized: "\(count("failed")) files could not be read.")
+        return counted("Not read: ^[\(count("failed")) file](inflect: true).")
     case "folder.synchronize" where ["imported", "relinked", "removed", "read"].allSatisfy { count($0) == 0 }:
         return String(localized: "Nothing has changed in this folder.")
     case "photo.reload" where count("failed") > 0:
-        return String(localized: "\(count("failed")) files could not be read.")
+        return counted("Not read: ^[\(count("failed")) file](inflect: true).")
     default: return nil
     }
 }

@@ -70,14 +70,14 @@ struct DateTimeline: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(Self.title(bar.date))
-                        .accessibilityValue("\(bar.count) photos")
+                        .accessibilityValue(counted("^[\(bar.count) photo](inflect: true)"))
                         .accessibilityIdentifier("timeline-\(bar.date)")
                     }
                 }
             }
             .defaultScrollAnchor(.trailing)
             .scrollIndicators(.hidden)
-            if undated > 0 { Text("\(undated) photos have no date.").font(.footnote).foregroundStyle(.secondary) }
+            if undated > 0 { Text("Without a date: ^[\(undated) photo](inflect: true)").font(.footnote).foregroundStyle(.secondary) }
         }
         .buttonStyle(.borderless)
         .task(id: Shown(filter: library.state.filter, source: library.state.source, count: library.state.visibleCount)) { await read(date) }

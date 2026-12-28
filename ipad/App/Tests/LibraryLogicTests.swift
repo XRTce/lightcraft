@@ -24,6 +24,28 @@ struct FilterTests {
     }
 }
 
+struct DayTitleTests {
+    /// As the region writes them, and never a day off because of the time zone.
+    @Test func datesFollowTheRegion() throws {
+        let german = Locale(identifier: "en_DE"), american = Locale(identifier: "en_US")
+        for key in ["2026-05-11", "2026-05", "2026-05-02/2026-05-11"] {
+            let titles = try [german, american].map { try #require(DayTitle.text(key, locale: $0)) }
+            #expect(titles.allSatisfy { $0.contains("May") && $0.contains("2026") }, "\(titles)")
+            if key.count > 7 { #expect(titles.allSatisfy { $0.contains("11") } && titles[0] != titles[1], "\(titles)") }
+        }
+        #expect(DayTitle.text("2026") == "2026")
+        #expect(DayTitle.text("") == nil && DayTitle.text("2026-13-01") == nil)
+    }
+
+    @Test func groupsKeepTheEnginesWordsWithoutADate() throws {
+        let json = #"[{"key": "", "label": "Unknown Date", "start": 0, "count": 2}, {"key": "2026-05-11", "label": "x", "start": 2, "count": 1}]"#
+        let groups = try JSONDecoder().decode([PhotoGroup].self, from: Data(json.utf8))
+        #expect(groups[0].label == "Unknown Date")
+        #expect(groups[1].label == DayTitle.text("2026-05-11"))
+    }
+
+}
+
 struct RuleTests {
     @Test func rulesSurviveTheEditorUnchanged() {
         let json: JSON = [

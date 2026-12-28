@@ -68,7 +68,7 @@ struct RenameSheet: View {
                     if plans.isEmpty, failure == nil { Text("The files already have these names.").foregroundStyle(.secondary) }
                 }
             }
-            .navigationTitle("Rename \(photos.count) Photos")
+            .navigationTitle(Text("Rename ^[\(photos.count) Photo](inflect: true)"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel", role: .cancel) { dismiss() } }

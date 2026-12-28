@@ -31,7 +31,7 @@ struct QuickAdjustView: View {
         ScrollView {
             VStack(spacing: 0) {
                 HStack {
-                    Text("Adjust \(library.state.selection.ids.count) Photos").font(.headline)
+                    Text("Adjust ^[\(library.state.selection.ids.count) Photo](inflect: true)").font(.headline)
                     Spacer()
                     Button("Undo", systemImage: "arrow.uturn.backward") { library.run(.undo) }
                         .labelStyle(.iconOnly)

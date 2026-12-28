@@ -43,7 +43,7 @@ enum NewPhotosFolder {
             let look: Look = try await engine.ask(.scanWatchedFolder)
             guard let new = look.import, new != .null else { return }
             let done = try await engine.importPhotos(new)
-            if let first = done.failed.first { library.failure = String(localized: "\(done.failed.count) files in “New Photos” could not be added. \(first.reason)") }
+            if let first = done.failed.first { library.failure = counted("Not added from “New Photos”: ^[\(done.failed.count) file](inflect: true).") + " " + first.reason }
         }
     }
 }
