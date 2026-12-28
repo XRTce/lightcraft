@@ -244,7 +244,7 @@ private struct ImportReviewView: View {
                         Spacer()
                         TextField("New Album (optional)", text: $importer.albumName).frame(width: 220).padding(.horizontal, 12).textFieldStyle(.plain)
                         Spacer()
-                        Button(allChosen ? "Choose None" : "Choose All") { importer.choose(shown, !allChosen, all: true) }
+                        Button(allChosen ? "Choose None" : "Choose All") { importer.choose(shown, !allChosen, all: true) }.accessibilityIdentifier("import-choose-all")
                     }
                 }
             }
@@ -296,7 +296,11 @@ private struct ImportReviewView: View {
         return HStack {
             Text(title(day)).font(.headline)
             Spacer()
-            if !new.isEmpty { Button(all ? "Choose None" : "Choose Day") { importer.choose(new, !all) } }
+            if !new.isEmpty {
+                Button(all ? "Choose None" : "Choose Day") { importer.choose(new, !all) }
+                    // (each day has one, and there is one for all)
+                    .accessibilityLabel(all ? Text("Choose None, \(title(day))") : Text("Choose Day, \(title(day))"))
+            }
         }
         .padding(8)
         .background(.bar)
@@ -325,20 +329,25 @@ private struct ShotCell: View {
             Color(.secondarySystemBackground)
                 .aspectRatio(1, contentMode: .fit)
                 .overlay {
-                    if let image { Image(decorative: image, scale: 1).resizable().scaledToFit() } else { placeholder }
+                    Group { if let image { Image(decorative: image, scale: 1).resizable().scaledToFit() } else { placeholder } }
+                        .opacity(isDimmed ? 0.4 : 1)
                 }
                 .overlay(alignment: .bottomTrailing) {
                     Image(systemName: chosen ? "checkmark.circle.fill" : "circle")
                         .font(.title2).symbolRenderingMode(.palette).foregroundStyle(.white, chosen ? Color.accentColor : .white)
-                        .shadow(radius: 2).padding(6).opacity(shot.problem == nil ? 1 : 0)
+                        // (white on a white sky, or on the cell's own border)
+                        .background(.black.opacity(chosen ? 0 : 0.45), in: .circle).padding(6).opacity(shot.problem == nil ? 1 : 0)
                 }
                 .overlay(alignment: .topLeading) {
-                    if shot.isRawAndJPEG { Text("RAW+JPEG").font(.caption2.bold()).padding(4).background(.thinMaterial, in: .capsule).padding(4) }
+                    VStack(alignment: .leading, spacing: 4) {
+                        if shot.isRawAndJPEG { badge(Text("RAW+JPEG")) }
+                        if !shot.isNew, shot.problem == nil { badge(Text("Imported")) }
+                    }
+                    .padding(4)
                 }
                 .overlay(alignment: .bottomLeading) {
                     if shot.isVideo { Image(systemName: "video.fill").font(.caption).padding(6).background(.thinMaterial, in: .capsule).padding(4) }
                 }
-                .opacity(shot.isNew || chosen || shot.problem != nil ? 1 : 0.4)
                 .clipShape(.rect(cornerRadius: 6))
                 .contentShape(.rect)
         }
@@ -354,6 +363,12 @@ private struct ShotCell: View {
             image = await importer.thumbnail(of: shot)
             if !Task.isCancelled { hasNone = image == nil }
         }
+    }
+
+    private var isDimmed: Bool { !shot.isNew && !chosen && shot.problem == nil }
+
+    private func badge(_ text: Text) -> some View {
+        text.font(.caption2.bold()).lineLimit(1).padding(.horizontal, 6).padding(.vertical, 4).background(.thinMaterial, in: .capsule)
     }
 
     /// What is known before the picture is here.

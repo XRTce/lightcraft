@@ -102,7 +102,7 @@ final class DeliveryTests: XCTestCase {
         keep("camera-listing")
         XCTAssertTrue(app.buttons["Import 30"].waitForExistence(timeout: 60))
         keep("camera-chooser", both: true)
-        app.buttons["Choose None"].firstMatch.tap()
+        app.buttons["import-choose-all"].firstMatch.tap()
         app.buttons["IMG_1001.jpeg"].firstMatch.tap()
         importAll(app, 1)
         app.alerts.buttons["OK"].tap()
