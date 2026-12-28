@@ -213,7 +213,7 @@ private struct CullPhoto: View {
         if let marks = cull.marks(of: photo) {
             HStack(spacing: 4) {
                 if marks.flag != "none" {
-                    Image(systemName: marks.flag == "pick" ? "flag.fill" : "flag.slash.fill").foregroundStyle(marks.flag == "pick" ? .white : .red)
+                    Image(systemName: marks.flag == "pick" ? "flag.fill" : "flag.slash.fill").foregroundStyle(marks.flag == "pick" ? Color.white : .red)
                 }
                 if marks.rating > 0 { Text(String(repeating: "★", count: marks.rating)) }
                 if case .survey = cull.mode {
@@ -239,7 +239,7 @@ private struct CullPhoto: View {
                 .font(.title2.bold())
                 .padding()
                 .background(.thinMaterial, in: .capsule)
-                .foregroundStyle(flag == "pick" ? .white : .red)
+                .foregroundStyle(flag == "pick" ? Color.white : .red)
         }
     }
 
