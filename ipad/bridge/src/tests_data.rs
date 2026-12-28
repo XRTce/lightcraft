@@ -22,8 +22,10 @@ fn expose(core: &Core, id: u64, ev: f64) {
     core.set_control("light.exposure".into(), ev).unwrap();
 }
 
+/// As an export renders it: the editor's first picture after a restart comes from a kept JPEG preview.
 fn picture(core: &Core, id: u64) -> Vec<u8> {
-    core.loupe(id, 200, 200, false).unwrap().rgba
+    let options = lightcraft_engine::export::ExportOptions::from_params(&json!({"format": "png", "longEdge": 200})).unwrap();
+    lightcraft_engine::export::export_photo(&mut core.lock(), lightcraft_engine::catalog::PhotoId(id), &options, 1).unwrap().bytes
 }
 
 fn backup(core: &Core, to: &Path) -> super::BackupSummary {
@@ -55,7 +57,7 @@ fn a_backup_restores_every_photo_with_its_edits_on_a_new_ipad() {
         let core = if opening == "after a restart" { open(&library) } else { core.clone() };
         assert_eq!(ids(&core), photos, "{opening}");
         for (id, before) in photos.iter().zip(&before) {
-            assert_eq!(&picture(&core, *id), before, "{opening}");
+            assert!(&picture(&core, *id) == before, "{opening}: photo {id} looks different");
         }
         assert!(paths(&core).iter().all(|p| p.starts_with(dir.path().join("new"))), "{opening}: {:?}", paths(&core));
         if opening == "the open library" {
@@ -305,7 +307,7 @@ fn people_and_places_narrow_the_grid() {
         let photo = lightcraft_engine::catalog::PhotoId(id);
         let mut meta = Box::new(s.catalog.photo(photo).unwrap().meta.clone());
         let rect = json!({"x0": 0.4, "y0": 0.3, "x1": 0.6, "y1": 0.5});
-        meta.regions = serde_json::from_value(json!([{"rect": rect, "kind": "face", "name": name, "description": null}])).unwrap();
+        meta.regions = serde_json::from_value(json!([{"rect": rect, "kind": "Face", "name": name, "description": null}])).unwrap();
         s.commit("Name Face", lightcraft_engine::catalog::Op::SetMeta { id: photo, meta }).unwrap();
     };
     face(photos[0], "Ada");
@@ -384,7 +386,7 @@ fn a_found_subject_is_a_mask_every_render_uses_and_one_undo_step() {
             let photo = lightcraft_engine::catalog::PhotoId(id);
             let mut settings = s.catalog.photo(photo).unwrap().develop.clone();
             Arc::make_mut(&mut settings).masks[0].adjust.exposure = 2.0;
-            let edited = Some(true);
+            let edited = None;
             s.commit("Brighten", lightcraft_engine::catalog::Op::SetDevelop { id: photo, settings, label: "Brighten".into(), edited }).unwrap();
             s.catalog.photo(photo).unwrap().develop.masks.len()
         };
