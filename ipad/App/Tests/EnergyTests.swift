@@ -131,6 +131,20 @@ final class EnergyTests {
         await library.run(Call("mask.add", ["kind": "radial"])).value
         try await rest()
         #expect(try await cost("exposure with a mask") { try await drag("light.exposure", from: 0, by: 0.01) } <= most)
+        editor.tool = .mask
+        try await rest()
+        #expect(try await cost("a mask's own slider") {
+            editor.masks.drag(true)
+            for i in 1...steps {
+                editor.masks.adjust("exposure", Double(i) * 0.02)
+                try await Task.sleep(for: .milliseconds(16))
+            }
+            editor.masks.drag(false)
+            try await rest()
+        } <= most)
+        #expect(editor.masks.mask?.adjust["exposure"]?.double == Double(steps) * 0.02)
+        editor.tool = .adjust
+        try await rest()
         editor.overlay = .mask(id: nil, view: .color, tint: 0xFF2828, opacity: 50)
         try await rest()
         #expect(try await cost("exposure under the mask's tint") { try await drag("light.exposure", from: 0, by: 0.01) } <= most)
