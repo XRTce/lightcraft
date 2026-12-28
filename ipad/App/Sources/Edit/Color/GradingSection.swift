@@ -34,7 +34,7 @@ struct GradingSection: View {
                     library.set("grading.\(wheel.rawValue).hue", to: hue)
                     library.set("grading.\(wheel.rawValue).sat", to: saturation)
                 } onDrag: {
-                    $0 ? library.beginDrag() : library.endDrag()
+                    if $0 { library.beginDrag() } else { library.endDrag() }
                 } onReset: {
                     library.run(.resetWheel(wheel.rawValue))
                 }
@@ -155,7 +155,7 @@ struct ColorWheel: View {
             .onChanged { touch in
                 if start == nil {
                     let from = CGPoint(x: touch.startLocation.x - radius, y: touch.startLocation.y - radius)
-                    start = (point(hue, saturation, radius), onRim: hypot(from.x, from.y) > radius * 0.88 && saturation > 0 && saturation < 80)
+                    start = (point: point(hue, saturation, radius), onRim: hypot(from.x, from.y) > radius * 0.88 && saturation > 0 && saturation < 80)
                     isFocused = true
                     onDrag(true)
                 }

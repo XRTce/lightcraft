@@ -157,7 +157,7 @@ struct PresetsPanel: View {
         }
     }
 
-    private func bar(_ slider: () -> some View) -> some View {
+    private func bar<Slider: View>(@ViewBuilder _ slider: () -> Slider) -> some View {
         slider().padding(.horizontal, Design.margin).padding(.vertical, 8).background(Design.raised)
     }
 
