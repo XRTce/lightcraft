@@ -3,7 +3,7 @@ import LightCraftBridge
 import UniformTypeIdentifiers
 
 /// Photos an action works on when a shortcut does not say: those selected in the app.
-private func photos(in album: AlbumEntity?, _ engine: Engine) async throws -> [UInt64] {
+private func chosenPhotos(in album: AlbumEntity?, _ engine: Engine) async throws -> [UInt64] {
     if let album {
         // (the grid shows the album for a moment; its own view comes back)
         let before: LibraryState = try await engine.ask(.selection)
@@ -28,7 +28,7 @@ struct ImportFolderIntent: AppIntent {
 
     static var parameterSummary: some ParameterSummary { Summary("Import photos from \(\.$folder)") { \.$album } }
 
-    func perform() async throws -> some IntentResult & ReturnsValue<Int> & ProvidesDialog {
+    @MainActor func perform() async throws -> some IntentResult & ReturnsValue<Int> & ProvidesDialog {
         let engine = try await library.opened()
         guard let url = folder.fileURL else { throw Problem(String(localized: "The folder can't be read.")) }
         let opened = url.startAccessingSecurityScopedResource()
@@ -53,9 +53,9 @@ struct ApplyPresetIntent: AppIntent {
 
     static var parameterSummary: some ParameterSummary { Summary("Apply \(\.$preset) to \(\.$album)") }
 
-    func perform() async throws -> some IntentResult & ReturnsValue<Int> {
+    @MainActor func perform() async throws -> some IntentResult & ReturnsValue<Int> {
         let engine = try await library.opened()
-        let photos = try await photos(in: album, engine)
+        let photos = try await chosenPhotos(in: album, engine)
         try await engine.run(.applyPreset(preset.id, to: photos))
         try await engine.saveAll()
         return .result(value: photos.count)
@@ -73,9 +73,9 @@ struct ExportIntent: AppIntent {
 
     static var parameterSummary: some ParameterSummary { Summary("Export \(\.$album) with \(\.$preset)") }
 
-    func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> {
+    @MainActor func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> {
         let engine = try await library.opened()
-        let photos = try await photos(in: album, engine)
+        let photos = try await chosenPhotos(in: album, engine)
         guard let found = try await engine.ask(.exportPresets, as: [ExportPreset].self).first(where: { $0.name == preset.id }) else {
             throw Problem(String(localized: "There is no export preset “\(preset.id)”."))
         }
@@ -91,7 +91,7 @@ struct OpenAlbumIntent: OpenIntent {
     @Parameter(title: "Album") var target: AlbumEntity
     @Dependency private var library: LibraryModel
 
-    func perform() async throws -> some IntentResult {
+    @MainActor func perform() async throws -> some IntentResult {
         try await library.opened().run(.showAlbum(target.number))
         return .result()
     }
