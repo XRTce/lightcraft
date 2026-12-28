@@ -11,6 +11,7 @@ extension View {
 private struct ImportModifier: ViewModifier {
     @Environment(ImportModel.self) private var importer
     @Environment(LibraryModel.self) private var library
+    @Environment(Router.self) private var router
     @State private var picking = false
     @State private var pickingPhotos = false
     @State private var pickedPhotos: [PhotosPickerItem] = []
@@ -67,6 +68,9 @@ private struct ImportModifier: ViewModifier {
                 }
             }
             .onOpenURL { url in if url.isFileURL { importer.received(url) } }
+            #if DEBUG
+            .modifier(TestSources())
+            #endif
             .sheet(isPresented: Binding { importer.isChoosing } set: { if !$0 { importer.close() } }) {
                 ImportReviewView().presentationSizing(.page).interactiveDismissDisabled()
             }
@@ -74,6 +78,9 @@ private struct ImportModifier: ViewModifier {
                 if importer.importing { ImportProgress().padding() }
             }
             .alert("Import", isPresented: Binding { importer.result != nil } set: { if !$0 { importer.result = nil } }, presenting: importer.result) { _ in
+                if !importer.brackets.isEmpty {
+                    Button("Merge \(importer.brackets.count) HDR Brackets…") { router.output = .merge(.hdr, importer.brackets.flatMap(\.self)) }
+                }
                 Button("OK") {}
             } message: { result in
                 Text(result)

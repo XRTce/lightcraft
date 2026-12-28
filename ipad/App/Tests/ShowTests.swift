@@ -1,0 +1,95 @@
+import AVFoundation
+import CoreGraphics
+import LightCraftBridge
+import PDFKit
+import Testing
+@testable import LightCraftPad
+
+/// Slideshow, print and video.
+struct ShowTests {
+    @Test func titlesComeOnceBeforeAndAfterTheSlides() {
+        var order = SlideOrder([1, 2])
+        order.hasEnding = true
+        order.showIntro()
+        var seen = [order.item]
+        while order.move(1, repeats: false) { seen.append(order.item) }
+        #expect(seen == [.intro, .photo(1), .photo(2), .ending])
+        #expect(order.item(1, repeats: false) == nil)
+        #expect(order.move(-1, repeats: false) && order.item == .photo(2), "back from the ending")
+        #expect(order.item(1, repeats: true) == .photo(1), "a show that repeats has no ending")
+    }
+
+    @Test func aPausedSlideStandsStill() {
+        var clock = SlideClock()
+        let start = Date(timeIntervalSince1970: 1000)
+        clock.run(true, at: start)
+        clock.run(false, at: start + 2)
+        #expect(clock.seconds(at: start + 50) == 2)
+        clock.run(true, at: start + 60)
+        #expect(clock.seconds(at: start + 61) == 3)
+    }
+
+    @Test func colorsSurviveTheWayToTheEngine() {
+        for text in ["#000000", "#ff8000", "#204060"] { #expect(hexText(hexColor(text)) == text) }
+    }
+
+    @Test func aStyleSendsWhatChangedAndShowsWhatTheEngineMadeOfIt() async throws {
+        let library = LibraryModel(folder: nil)
+        let engine = try await library.opened()
+        var redrawn = 0
+        let style = SlideStyle(library: library) { redrawn += 1 }
+        await style.load()
+        style[.layout][number: "marginLeft", default: 0] = 0.2
+        style[.overlays][part: "ratingStars"][flag: "enabled", default: false] = true
+        style[.overlays][list: "texts"].append(SlideValues(values: ["text": "{file}"]))
+        style[.titles][part: "intro"][flag: "enabled", default: false] = true
+        await style.finish()
+        #expect(redrawn == 1 && library.failure == nil, "\(library.failure ?? "")")
+        #expect(style[.layout][number: "marginBottom", default: 0] == 0.2, "linked margins move together")
+        #expect(style[.overlays][list: "texts"].last?.values["size"] != nil, "the engine filled in the rest")
+        let titles: SlideshowTitles = try await engine.ask(.slideshowStyle("titles"))
+        #expect(titles.intro.enabled && !titles.ending.enabled)
+        let stars: JSON = try await engine.ask(.slideshowStyle("overlays"))
+        #expect(stars["ratingStars"]["enabled"].bool == true)
+    }
+
+    @Test func pagesHaveTheSizeThatWasChosen() async throws {
+        let library = LibraryModel(folder: nil)
+        let engine = try await library.opened()
+        try await TestMedia.wait { library.photos.count > 5 }
+        let file = try TestMedia.folder().appending(path: "pages.pdf")
+        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+        var settings = PageSettings()
+        settings.landscape = true
+        try await engine.run(.setPrint(settings.printParameters))
+        try await engine.printPDF(library.photos.prefix(2).map(\.id), to: file, preview: false)
+        let pages = try #require(PDFDocument(url: file))
+        let page = try #require(pages.page(at: 0)).bounds(for: .mediaBox)
+        #expect(pages.pageCount == 2 && abs(page.width - 841.9) < 1 && abs(page.height - 595.3) < 1, "\(page)")
+
+        settings.columns = 2
+        settings.rows = 2
+        try await engine.contactSheetPDF(library.photos.prefix(5).map(\.id), options: settings.sheetParameters, to: file)
+        #expect(PDFDocument(url: file)?.pageCount == 2)
+    }
+
+    @Test(arguments: [AVVideoCodecType.h264, .hevc])
+    func aVideoPlaysAndATrimLeavesTheOriginalAlone(_ codec: AVVideoCodecType) async throws {
+        let folder = try TestMedia.folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = try await TestMedia.video(codec, in: folder)
+        let before = try Data(contentsOf: file)
+        let player = AVPlayer(url: file)
+        player.play()
+        try await TestMedia.wait { player.currentTime().seconds > 0.3 }
+        player.pause()
+
+        let range = CMTimeRange(start: CMTime(value: 300, timescale: 600), end: CMTime(value: 900, timescale: 600))
+        let clip = try await VideoFrames.saveClip(of: file, range: range, name: "Part")
+        #expect(abs(try await AVURLAsset(url: clip).load(.duration).seconds - 1) < 0.1)
+        let frame = try await VideoFrames.saveFrame(of: file, at: CMTime(value: 1, timescale: 1), name: "Frame")
+        #expect(CGImageSourceCreateWithURL(frame as CFURL, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) }?.width == 640)
+        #expect(try Data(contentsOf: file) == before)
+        [clip, frame].forEach { try? FileManager.default.removeItem(at: $0.deletingLastPathComponent()) }
+    }
+}

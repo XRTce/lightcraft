@@ -55,6 +55,7 @@ struct PrintSheet: View {
         .onDisappear { Staging.remove(staging) }
     }
 
+    @State private var paperChoice = PaperChoice()
     private struct Look: Equatable { let settings: PageSettings; let isReady: Bool }
 
     private var page: some View {
@@ -176,6 +177,9 @@ struct PrintSheet: View {
         info.orientation = settings.landscape ? .landscape : .portrait
         printer.printInfo = info
         printer.printingItem = file
+        // (the printer's paper nearest to the page, not its standard one)
+        paperChoice.page = CGPDFDocument(file as CFURL)?.page(at: 1)?.getBoxRect(.mediaBox).size ?? .zero
+        printer.delegate = paperChoice
         guard let view = Self.frontView else { return }
         printer.present(from: CGRect(x: view.bounds.midX, y: view.bounds.minY + 44, width: 1, height: 1), in: view, animated: true) { _, _, error in
             if let error { library.failure = error.localizedDescription }
@@ -205,5 +209,14 @@ private struct PDFPageView: UIViewRepresentable {
         guard view.document !== document else { return }
         view.document = document
         view.autoScales = true
+    }
+}
+
+private final class PaperChoice: NSObject, UIPrintInteractionControllerDelegate {
+    /// In points.
+    var page = CGSize.zero
+
+    func printInteractionController(_ controller: UIPrintInteractionController, choosePaper papers: [UIPrintPaper]) -> UIPrintPaper {
+        .bestPaper(forPageSize: page, withPapersFrom: papers)
     }
 }

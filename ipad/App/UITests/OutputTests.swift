@@ -36,11 +36,32 @@ final class OutputTests: XCTestCase {
         choose("print-open")
         XCTAssertTrue(any["print-preview"].waitForExistence(timeout: 60))
         keep("print")
+        app.segmentedControls.buttons["Contact Sheet"].tap()
+        XCTAssertTrue(app.steppers.firstMatch.waitForExistence(timeout: 30))
+        keep("print-contact-sheet")
+        app.buttons["print-start"].tap()
+        XCTAssertTrue(app.navigationBars["Options"].waitForExistence(timeout: 60) || app.staticTexts["Printer"].waitForExistence(timeout: 30), "the system's print panel")
+        keep("print-system")
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["print-start"].waitForExistence(timeout: 30))
         app.buttons["Cancel"].tap()
 
         choose("slideshow-open")
         XCTAssertTrue(any["slide"].waitForExistence(timeout: 60))
         keep("slideshow")
+        app.buttons["slideshow-settings"].tap()
+        XCTAssertTrue(any["slideshow-layout"].waitForExistence(timeout: 30))
+        keep("slideshow-settings")
+        for (page, title) in [("slideshow-templates", "Templates"), ("slideshow-layout", "Layout and Background"), ("slideshow-overlays", "Text and Ratings"), ("slideshow-titles", "Intro and Ending")] {
+            any[page].firstMatch.tap()
+            XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 30))
+            if page == "slideshow-overlays" {
+                for _ in 0..<4 where !any["slide-add-text"].firstMatch.isHittable { app.navigationBars[title].firstMatch.exists ? app.collectionViews.firstMatch.swipeUp() : () }
+            }
+            keep(page)
+            app.navigationBars[title].buttons.firstMatch.tap()
+        }
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.05)).tap()
         app.buttons["slideshow-close"].tap()
         XCTAssertTrue(any["loupe"].waitForExistence(timeout: 30))
     }

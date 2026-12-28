@@ -1,3 +1,4 @@
+import LightCraftBridge
 import SwiftUI
 import UIKit
 
@@ -10,43 +11,61 @@ struct SlideshowView: View {
 
     @State private var order: SlideOrder
     @State private var playback = SlideshowPlayback()
+    @State private var titles = SlideshowTitles()
+    /// The settings are here: before that nothing is shown, or the show would begin without its title.
+    @State private var isReady = false
     @State private var isPlaying = true
     @State private var showsControls = true
     @State private var showsSettings = false
+    /// A title screen looked at in the settings.
+    @State private var preview: SlideOrder.Item?
     @State private var slide: Slide?
     /// Made ahead of time.
     @State private var next: Slide?
+    @State private var clock = SlideClock()
+    /// Between slides that fade through a color.
+    @State private var veil = 0.0
     @State private var problem: String?
     @State private var size = CGSize.zero
-    /// Another template: all slides look different.
+    /// Another style: all slides look different.
     @State private var look = 0
+    /// Another way for pan and zoom each time.
+    @State private var seed = UInt64.random(in: 0 ... .max)
     @FocusState private var focused: Bool
 
-    private struct Slide: Equatable { let photo: UInt64; let look: Int; let size: CGSize; let image: CGImage }
-    private struct Shown: Equatable { let photo: UInt64?; let look: Int; let size: CGSize }
-    private struct Clock: Equatable { let shown: UInt64?; let runs: Bool; let seconds: Double }
+    private struct Slide: Equatable {
+        let item: SlideOrder.Item
+        let look: Int
+        let size: CGSize
+        let image: CGImage
+        let moving: CGRect
+    }
+    private struct Shown: Equatable { let item: SlideOrder.Item?; let look: Int; let size: CGSize; let isReady: Bool }
+    private struct Clock: Equatable { let shown: SlideOrder.Item?; let runs: Bool; let seconds: Double }
 
     init(photos: [UInt64]) { _order = State(initialValue: SlideOrder(photos)) }
+
+    private var item: SlideOrder.Item? { preview ?? order.item }
+    private var runs: Bool { isPlaying && !playback.manual && !showsSettings }
 
     var body: some View {
         ZStack {
             Color.black
             if let slide {
-                Image(decorative: slide.image, scale: 1).resizable().scaledToFit().id(slide.photo).transition(.opacity)
-                    .accessibilityElement()
-                    .accessibilityLabel(library.photos.first { $0.id == slide.photo }?.name ?? "")
-                    .accessibilityIdentifier("slide")
+                picture(slide).id(slide.item).transition(.opacity)
             } else if problem == nil {
                 ProgressView().tint(.white)
             }
             if let problem { ContentUnavailableView("This Slide Can't Be Shown", systemImage: "exclamationmark.triangle", description: Text(problem)) }
+            Color(cgColor: hexColor(playback.fadeColor ?? "#000000")).opacity(veil).allowsHitTesting(false)
         }
         .ignoresSafeArea()
         .contentShape(.rect)
         .onTapGesture { withAnimation { showsControls.toggle() } }
         .gesture(DragGesture(minimumDistance: 40).onEnded { step($0.translation.width < 0 ? 1 : -1) })
         .overlay(alignment: .bottom) { if showsControls { controls.padding(.bottom, 32) } }
-        .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+        // (without the safe area: the slides cover the screen)
+        .background { Color.black.ignoresSafeArea().onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 } }
         .environment(\.colorScheme, .dark)
         .statusBarHidden(!showsControls)
         .persistentSystemOverlays(.hidden)
@@ -59,16 +78,54 @@ struct SlideshowView: View {
         .onKeyPress(.escape) { dismiss(); return .handled }
         .task {
             focused = true
-            playback = await library.ask(.slideshowPlayback()) ?? playback
+            await readSettings()
             if playback.randomOrder { order.shuffle(true) }
+            if titles.intro.enabled { order.showIntro() }
+            isReady = true
         }
-        .task(id: Shown(photo: order.current, look: look, size: size)) { await show() }
-        .task(id: Clock(shown: slide?.photo, runs: isPlaying && !playback.manual && !showsSettings, seconds: playback.slideDuration)) { await wait() }
+        .task(id: Shown(item: item, look: look, size: size, isReady: isReady)) { await show() }
+        .task(id: Clock(shown: slide?.item, runs: runs, seconds: duration(slide?.item))) { await wait() }
+        .onChange(of: runs) { clock.run(runs) }
+        .onChange(of: playback.repeat) { order.hasEnding = titles.ending.enabled && !playback.repeat }
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = BackgroundWork.running > 0 }
     }
 
+    private func readSettings() async {
+        playback = await library.ask(.slideshowPlayback()) ?? playback
+        titles = await library.ask(.slideshowStyle("titles")) ?? titles
+        order.hasEnding = titles.ending.enabled && !playback.repeat
+    }
+
+    private func picture(_ slide: Slide) -> some View {
+        SlidePicture(image: slide.image, moving: slide.moving, motion: motion(of: slide.item), clock: clock, seconds: duration(slide.item), runs: runs)
+            .accessibilityElement()
+            .accessibilityLabel(name(slide.item))
+            .accessibilityIdentifier("slide")
+    }
+
+    private func name(_ item: SlideOrder.Item) -> String {
+        switch item {
+        case .intro: String(localized: "Intro Screen")
+        case .ending: String(localized: "Ending Screen")
+        case .photo(let id): library.photos.first { $0.id == id }?.name ?? ""
+        }
+    }
+
+    private func motion(of item: SlideOrder.Item) -> SlideMotion? {
+        guard playback.panAndZoom, !playback.manual, !reduceMotion, case .photo(let id) = item else { return nil }
+        return slideMotion(key: seed &+ id &* 0x9e37_79b9_7f4a_7c15, amount: playback.panAndZoomAmount)
+    }
+
     // MARK: Playing
+
+    private func duration(_ item: SlideOrder.Item?) -> Double {
+        switch item {
+        case .intro: titles.intro.duration ?? playback.slideDuration
+        case .ending: titles.ending.duration ?? playback.slideDuration
+        default: playback.slideDuration
+        }
+    }
 
     private func step(_ steps: Int) {
         // (from hand, a show that does not repeat stays at its last slide)
@@ -76,19 +133,20 @@ struct SlideshowView: View {
     }
 
     private func wait() async {
-        guard slide != nil, isPlaying, !playback.manual, !showsSettings else { return }
-        try? await Task.sleep(for: .seconds(playback.slideDuration))
+        guard let slide, runs else { return }
+        // (after a pause, the rest of its time)
+        try? await Task.sleep(for: .seconds(max(0, duration(slide.item) - clock.seconds(at: .now))))
         guard !Task.isCancelled else { return }
         if !order.move(1, repeats: playback.repeat) { withAnimation { (isPlaying, showsControls) = (false, true) } }
     }
 
     private func show() async {
-        guard let photo = order.current, size.width > 0 else { return }
+        guard isReady, let item, size.width > 0 else { return }
         do {
-            let new = if let next, next.photo == photo, next.look == look, next.size == size { next } else { try await make(photo) }
+            let new = if let next, next.item == item, next.look == look, next.size == size { next } else { try await make(item) }
             guard !Task.isCancelled else { return }
             problem = nil
-            withAnimation(slide == nil || reduceMotion ? nil : .easeInOut(duration: playback.fadeDuration)) { slide = new }
+            await change(to: new)
         } catch {
             guard !Task.isCancelled else { return }
             // (one that fails does not end the show)
@@ -99,14 +157,47 @@ struct SlideshowView: View {
             }
             return
         }
-        if let following = order.photo(1, repeats: playback.repeat), following != photo, let made = try? await make(following), !Task.isCancelled { next = made }
+        if preview == nil, let following = order.item(1, repeats: playback.repeat), following != item, let made = try? await make(following), !Task.isCancelled {
+            next = made
+        }
     }
 
-    private func make(_ photo: UInt64) async throws -> Slide {
+    private func change(to new: Slide) async {
+        let isSame = slide?.item == new.item
+        let fades = slide != nil && !isSame && !reduceMotion && playback.fadeDuration > 0
+        func begin() {
+            slide = new
+            guard !isSame else { return }
+            clock = SlideClock()
+            clock.run(runs)
+        }
+        guard fades else {
+            veil = 0
+            return begin()
+        }
+        guard playback.fadeColor != nil else {
+            veil = 0
+            return withAnimation(.easeInOut(duration: playback.fadeDuration)) { begin() }
+        }
+        withAnimation(.linear(duration: playback.fadeDuration / 2)) { veil = 1 }
+        try? await Task.sleep(for: .seconds(playback.fadeDuration / 2))
+        // (another slide was asked for meanwhile: it lifts the veil)
+        guard !Task.isCancelled else { return }
+        begin()
+        withAnimation(.linear(duration: playback.fadeDuration / 2)) { veil = 0 }
+    }
+
+    private func make(_ item: SlideOrder.Item) async throws -> Slide {
         guard let engine = library.engine else { throw CancellationError() }
-        let (size, look) = (size, look)
-        let image = try await engine.slide(photo, width: Int(size.width * scale), height: Int(size.height * scale))
-        return Slide(photo: photo, look: look, size: size, image: image)
+        let (size, look, width, height) = (size, look, Int(size.width * scale), Int(size.height * scale))
+        switch item {
+        case .photo(let photo):
+            let (image, moving) = try await engine.slide(photo, width: width, height: height)
+            return Slide(item: item, look: look, size: size, image: image, moving: CGRect(x: moving.x, y: moving.y, width: moving.width, height: moving.height))
+        case .intro, .ending:
+            let image = try await engine.slideTitle(ending: item == .ending, width: width, height: height)
+            return Slide(item: item, look: look, size: size, image: image, moving: CGRect(x: 0, y: 0, width: 1, height: 1))
+        }
     }
 
     // MARK: Controls
@@ -118,8 +209,14 @@ struct SlideshowView: View {
             button(isPlaying ? "Pause" : "Play", isPlaying ? "pause.fill" : "play.fill") { isPlaying.toggle() }
             button("Next", "forward.fill") { step(1) }
             button("Settings", "slider.horizontal.3") { showsSettings = true }
+                .accessibilityIdentifier("slideshow-settings")
                 .popover(isPresented: $showsSettings) {
-                    SlideshowSettings(playback: $playback, photos: order.photos) { look += 1 }.frame(minWidth: 360, minHeight: 460)
+                    SlideshowSettings(playback: $playback, photo: order.current, photos: order.photos, preview: $preview) {
+                        look += 1
+                        Task { await readSettings() }
+                    }
+                    .frame(minWidth: 380, idealWidth: 380, minHeight: 480, idealHeight: 600)
+                    .onDisappear { preview = nil }
                 }
         }
         .padding(8)
@@ -132,87 +229,42 @@ struct SlideshowView: View {
     }
 }
 
-private struct SlideshowSettings: View {
-    @Binding var playback: SlideshowPlayback
-    let photos: [UInt64]
-    let restyled: () -> Void
-    @Environment(LibraryModel.self) private var library
-    @State private var templates: [Template] = []
-    @State private var shared: ExportModel.Shared?
-    @State private var isExporting = false
-
-    private nonisolated struct Templates: Decodable { let templates: [Template] }
-    private nonisolated struct Template: Decodable, Identifiable { let id: String; let name: String }
+/// A slide of the screen's size. With a `motion`, the photo on it moves slowly from one window of itself to another.
+private struct SlidePicture: View {
+    let image: CGImage
+    /// The photo on the slide, 0 to 1.
+    let moving: CGRect
+    let motion: SlideMotion?
+    let clock: SlideClock
+    let seconds: Double
+    let runs: Bool
 
     var body: some View {
-        Form {
-            Section("Playback") {
-                Toggle("Advance by Hand", isOn: setting(\.manual, "manual"))
-                if !playback.manual { NumberSlider(title: "Seconds per Slide", value: setting(\.slideDuration, "slideDuration"), range: 1...30) }
-                NumberSlider(title: "Fade (Seconds)", value: setting(\.fadeDuration, "fadeDuration"), range: 0...5)
-                Toggle("Shuffle", isOn: setting(\.randomOrder, "randomOrder"))
-                Toggle("Repeat", isOn: setting(\.repeat, "repeat"))
-            }
-            Section("Style") {
-                ForEach(templates) { template in
-                    Button(template.name) {
-                        Task {
-                            await library.run(.applySlideshowTemplate(template.id)).value
-                            // (a template brings its own times)
-                            playback = await library.ask(.slideshowPlayback()) ?? playback
-                            restyled()
-                        }
-                    }
+        GeometryReader { space in
+            Image(decorative: image, scale: 1).resizable().scaledToFit().frame(width: space.size.width, height: space.size.height)
+            if let motion, let photo = cut {
+                TimelineView(.animation(paused: !runs)) { now in
+                    let window = window(motion, seconds > 0 ? (clock.seconds(at: now.date) / seconds).clamped(to: 0...1) : 1)
+                    let place = CGSize(width: moving.width * space.size.width, height: moving.height * space.size.height)
+                    Image(decorative: photo, scale: 1).resizable()
+                        .frame(width: place.width / window.width, height: place.height / window.height)
+                        .offset(x: -window.minX / window.width * place.width, y: -window.minY / window.height * place.height)
+                        .frame(width: place.width, height: place.height, alignment: .topLeading)
+                        .clipped()
+                        .offset(x: moving.minX * space.size.width, y: moving.minY * space.size.height)
                 }
             }
-            Section {
-                if isExporting {
-                    let task = library.tasks.first { $0.label == "Exporting slideshow" }
-                    ProgressView(value: Double(task?.done ?? 0), total: Double(max(task?.total ?? 1, 1))) { Text("Exporting…") }
-                } else {
-                    Button("Share as PDF") { export("pdf", "Slideshow.pdf") }
-                    Button("Share as Video") { export("video", "Slideshow.mp4") }
-                }
-            } footer: {
-                Text("Videos are AV1. iPads with an M3, M4 or A17 Pro chip and later play them; older ones may not.")
-            }
-        }
-        .formStyle(.grouped)
-        .task { templates = await library.ask(.slideshowTemplates, as: Templates.self)?.templates ?? [] }
-        .sheet(item: $shared) { shared in ShareSheet(files: shared.files).onDisappear { Staging.remove(shared.folder) } }
-    }
-
-    private func setting<T: JSONValue>(_ path: WritableKeyPath<SlideshowPlayback, T>, _ key: String) -> Binding<T> {
-        Binding { playback[keyPath: path] } set: { new in
-            playback[keyPath: path] = new
-            library.run(.slideshowPlayback([key: new.json]))
         }
     }
 
-    private func export(_ format: String, _ name: String) {
-        isExporting = true
-        Task {
-            await library.report {
-                guard let engine = library.engine else { return }
-                let folder = try Staging.make()
-                let file = folder.appending(path: name)
-                try await engine.run(.exportSlideshow(format, to: file.path(percentEncoded: false), photos))
-                var status: JSON
-                repeat {
-                    try await Task.sleep(for: .milliseconds(500))
-                    status = try await engine.ask(.slideshowExportStatus)
-                } while status["running"].bool == true
-                if let why = status["error"].string { throw Problem(why) }
-                guard status["cancelled"].bool != true else { return Staging.remove(folder) }
-                shared = .init(files: [file], folder: folder)
-                let skipped = status["result"]["skipped"].double ?? 0
-                if skipped > 0 { library.failure = String(localized: "\(Int(skipped)) photos could not be shown and are missing.") }
-            }
-            isExporting = false
-        }
+    private var cut: CGImage? {
+        let (w, h) = (Double(image.width), Double(image.height))
+        return image.cropping(to: CGRect(x: moving.minX * w, y: moving.minY * h, width: moving.width * w, height: moving.height * h).integral)
+    }
+
+    private func window(_ motion: SlideMotion, _ part: Double) -> CGRect {
+        func between(_ a: Double, _ b: Double) -> Double { a + (b - a) * part }
+        let (a, b) = (motion.start, motion.end)
+        return CGRect(x: between(a.x, b.x), y: between(a.y, b.y), width: between(a.width, b.width), height: between(a.height, b.height))
     }
 }
-
-private protocol JSONValue { var json: JSON { get } }
-extension Bool: JSONValue { fileprivate var json: JSON { JSON(self) } }
-extension Double: JSONValue { fileprivate var json: JSON { JSON(self) } }
