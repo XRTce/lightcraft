@@ -48,6 +48,7 @@ struct LightCraftPadApp: App {
                 await storage.openFolders()
                 model.start()
             }
+            .task(id: model.engine == nil) { if model.engine != nil { await model.ahead.load(model) } }
             .task(id: phase) { if phase == .active { await storage.watch() } }
             .debugOverlay()
             .environment(exporter)

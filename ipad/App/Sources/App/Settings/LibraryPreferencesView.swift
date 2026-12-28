@@ -42,8 +42,18 @@ struct LibraryPreferencesView: View {
                             Text(Int64(size) * 1_048_576, format: .byteCount(style: .memory)).tag(size)
                         }
                     }
+                } header: {
+                    Text("Previews")
                 } footer: {
                     Text("Previews make the grid fast. They are made again when needed, so a smaller cache loses nothing.")
+                }
+                Section {
+                    aheadPicker("While Going Through Photos", library.ahead.culling) { await library.ahead.set(culling: $0, library) }
+                    aheadPicker("While Editing", library.ahead.editing) { await library.ahead.set(editing: $0, library) }
+                } header: {
+                    Text("Next Photos Kept Ready")
+                } footer: {
+                    Text("They open at once, but use memory and battery.")
                 }
             } else {
                 ProgressView().frame(maxWidth: .infinity)
@@ -64,6 +74,12 @@ struct LibraryPreferencesView: View {
         Picker(title, selection: Binding { now } set: { self.change(["import": .object(change($0))]) }) {
             Text("Default Settings").tag(String?.none)
             ForEach(presets) { Text("\($0.group): \($0.name)").tag(String?.some($0.id)) }
+        }
+    }
+
+    private func aheadPicker(_ title: LocalizedStringKey, _ now: Int, _ change: @escaping (Int) async -> Void) -> some View {
+        Picker(title, selection: Binding { now } set: { count in Task { await change(count) } }) {
+            ForEach(Set([0, 1, 2, 3, 5, now]).sorted(), id: \.self) { Text($0 == 0 ? "None" : "\($0)").tag($0) }
         }
     }
 

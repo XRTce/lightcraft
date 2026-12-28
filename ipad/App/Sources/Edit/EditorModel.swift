@@ -143,6 +143,7 @@ final class EditorModel {
         guard let photo, let index = library.photos.firstIndex(where: { $0.id == photo }),
             library.photos.indices.contains(index + by)
         else { return }
+        isGoingBack = by < 0
         show(library.photos[index + by].id)
     }
 
@@ -179,6 +180,7 @@ final class EditorModel {
     // MARK: Rendering
 
     private var stale = false
+    @ObservationIgnored private var isGoingBack = false
     private var rendering: Task<Void, Never>?
 
     /// Something the picture shows has changed. The newest state is rendered next; what lies between is skipped.
@@ -191,6 +193,7 @@ final class EditorModel {
                 await render()
             }
             rendering = nil
+            if let photo, let engine = library.engine, !library.isDragging, picture != nil { library.ahead.prepare(after: photo, backward: isGoingBack, pixels: pixels, engine) }
         }
     }
 

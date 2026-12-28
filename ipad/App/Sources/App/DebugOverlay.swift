@@ -46,7 +46,13 @@ private struct Measurements: View {
     }
 }
 
-enum Memory {
+nonisolated enum Memory {
+    /// What the app may use in all. (The simulator does not say.)
+    static var limit: UInt64 {
+        let left = UInt64(os_proc_available_memory())
+        return left > 0 ? left + UInt64(max(used, 0)) : ProcessInfo.processInfo.physicalMemory
+    }
+
     /// What the system counts against the app's limit.
     static var used: Int64 {
         var info = task_vm_info_data_t()

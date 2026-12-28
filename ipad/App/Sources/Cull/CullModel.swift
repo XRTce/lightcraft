@@ -162,8 +162,10 @@ final class CullModel {
     /// What is on screen first, then where the person probably goes next.
     private var wanted: [UInt64] {
         switch mode {
-        case .single, .compare: shown + [neighbour(of: current, 1), neighbour(of: current, -1), neighbour(of: current, 2)].compactMap { $0 }
-        case .survey: shown
+        case .single, .compare:
+            let ahead = library.ahead.culling
+            return shown + (ahead == 0 ? [] : [1, -1] + (1..<ahead).map { $0 + 1 }).compactMap { neighbour(of: current, $0) }
+        case .survey: return shown
         }
     }
 

@@ -10,6 +10,7 @@ nonisolated final class Engine: Sendable {
     private let commands = DispatchQueue(label: "engine.commands", qos: .userInitiated)
     private let loupes = DispatchQueue(label: "engine.loupe", qos: .userInteractive)
     private let thumbnails = OperationQueue()
+    private let ahead = DispatchQueue(label: "engine.ahead", qos: .utility)
     /// Reading and importing a card takes minutes; everything else goes on meanwhile.
     private let exports = DispatchQueue(label: "engine.export", qos: .userInitiated)
     private let merges = DispatchQueue(label: "engine.merge", qos: .userInitiated)
@@ -25,6 +26,7 @@ nonisolated final class Engine: Sendable {
         let (events, continuation) = AsyncStream.makeStream(of: EngineEvent.self)
         self.events = events
         core.listen(listener: Listener(events: continuation))
+        core.setMemoryLimit(bytes: Memory.limit)
         thumbnails.maxConcurrentOperationCount = 3
         thumbnails.qualityOfService = .utility
     }
@@ -178,6 +180,14 @@ nonisolated final class Engine: Sendable {
         try await on(loupes) { [core] in
             let view = try core.view(request: request)
             return (try view.pixels.cgImage(space: CGColorSpace.displayP3), view.histogram)
+        }
+    }
+
+    /// Decode the photos the person probably opens next.
+    func prepareAhead(_ photo: UInt64, backward: Bool, width: Int, height: Int) async {
+        _ = try? await on(ahead) { [core] in
+            core.prepareAhead(
+                photo: photo, backward: backward, maxWidth: UInt32(width), maxHeight: UInt32(height), availableMemory: UInt64(os_proc_available_memory()))
         }
     }
 
