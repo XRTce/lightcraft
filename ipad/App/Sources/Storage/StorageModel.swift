@@ -51,8 +51,8 @@ final class StorageModel {
         guard !away.isEmpty else { return nil }
         let names = Set(away.compactMap(drive)).sorted().formatted()
         return names.isEmpty
-            ? String(localized: "The originals of \(away.count) photos are missing.")
-            : String(localized: "The originals of \(away.count) photos are on \(names). Connect it to export them in full size.")
+            ? counted("Missing: the originals of ^[\(away.count) photo](inflect: true). Those with a smart preview are exported small, others can’t be exported.")
+            : counted("The originals of ^[\(away.count) photo](inflect: true) are on \(names), which isn’t connected. Connect it to export in full size: without it, those with a smart preview are exported small and others not at all.")
     }
 
     // MARK: Drives
@@ -148,8 +148,8 @@ final class StorageModel {
         if result.found.isEmpty, !known.contains(path), let folder = folders.first(where: { $0.path == path }) { forget(folder) }
         library.redrawAll()
         await refresh()
-        var lines = [String(localized: "\(result.found.count) photos were found, \(offline.count) are still missing.")]
-        if !result.ambiguous.isEmpty { lines.append(String(localized: "For \(result.ambiguous.count) of them there are several files of the same name. They are unchanged.")) }
+        var lines = [counted("Found: ^[\(result.found.count) photo](inflect: true). Still missing: \(offline.count).")]
+        if !result.ambiguous.isEmpty { lines.append(String(localized: "Unchanged, because several files have their name: \(result.ambiguous.count).")) }
         outcome = lines.joined(separator: "\n")
     }
 

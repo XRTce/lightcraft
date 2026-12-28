@@ -67,7 +67,7 @@ struct SavedPlacesView: View {
             HStack {
                 Label(place.name, systemImage: place.private ? "lock" : "mappin")
                 Spacer()
-                Text(place.photos, format: .number).foregroundStyle(.secondary).accessibilityLabel("\(place.photos) photos")
+                Text(place.photos, format: .number).foregroundStyle(.secondary).accessibilityLabel(counted("^[\(place.photos) photo](inflect: true)"))
             }
             .contentShape(.rect)
         }
@@ -85,7 +85,7 @@ struct SavedPlacesView: View {
         HStack {
             Label(folder.name, systemImage: "folder")
             Spacer()
-            Text(folder.photos, format: .number).foregroundStyle(.secondary).accessibilityLabel("\(folder.photos) photos")
+            Text(folder.photos, format: .number).foregroundStyle(.secondary).accessibilityLabel(counted("^[\(folder.photos) photo](inflect: true)"))
         }
         .contextMenu {
             if folder.photos > 0 { Button("Show Photos", systemImage: "photo.on.rectangle") { Task { await show(.photosInPlaceFolder(folder.id)) } } }

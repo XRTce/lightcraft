@@ -6,7 +6,7 @@ import XCTest
 final class DataScreensTests: XCTestCase {
     private func launch(_ arguments: [String] = ["-demo"]) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = arguments + ["-photoServers", "none"]
+        app.launchArguments = arguments + ["-photoServers", "none", "-hiddenPeople", "()"]
         app.launch()
         return app
     }
@@ -89,7 +89,7 @@ final class DataScreensTests: XCTestCase {
         keep("map-chosen")
         app.buttons["map-show"].tap()
         XCTAssertTrue(app.buttons["map-show"].waitForNonExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["\(count) photos"].firstMatch.waitForExistence(timeout: 20), "the grid shows the \(count) photos of the pin")
+        XCTAssertTrue(app.buttons["remove-filter-only"].firstMatch.waitForExistence(timeout: 20), "the grid is narrowed to the pin's photos, and says so")
         keep("map-grid")
     }
 
@@ -130,16 +130,86 @@ final class DataScreensTests: XCTestCase {
         zebra.tap()
         let synonyms = any(app, "keyword-synonyms")
         tap(synonyms)
+        // (the sheet moves up when the keyboard comes)
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
         synonyms.typeText("Quagga")
         keep("keyword-form")
         app.buttons["keyword-save"].tap()
         XCTAssertTrue(app.buttons["keyword-save"].waitForNonExistence(timeout: 10))
 
         zebra.swipeLeft()
-        tap(app.buttons["Delete"].firstMatch)
-        // (the dialog's button)
-        tap(app.buttons.matching(identifier: "Delete").allElementsBoundByIndex.last ?? app.buttons["Delete"])
+        // (the row keeps a "Delete" without a place beside the one that shows)
+        let delete = app.buttons.matching(identifier: "Delete")
+        let shows = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in MainActor.assumeIsolated { delete.allElementsBoundByIndex.contains { $0.isHittable } } }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [shows], timeout: 20), .completed)
+        delete.allElementsBoundByIndex.first { $0.isHittable }?.tap()
+        XCTAssertTrue(app.staticTexts["Delete “Zebra”?"].waitForExistence(timeout: 10))
+        delete.allElementsBoundByIndex.last { $0.isHittable }?.tap()
         XCTAssertTrue(zebra.waitForNonExistence(timeout: 20))
+    }
+
+    /// What the engine refuses is told over the sheet it was asked in, in words.
+    func testARefusalIsToldOverASheet() {
+        let app = launch()
+        openSettings("settings-metadata", in: app)
+        tap(any(app, "settings-keywords"))
+        tap(app.buttons["keyword-new"])
+        let field = app.alerts.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.typeText("Zebra*")
+        app.alerts.buttons["Add"].tap()
+        let alert = app.alerts["Something went wrong"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 20))
+        XCTAssertTrue(alert.staticTexts.allElementsBoundByIndex.contains { $0.label.hasPrefix("Keyword names can't end") })
+        keep("refusal")
+        alert.buttons["OK"].tap()
+        XCTAssertTrue(alert.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["keyword-new"].exists, "the sheet is still open")
+    }
+
+    /// The boxes of one photo's faces, reached from a person: naming one and removing one.
+    func testFaceBoxesOfAPhoto() {
+        let app = launch()
+        open("place-people", in: app)
+        tap(app.buttons.matching(identifier: "person").matching(NSPredicate(format: "label CONTAINS 'Ada'")).firstMatch)
+        tap(app.buttons["Show Photos"].firstMatch)
+        XCTAssertTrue(app.buttons["remove-filter-person"].firstMatch.waitForExistence(timeout: 20))
+        // (of the two photos one has another face as well)
+        let boxes = app.descendants(matching: .any).matching(identifier: "face-box")
+        tap(any(app, "photo-cell"))
+        tap(app.buttons["tool-info"], 60)
+        let edit = app.buttons["faces-edit"]
+        for _ in 0..<6 where !edit.isHittable { app.scrollViews["info-panel"].firstMatch.swipeUp() }
+        keep("info-people")
+        tap(edit)
+        XCTAssertTrue(boxes.firstMatch.waitForExistence(timeout: 30))
+        let count = boxes.count
+        boxes.firstMatch.tap()
+        XCTAssertTrue(app.buttons["face-name"].waitForExistence(timeout: 10))
+        keep("face-boxes")
+        app.buttons["face-remove"].tap()
+        let fewer = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in MainActor.assumeIsolated { boxes.count == count - 1 } }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [fewer], timeout: 20), .completed)
+        app.buttons["faces-done"].tap()
+        XCTAssertTrue(app.buttons["faces-done"].waitForNonExistence(timeout: 10))
+    }
+
+    func testMakeAKeywordSet() {
+        let app = launch()
+        openSettings("settings-metadata", in: app)
+        tap(app.buttons["Keyword Sets…"].firstMatch)
+        tap(any(app, "keyword-set-new"))
+        let name = app.textFields["keyword-set-name"]
+        tap(name)
+        name.typeText("Wedding")
+        let first = app.textFields["keyword-slot-1"]
+        tap(first)
+        first.typeText("Bride")
+        keep("keyword-set-form")
+        app.buttons["keyword-set-save"].tap()
+        XCTAssertTrue(app.staticTexts["Wedding"].firstMatch.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["Bride"].firstMatch.exists)
+        keep("keyword-sets")
     }
 
     func testBackupAndDriveScreens() {
@@ -197,14 +267,15 @@ final class DataScreensTests: XCTestCase {
         key.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 7) + "test-key")
         app.buttons["Connect"].tap()
         XCTAssertTrue(problem.waitForNonExistence(timeout: 30))
-        tap(app.staticTexts["http://127.0.0.1:\(server.port)"])
+        let row = any(app, "server")
+        tap(row)
         XCTAssertTrue(app.staticTexts["Trip"].waitForExistence(timeout: 30))
         keep("server-albums")
         app.navigationBars.buttons.firstMatch.tap()
-        app.staticTexts["http://127.0.0.1:\(server.port)"].swipeLeft()
+        row.swipeLeft()
         tap(app.buttons["Remove"].firstMatch)
         tap(app.buttons.matching(identifier: "Remove").allElementsBoundByIndex.last ?? app.buttons["Remove"])
-        XCTAssertTrue(app.staticTexts["http://127.0.0.1:\(server.port)"].waitForNonExistence(timeout: 10))
+        XCTAssertTrue(row.waitForNonExistence(timeout: 10))
     }
 }
 

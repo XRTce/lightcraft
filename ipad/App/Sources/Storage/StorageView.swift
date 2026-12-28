@@ -23,6 +23,7 @@ struct StorageView: View {
             if !storage.offline.isEmpty { missing }
         }
         .navigationTitle("Photos on Drives")
+        .navigationBarTitleDisplayMode(.inline)
         .task(id: storage.photos.count + library.tasks.count) { previews = try? await library.engine?.ask(.smartPreviews) }
         .refreshable {
             if await storage.openFolders() { library.redrawAll() }
@@ -38,7 +39,7 @@ struct StorageView: View {
                 Task { await storage.refresh() }
             }
         } message: { folder in
-            Text("\(storage.count(in: folder)) photos stay in the library with their edits, but their originals can't be read until you choose the folder again.")
+            Text("Its ^[\(storage.count(in: folder)) photo](inflect: true) will stay in the library with all edits, but the originals can't be read until you choose the folder again.")
         }
         .alert("Photos on Drives", isPresented: Binding { storage.outcome != nil } set: { if !$0 { storage.outcome = nil } }) {
             Button("OK") {}
@@ -55,7 +56,7 @@ struct StorageView: View {
                 } label: {
                     Label {
                         Text(folder.name)
-                        Text("\(storage.count(in: folder)) photos")
+                        Text("^[\(storage.count(in: folder)) photo](inflect: true)")
                     } icon: {
                         Image(systemName: storage.isConnected(folder) ? "externaldrive" : "externaldrive.badge.xmark")
                     }
@@ -86,7 +87,7 @@ struct StorageView: View {
                     LabeledContent("On This iPad", value: "\(previews.count) (\(previews.bytes.formatted(.byteCount(style: .file))))")
                 }
                 if !withoutPreview.isEmpty {
-                    Button("Make for \(withoutPreview.count) Connected Photos") { library.run(.makeSmartPreviews(of: withoutPreview)) }
+                    Button("Make for ^[\(withoutPreview.count) Connected Photo](inflect: true)") { library.run(.makeSmartPreviews(of: withoutPreview)) }
                         .disabled(library.tasks.contains { $0.kind == "smartPreviews" })
                 }
                 if let task = library.tasks.first(where: { $0.kind == "smartPreviews" }) {

@@ -150,11 +150,11 @@ private struct InfoMenu: View {
     private func exchange(_ call: Call) async {
         guard let done = await library.ask(call, as: Files.self) else { return }
         guard !done.failed.isEmpty else {
-            outcome = done.written.map { String(localized: "\($0.count) XMP files were saved.") } ?? String(localized: "The files were read.")
+            outcome = done.written.map { counted("Saved: ^[\($0.count) XMP file](inflect: true).") } ?? String(localized: "The files were read.")
             return
         }
         let reasons = Set(done.failed.map(\.error)).sorted().prefix(3).joined(separator: "\n")
-        library.failure = String(localized: "\(done.failed.count) of \(ids.count) photos were left out:\n\(reasons)")
+        library.failure = String(localized: "Left out: \(done.failed.count) of \(ids.count).\n\(reasons)")
     }
 
     private func change(_ call: Call) {

@@ -43,7 +43,7 @@ final class PeopleModel {
     nonisolated struct Unnamed: Decodable, Sendable { let total: Int; let faces: [Face] }
     nonisolated struct Progress: Decodable, Sendable { let photosDone: Int?; let pendingPhotos: Int; let saveError: String? }
     nonisolated struct Downloads: Decodable, Sendable {
-        nonisolated struct One: Decodable, Identifiable, Sendable { let id: String; let state: String; let bytes: Int64; let total: Int64?; let error: String? }
+        nonisolated struct One: Decodable, Identifiable, Sendable { let id: String; let state: String; let bytes: Int64?; let total: Int64?; let error: String? }
         let running: Bool
         let downloads: [One]
     }

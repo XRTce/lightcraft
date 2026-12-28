@@ -115,7 +115,7 @@ struct PhotoMapView: View {
     private var strip: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("\(chosen.count) photos").font(.headline)
+                Text("^[\(chosen.count) photo](inflect: true)").font(.headline)
                 Spacer()
                 Button("Show in Grid") {
                     library.run(.showOnly(chosen))
@@ -320,7 +320,7 @@ private final class PhotoPinView: MKAnnotationView {
         count.text = photos.count.formatted()
         let width = max(20, count.intrinsicContentSize.width + 10)
         count.frame = CGRect(x: bounds.width - width + 8, y: -8, width: width, height: 20)
-        accessibilityLabel = String(localized: "\(photos.count) photos")
+        accessibilityLabel = counted("^[\(photos.count) photo](inflect: true)")
         guard let first = photos.first, let engine else { return }
         loading = Task { [weak self] in
             guard let image = try? await engine.thumbnail(first, longEdge: 192), !Task.isCancelled else { return }

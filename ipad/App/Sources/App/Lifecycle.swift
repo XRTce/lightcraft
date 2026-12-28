@@ -101,7 +101,7 @@ struct LibraryUnavailableView: View {
                 Text(text(of: error))
             } else {
                 Text("The file that lists your photos and edits can't be read. The photos themselves have not been changed.")
-                Text(text(of: error)).font(.caption).foregroundStyle(.tertiary).textSelection(.enabled)
+                Text(text(of: error)).font(.footnote).foregroundStyle(.secondary).padding(.top, 4).textSelection(.enabled)
             }
         } actions: {
             if backup.isRunning {

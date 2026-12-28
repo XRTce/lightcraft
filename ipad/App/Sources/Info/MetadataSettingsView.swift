@@ -54,7 +54,7 @@ struct MetadataSettingsView: View {
                 Task {
                     guard let done = await library.ask(.writeWaitingSidecars, as: Waiting.self) else { return }
                     outcome = done.written + done.waiting == 0
-                        ? String(localized: "No files are waiting.") : String(localized: "\(done.written) files were saved, \(done.waiting) still wait for their drive.")
+                        ? String(localized: "No files are waiting.") : String(localized: "Saved: \(done.written). Still waiting for their drive: \(done.waiting).")
                 }
             }
         } header: {

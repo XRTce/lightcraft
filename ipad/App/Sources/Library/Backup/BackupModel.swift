@@ -109,19 +109,19 @@ final class BackupModel {
 
 nonisolated extension BackupSummary {
     var message: String {
-        var lines = [String(localized: "\(Int(photos)) photos are backed up. \(Int(copied)) files were new.")]
+        var lines = [counted("Backed up: ^[\(Int(photos)) photo](inflect: true). New files: \(Int(copied)).")]
         if withoutOriginal > 0 {
-            lines.append(String(localized: "The originals of \(Int(withoutOriginal)) photos are on other drives or missing. The backup has only their edits."))
+            lines.append(counted("On other drives or missing: the originals of ^[\(Int(withoutOriginal)) photo](inflect: true). The backup has only their edits."))
         }
-        return (lines + problems(failed, String(localized: "\(failed.count) files could not be read:"))).joined(separator: "\n")
+        return (lines + problems(failed, String(localized: "Could not be read (\(failed.count)):"))).joined(separator: "\n")
     }
 }
 
 nonisolated extension RestoreSummary {
     var message: String {
         if cancelled { return String(localized: "Nothing was restored. Your library is as it was.") }
-        var lines = [String(localized: "\(Int(photos)) photos were restored.")]
-        lines += problems(failed, String(localized: "\(failed.count) originals could not be restored:"))
+        var lines = [counted("Restored: ^[\(Int(photos)) photo](inflect: true).")]
+        lines += problems(failed, String(localized: "Originals that could not be restored (\(failed.count)):"))
         let name = URL(filePath: setAside).lastPathComponent
         lines.append(String(localized: "The library you had before is in the Files app as “\(name)”. Delete it there when you no longer need it."))
         return lines.joined(separator: "\n")

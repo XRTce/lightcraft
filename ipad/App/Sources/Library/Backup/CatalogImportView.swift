@@ -32,6 +32,7 @@ struct CatalogImportView: View {
             if let done { result(done) }
         }
         .navigationTitle("Import Catalog")
+        .navigationBarTitleDisplayMode(.inline)
         .fileImporter(isPresented: $picking, allowedContentTypes: [UTType(filenameExtension: "lrcat") ?? .data, .database]) { picked in
             guard case .success(let file) = picked else { return }
             Task { await read(file) }
@@ -50,13 +51,13 @@ struct CatalogImportView: View {
             Section {
                 NavigationLink("Photos on Drives") { StorageView() }
             } header: {
-                Text("\(done.missing.count) Originals Not Found")
+                Text("^[\(done.missing.count) Original](inflect: true) Not Found")
             } footer: {
                 Text("Their photos are in the library with ratings and edits. Look for the originals in the folder or drive they are on now.")
             }
         }
         if !done.failed.isEmpty {
-            Section("\(done.failed.count) Photos Left Out") {
+            Section("^[\(done.failed.count) Photo](inflect: true) Left Out") {
                 ForEach(Array(done.failed.prefix(20).enumerated()), id: \.offset) { Text("\(URL(filePath: $0.element.path).lastPathComponent): \($0.element.reason)").font(.footnote) }
             }
         }

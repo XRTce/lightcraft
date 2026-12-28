@@ -35,6 +35,8 @@ struct KeywordManagerView: View {
     @State private var exported: TextFile?
     @State private var outcome: String?
     @State private var showsSets = false
+    /// A new keyword, which the list scrolls to.
+    @State private var created: String?
 
     private struct Creating { let parent: String? }
     /// Keywords that need another one chosen: to go into it, or to become it.
@@ -43,12 +45,15 @@ struct KeywordManagerView: View {
     private var all: [KeywordNode] { tree?.flatMap(\.all) ?? [] }
 
     var body: some View {
-        List(selection: $chosen) {
-            if !search.isEmpty {
-                ForEach(all.filter { $0.name.localizedStandardContains(search) }) { row($0, title: Keywords.shown($0.path)) }
-            } else {
-                ForEach(tree ?? []) { KeywordBranch(node: $0, open: $open) { row($0, title: $0.name) } }
+        ScrollViewReader { list in
+            List(selection: $chosen) {
+                if !search.isEmpty {
+                    ForEach(all.filter { $0.name.localizedStandardContains(search) }) { row($0, title: Keywords.shown($0.path)) }
+                } else {
+                    ForEach(tree ?? []) { KeywordBranch(node: $0, open: $open) { row($0, title: $0.name) } }
+                }
             }
+            .onChange(of: created) { if let created { withAnimation { list.scrollTo(created, anchor: .center) } } }
         }
         .environment(\.editMode, .constant(isChoosing ? .active : .inactive))
         .overlay { placeholder }
@@ -58,7 +63,7 @@ struct KeywordManagerView: View {
         .toolbar { toolbar }
         .task(id: library.history) { await load() }
         .alert(creating?.parent.map { "New Keyword in “\(Keywords.shown($0))”" } ?? "New Keyword", isPresented: Binding { creating != nil } set: { if !$0 { creating = nil } }) {
-            TextField("Name", text: $name)
+            TextField("Name", text: $name).autocorrectionDisabled()
             Button("Cancel", role: .cancel) {}
             Button("Add", action: create).disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
         }
@@ -78,10 +83,10 @@ struct KeywordManagerView: View {
         ) { keywords in
             Button("Delete", role: .destructive) { change(.deleteKeywords(keywords.map(\.path))) }
         } message: { keywords in
-            Text("Keywords inside go too. \(keywords.map(\.count).reduce(0, +)) photos lose them. You can undo it.")
+            Text("Keywords inside go too. They are taken from ^[\(keywords.map(\.count).reduce(0, +)) photo](inflect: true). You can undo it.")
         }
         .confirmationDialog("Remove Unused Keywords?", isPresented: $purging, titleVisibility: .visible) {
-            Button("Remove \(unused) Keywords", role: .destructive) { change(.removeUnusedKeywords) }
+            Button("Remove ^[\(unused) Keyword](inflect: true)", role: .destructive) { change(.removeUnusedKeywords) }
         } message: {
             Text("They are taken off the list because no photo has them. You can undo it.")
         }
@@ -112,12 +117,13 @@ struct KeywordManagerView: View {
                 if marks.parent == node.path { Image(systemName: "tray.and.arrow.down").foregroundStyle(.secondary).accessibilityLabel("New keywords go inside") }
                 if marks.shortcut.contains(node.path) { Image(systemName: "star.fill").foregroundStyle(.secondary).accessibilityLabel("Favorite") }
                 Spacer()
-                Text(node.count, format: .number).foregroundStyle(.secondary).monospacedDigit().accessibilityLabel("\(node.count) photos")
+                Text(node.count, format: .number).foregroundStyle(.secondary).monospacedDigit().accessibilityLabel(counted("^[\(node.count) photo](inflect: true)"))
             }
             .contentShape(.rect)
         }
         .foregroundStyle(.primary)
         .tag(node.path)
+        .id(node.path)
         .accessibilityIdentifier("keyword-\(node.path)")
         .swipeActions(edge: .trailing) { Button("Delete", systemImage: "trash", role: .destructive) { deleting = [node] } }
         .contextMenu { menu(node) }
@@ -183,7 +189,13 @@ struct KeywordManagerView: View {
     private func create() {
         guard let creating else { return }
         if let parent = creating.parent { open.insert(parent) }
-        change(.createKeyword(name.trimmingCharacters(in: .whitespaces), inside: creating.parent))
+        let name = name.trimmingCharacters(in: .whitespaces)
+        created = nil
+        Task {
+            await library.run(.createKeyword(name, inside: creating.parent)).value
+            await load()
+            created = [creating.parent, name].compactMap(\.self).joined(separator: "|")
+        }
     }
 
     private func change(_ call: Call) {
@@ -221,7 +233,7 @@ struct KeywordManagerView: View {
                     return try String(contentsOf: file, encoding: .utf8)
                 }.value
                 guard let done = try await library.engine?.ask(.importKeywords(text), as: Imported.self) else { return }
-                outcome = String(localized: "\(done.added) keywords were added, \(done.updated) known ones got new synonyms.")
+                outcome = counted("Added: ^[\(done.added) keyword](inflect: true). Known ones with new synonyms: \(done.updated).")
             }
             await load()
         }

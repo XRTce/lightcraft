@@ -74,11 +74,11 @@ struct TrackView: View {
                 if matches.skipped.noTime > 0 { LabeledContent("Without a Time", value: matches.skipped.noTime.formatted()) }
                 if matches.skipped.hasGps > 0 { LabeledContent("Have a Place Already", value: matches.skipped.hasGps.formatted()) }
             }
-            Button("Set the Places of \(matches?.tagged ?? 0) Photos") { Task { await tag() } }
+            Button("Set the Places of ^[\(matches?.tagged ?? 0) Photo](inflect: true)") { Task { await tag() } }
                 .disabled((matches?.tagged ?? 0) == 0)
                 .accessibilityIdentifier("track-tag")
         } header: {
-            Text("\(photos.count) Photos in the Grid")
+            Text("^[\(photos.count) Photo](inflect: true) in the Grid")
         }
         Section {
             Button("Choose Another File…") { picking = true }
@@ -88,7 +88,7 @@ struct TrackView: View {
 
     private func tag() async {
         guard let done = await library.ask(.placeFromTrack(photos, replacing: replaces, trying: false), as: Matches.self) else { return }
-        outcome = String(localized: "\(done.tagged) photos have a place now. You can undo it.")
+        outcome = counted("Placed: ^[\(done.tagged) photo](inflect: true). You can undo it.")
     }
 
     /// `2026-05-01T10:00:00` as people read it.

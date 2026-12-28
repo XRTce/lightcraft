@@ -31,6 +31,7 @@ struct BackupView: View {
         }
         .disabled(backup.isRunning && backup.task == nil)
         .navigationTitle("Library Backup")
+        .navigationBarTitleDisplayMode(.inline)
         .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { picked in
             guard case .success(let folder) = picked else { return }
             Task { if restoring { await backup.look(in: folder) } else { await backup.backUp(to: folder) } }
@@ -62,7 +63,7 @@ extension View {
         confirmationDialog("Restore This Backup?", isPresented: Binding { backup.found != nil } set: { if !$0 { backup.found = nil } }, titleVisibility: .visible, presenting: backup.found) { found in
             Button("Replace Library", role: .destructive) { Task { await backup.restore(found) } }
         } message: { found in
-            Text("\(Int(found.info.photos)) photos, \(Int64(clamping: found.info.bytes).formatted(.byteCount(style: .file))), backed up on \(Date(timeIntervalSince1970: Double(found.info.created)).formatted(date: .long, time: .shortened)). It takes the place of the library you have now.")
+            Text("^[\(Int(found.info.photos)) photo](inflect: true), \(Int64(clamping: found.info.bytes).formatted(.byteCount(style: .file))), backed up on \(Date(timeIntervalSince1970: Double(found.info.created)).formatted(date: .long, time: .shortened)). It takes the place of the library you have now.")
         }
         .alert("Library Backup", isPresented: Binding { backup.outcome != nil } set: { if !$0 { backup.outcome = nil } }) {
             Button("OK", action: seen)

@@ -23,7 +23,7 @@ struct PeopleView: View {
             VStack(alignment: .leading, spacing: 24) {
                 if let models = model.models, !models.isReady { FaceSetup(models: models) }
                 if let progress = model.progress, progress.pendingPhotos > 0 {
-                    ProgressView { Text("Looking for faces. \(progress.pendingPhotos) photos to go. This pauses when the iPad is hot or its battery is low.") }
+                    ProgressView { Text("Looking for faces. ^[\(progress.pendingPhotos) photo](inflect: true) to go. This pauses when the iPad is hot or its battery is low.") }
                         .frame(maxWidth: .infinity)
                 }
                 if !model.shown.isEmpty || showsHidden { peopleGrid }
@@ -44,7 +44,7 @@ struct PeopleView: View {
         }
         .safeAreaInset(edge: .bottom) { if !chosen.isEmpty { chosenBar } }
         .sheet(isPresented: $naming) {
-            NamePicker(title: "Name \(chosen.count) Faces", suggested: Array(chosen).compactMap { $0.suggestion?.name }.first) { name in
+            NamePicker(title: "Name ^[\(chosen.count) Face](inflect: true)", suggested: Array(chosen).compactMap { $0.suggestion?.name }.first) { name in
                 let faces = Array(chosen)
                 chosen = []
                 Task { await model.name(faces, name) }
@@ -62,7 +62,7 @@ struct PeopleView: View {
                     VStack(spacing: 4) {
                         FaceImage(photo: person.photo, face: person.face).clipShape(.circle)
                         Text(person.name).font(.subheadline).lineLimit(1)
-                        Text("\(Int(person.photos)) photos").font(.caption).foregroundStyle(.secondary)
+                        Text("^[\(Int(person.photos)) photo](inflect: true)").font(.caption).foregroundStyle(.secondary)
                     }
                     .opacity(model.hidden.contains(person.name) ? 0.5 : 1)
                     .contentShape(.rect)
@@ -82,7 +82,7 @@ struct PeopleView: View {
     private func unnamedGrid(_ unnamed: PeopleModel.Unnamed) -> some View {
         VStack(alignment: .leading) {
             Text("Who Is This?").font(.title3.bold()).accessibilityAddTraits(.isHeader)
-            Text("\(unnamed.total) faces have no name. Look-alikes are next to each other: choose those of one person and name them together.")
+            Text("Without a name: ^[\(unnamed.total) face](inflect: true). Look-alikes are next to each other: choose those of one person and name them together.")
                 .font(.subheadline).foregroundStyle(.secondary)
             FaceGrid(faces: unnamed.faces, chosen: $chosen)
         }
@@ -167,7 +167,7 @@ struct PersonView: View {
             if let faces {
                 VStack(alignment: .leading, spacing: 24) {
                     if !faces.more.isEmpty { section("Also \(name)?", faces.more) }
-                    section("\(faces.total) Faces", faces.confirmed)
+                    section("^[\(faces.total) Face](inflect: true)", faces.confirmed)
                 }
                 .padding()
             } else {
@@ -245,7 +245,8 @@ struct PersonView: View {
 
     private func load() async {
         faces = await library.ask(.faces(of: name))
-        if faces == nil { dismiss() }
+        // (the last face can have lost this name just now)
+        if faces?.total ?? 0 == 0 { dismiss() }
     }
 }
 
