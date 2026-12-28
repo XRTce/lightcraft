@@ -24,6 +24,7 @@ struct InfoPanel: View {
                     if ids.count == 1, let photo = ids.first { FacesSection(photo: photo) }
                     PlaceSection(info: info, ids: ids)
                     CameraSection(info: info, ids: ids)
+                    if ids.count == 1, let photo = ids.first { RecipeSection(photo: photo) }
                 }
                 .id(ids)
                 .padding(.bottom, 40)
@@ -301,6 +302,40 @@ private struct CameraSection: View {
         case "filmCamera": "Film Camera"
         default: "Film Lens"
         }
+    }
+}
+
+/// `photo.fujiRecipe`.
+nonisolated struct FilmRecipe: Decodable, Equatable, Sendable {
+    nonisolated struct Line: Decodable, Equatable, Sendable { let tag: Int; let label: String; let value: String }
+    let present: Bool
+    let text: String?
+    let lines: [Line]?
+}
+
+/// The film simulation and what else was set in a Fujifilm camera. Nothing for other photos.
+struct RecipeSection: View {
+    let photo: UInt64
+    @Environment(LibraryModel.self) private var library
+    @State private var recipe: FilmRecipe?
+
+    var body: some View {
+        // (a stack, not a group: an empty group has nothing the task below could run on)
+        VStack(spacing: 0) {
+            if let recipe, let lines = recipe.lines {
+                PanelSection(String(localized: "Fujifilm Recipe"), id: "info.recipe", isOpen: true) {
+                    ForEach(lines, id: \.tag) { line in
+                        LabeledContent(line.label, value: line.value).font(.subheadline).frame(minHeight: 32).textSelection(.enabled)
+                    }
+                    if let text = recipe.text {
+                        Button("Copy Recipe", systemImage: "doc.on.doc") { UIPasteboard.general.string = text }
+                            .font(.subheadline).frame(minHeight: Design.row)
+                    }
+                }
+            }
+        }
+        // (only a hint: a photo whose original is away has its other information)
+        .task(id: photo) { recipe = try? await library.engine?.ask(.filmRecipe(of: photo), as: FilmRecipe.self) }
     }
 }
 

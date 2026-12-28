@@ -7,6 +7,11 @@ nonisolated extension Call {
     static func downloadFaceModel(_ id: String) -> Call { Call("faces.models.download", ["id": JSON(id), "acknowledged": true]) }
     static let faceDownloads = Call("faces.models.downloads")
     static func cancelFaceDownload(_ id: String) -> Call { Call("faces.models.downloadCancel", ["id": JSON(id)]) }
+    static func useFaceModel(_ id: String) -> Call { Call("faces.models.select", ["id": JSON(id)]) }
+    /// What a model file is, and its terms. Installs nothing.
+    static func inspectFaceModel(_ path: String) -> Call { Call("faces.models.inspect", ["path": JSON(path)]) }
+    /// Only after the person has seen the model's terms and accepted them. Tries the model before it is used.
+    static func installFaceModel(_ path: String) -> Call { Call("faces.models.install", ["path": JSON(path), "acknowledged": true]) }
     static func removeFaceModel(_ id: String) -> Call { Call("faces.models.remove", ["id": JSON(id)]) }
     static func recognizeFaces(_ on: Bool) -> Call { Call("faces.enable", ["enabled": JSON(on)]) }
     /// Reports how far the scan is, and does none of it.

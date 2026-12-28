@@ -130,6 +130,8 @@ private struct ToolPanel: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        // (what is scrolled ends below the toolbar, whose buttons float)
+        .mask { Rectangle().ignoresSafeArea(edges: [.bottom, .horizontal]) }
         .fadesAroundHeldControl()
         .background(Design.panel)
     }

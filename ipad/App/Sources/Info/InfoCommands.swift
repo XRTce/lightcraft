@@ -28,6 +28,12 @@ nonisolated extension Call {
     static let placeNames = Call("metadata.placeNamesStatus")
     static let downloadPlaceNames = Call("metadata.downloadPlaceNames")
     static func fillPlaceNames(of ids: [UInt64]) -> Call { Call("metadata.reverseGeocode", ["ids": JSON(ids)]) }
+    /// Pages of the whole library, whatever the grid shows.
+    static func everyPhoto(from offset: Int, _ count: Int) -> Call { Call("catalog.query", ["filter": .object([:]), "offset": JSON(offset), "limit": JSON(count)]) }
+    /// Those that have no profile although the lens list may know their lens.
+    static func lookUpLenses(of ids: [UInt64]) -> Call { Call("library.refreshLensProfiles", ["ids": JSON(ids)]) }
+    /// The camera's own film settings, from a Fujifilm file.
+    static func filmRecipe(of id: UInt64) -> Call { Call("photo.fujiRecipe", ["id": JSON(id)]) }
     static func allInfo(of id: UInt64) -> Call { Call("photo.allMetadata", ["id": JSON(id)]) }
 
     // MARK: Files beside the photos

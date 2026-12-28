@@ -7,6 +7,7 @@ struct PlaceSection: View {
     let info: PhotoInfo
     let ids: [UInt64]
     @Environment(LibraryModel.self) private var library
+    @Environment(Router.self) private var router
     @State private var picking = false
     @State private var asksToDownload = false
     @State private var filling = false
@@ -31,6 +32,13 @@ struct PlaceSection: View {
                         .accessibilityIdentifier("info-place")
                     Spacer()
                     Menu {
+                        if info.placed > 0 {
+                            Button("Show in Map", systemImage: "map") {
+                                router.mapped = ids.first
+                                router.place = .map
+                            }
+                            .accessibilityIdentifier("place-map")
+                        }
                         if info.placed > 0 { Button("Fill In Place Names", systemImage: "text.badge.plus") { Task { await fill() } } }
                         Section {
                             if let place = info.places.first {

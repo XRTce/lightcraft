@@ -7,6 +7,7 @@ struct PhotoMapView: View {
     /// Shows the photos chosen here in the grid; the view that opened this one leaves it.
     let showPhotos: () -> Void
     @Environment(LibraryModel.self) private var library
+    @Environment(Router.self) private var router
     @State private var placed: [PlacedPhoto]?
     @State private var chosen: [UInt64] = []
     @State private var map: MapModel?
@@ -38,12 +39,20 @@ struct PhotoMapView: View {
             .toolbar { toolbar }
             // (the map itself comes from Apple; it is told the region on screen, never the photos)
             .task(id: Shown(photos: library.photos.count, history: library.history)) {
-                placed = await library.ask(.placedPhotos, as: Answer.self)?.photos ?? []
-                let known = Set(placed?.map(\.id) ?? [])
-                chosen = chosen.filter(known.contains)
+                // (at once: this can start again while it waits, and a second model would lose what the first was told)
                 let model = map ?? MapModel(library: library)
-                await model.load()
                 map = model
+                let photos = await library.ask(.placedPhotos, as: Answer.self)?.photos ?? []
+                await model.load()
+                guard !Task.isCancelled else { return }
+                chosen = chosen.filter(Set(photos.map(\.id)).contains)
+                // (with the pins, so that the map does not go to all of them first)
+                if let photo = photos.first(where: { $0.id == router.mapped }) {
+                    chosen = [photo.id]
+                    model.target = .init(lat: photo.lat, lon: photo.lon, metres: 2000, jumps: true)
+                }
+                placed = photos
+                router.mapped = nil
             }
             .sheet(item: $sheet) { sheet in
                 if let map {
@@ -132,7 +141,7 @@ struct PhotoMapView: View {
             .frame(height: 100)
         }
         .padding()
-        .glassEffect(in: .rect(cornerRadius: 24))
+        .background(.regularMaterial, in: .rect(cornerRadius: 24))
         .padding()
     }
 }
@@ -151,10 +160,12 @@ private struct MapThumbnail: View {
                 .overlay { if let image { Image(decorative: image, scale: 1).resizable().scaledToFill() } }
                 .frame(width: 100, height: 100)
                 .clipShape(.rect(cornerRadius: 8))
+                .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .hoverEffect()
         .accessibilityLabel(library.photos.first { $0.id == photo }?.name ?? "")
+        .accessibilityIdentifier("map-thumbnail")
         .task(id: library.version(of: photo)) { image = try? await library.engine?.thumbnail(photo, longEdge: 256) }
     }
 }
@@ -220,10 +231,10 @@ private struct ClusterMap: UIViewRepresentable {
             view.removeAnnotations(view.annotations)
             let pins = photos.map(Pin.init)
             view.addAnnotations(pins)
-            if isNew, !pins.isEmpty { view.showAnnotations(pins, animated: false) }
+            if isNew, !pins.isEmpty, map?.target == nil { view.showAnnotations(pins, animated: false) }
         }
         if let target = map?.target {
-            view.setRegion(MKCoordinateRegion(center: .init(latitude: target.lat, longitude: target.lon), latitudinalMeters: target.metres, longitudinalMeters: target.metres), animated: true)
+            view.setRegion(MKCoordinateRegion(center: .init(latitude: target.lat, longitude: target.lon), latitudinalMeters: target.metres, longitudinalMeters: target.metres), animated: !target.jumps)
             Task { map?.target = nil }
         }
     }
