@@ -24,7 +24,7 @@ struct ImportFolderIntent: AppIntent {
 
     @Parameter(title: "Folder", supportedContentTypes: [.folder]) var folder: IntentFile
     @Parameter(title: "New Album") var album: String?
-    @Dependency private var library: LibraryModel
+    @Dependency var library: LibraryModel
 
     static var parameterSummary: some ParameterSummary { Summary("Import photos from \(\.$folder)") { \.$album } }
 
@@ -49,7 +49,7 @@ struct ApplyPresetIntent: AppIntent {
 
     @Parameter(title: "Preset") var preset: EditPresetEntity
     @Parameter(title: "Album") var album: AlbumEntity?
-    @Dependency private var library: LibraryModel
+    @Dependency var library: LibraryModel
 
     static var parameterSummary: some ParameterSummary { Summary("Apply \(\.$preset) to \(\.$album)") }
 
@@ -68,8 +68,8 @@ struct ExportIntent: AppIntent {
 
     @Parameter(title: "Export Preset") var preset: ExportPresetEntity
     @Parameter(title: "Album") var album: AlbumEntity?
-    @Dependency private var library: LibraryModel
-    @Dependency private var exporter: ExportModel
+    @Dependency var library: LibraryModel
+    @Dependency var exporter: ExportModel
 
     static var parameterSummary: some ParameterSummary { Summary("Export \(\.$album) with \(\.$preset)") }
 
@@ -89,7 +89,7 @@ struct ExportIntent: AppIntent {
 struct OpenAlbumIntent: OpenIntent {
     static let title: LocalizedStringResource = "Open Album"
     @Parameter(title: "Album") var target: AlbumEntity
-    @Dependency private var library: LibraryModel
+    @Dependency var library: LibraryModel
 
     @MainActor func perform() async throws -> some IntentResult {
         try await library.opened().run(.showAlbum(target.number))

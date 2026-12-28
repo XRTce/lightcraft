@@ -39,6 +39,7 @@ struct FilterPanel: View {
                 if !fields.isEmpty { RuleEditor(rules: $rules, fields: fields, albums: library.albums) }
                 if let failure { Label(failure, systemImage: "exclamationmark.triangle").foregroundStyle(.red) }
             }
+            .accessibilityIdentifier("filter-form")
             .navigationTitle("Filter")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -51,6 +52,8 @@ struct FilterPanel: View {
             }
         }
         .frame(minWidth: 380, idealWidth: 420, minHeight: 480, idealHeight: 720)
+        // (over photos the glass of a popover is too clear to read small text on)
+        .presentationBackground(.regularMaterial)
         .task {
             rules = RuleSet(filter["ruleSet"])
             fields = await library.ask(.ruleFields) ?? []
@@ -65,6 +68,7 @@ struct FilterPanel: View {
     /// A rule that is not filled in yet is no error to report, only not applied.
     private func apply(_ rules: RuleSet, _ before: RuleSet) {
         guard rules != RuleSet(filter["ruleSet"]), let engine = library.engine else { return }
+        library.forgetFilterAside()
         Task {
             do {
                 try await engine.run(.filter(["ruleSet": rules.rules.isEmpty ? .null : rules.json]))
@@ -124,7 +128,7 @@ struct FilterPanel: View {
                     .accessibilityIdentifier("filter-flag-\(flag)")
                 }
             }
-            HStack {
+            HStack(spacing: 0) {
                 ForEach(PhotoActions.labels, id: \.self) { label in
                     let isOn = chosen("labels", "label").contains(label)
                     Button { set(["labels": JSON(toggled(label, in: chosen("labels", "label"))), "label": .null]) } label: {
@@ -139,6 +143,7 @@ struct FilterPanel: View {
                 }
                 Spacer()
                 chip(String(localized: "No Label"), "circle", filter["unlabeled"].bool == true) { set(["unlabeled": JSON(filter["unlabeled"].bool != true)]) }
+                    .labelStyle(.titleOnly)
             }
         }
         .buttonStyle(.borderless)
@@ -169,7 +174,8 @@ struct FilterPanel: View {
                 .lineLimit(1)
                 .padding(.horizontal, 10)
                 .frame(minHeight: 36)
-                .background(isOn ? AnyShapeStyle(.tint.opacity(0.25)) : AnyShapeStyle(.quaternary), in: .capsule)
+                .foregroundStyle(isOn ? Color.white : Color.primary)
+                .background(isOn ? Color.accentColor : Color(uiColor: .tertiarySystemFill), in: .capsule)
                 .frame(minHeight: Design.row)
                 .contentShape(.rect)
         }
@@ -222,14 +228,13 @@ struct FilterPanel: View {
                 ForEach(keywords) { Text("\($0.path.replacing("|", with: " › ")) (\($0.count))").tag($0.path) }
             }
             .pickerStyle(.navigationLink)
-            ForEach(FilterText.texts, id: \.id) { key, title in
-                LabeledContent(title) { FilterTextField(title: title, value: filter[key].string ?? "") { set([key: $0.isEmpty ? .null : JSON($0)]) } }
-            }
+            ForEach(FilterText.texts, id: \.id) { FacetRow(field: $0.id, title: $0.title) }
         }
     }
 
     private var dates: some View {
         Section("Taken") {
+            DateTimeline()
             day("From", "dateFrom")
             day("Until", "dateTo")
         }
@@ -243,27 +248,6 @@ struct FilterPanel: View {
     }
 }
 
-/// Filters while the person types, a moment after the last key.
-private struct FilterTextField: View {
-    let title: String
-    let value: String
-    let onChange: (String) -> Void
-    @State private var text = ""
-
-    var body: some View {
-        TextField("Any", text: $text)
-            .multilineTextAlignment(.trailing)
-            .textInputAutocapitalization(.never)
-            .autocorrectionDisabled()
-            .accessibilityLabel(title)
-            .onChange(of: value, initial: true) { if value != text { text = value } }
-            .task(id: text) {
-                guard text != value, (try? await Task.sleep(for: .milliseconds(350))) != nil else { return }
-                onChange(text)
-            }
-    }
-}
-
 /// The active filters above the grid: always in sight, gone with one tap.
 struct FilterBar: View {
     @Environment(LibraryModel.self) private var library
@@ -271,7 +255,15 @@ struct FilterBar: View {
 
     var body: some View {
         let chips = FilterText.chips(library.state.filter)
-        if !chips.isEmpty {
+        if chips.isEmpty, library.filterIsAside {
+            HStack {
+                Text("Filter is off").font(.subheadline).foregroundStyle(.secondary)
+                Button("Turn On") { library.toggleFilter() }.buttonStyle(.glass).accessibilityIdentifier("filter-on")
+                Spacer()
+            }
+            .padding(.horizontal, Design.margin)
+            .padding(.vertical, 6)
+        } else if !chips.isEmpty {
             ScrollView(.horizontal) {
                 HStack(spacing: 8) {
                     ForEach(chips) { chip in
@@ -288,6 +280,7 @@ struct FilterBar: View {
                         .font(.subheadline)
                         .glassEffect(.regular.tint(.accentColor.opacity(0.25)).interactive(), in: .capsule)
                     }
+                    Button("Turn Off") { library.toggleFilter() }.buttonStyle(.glass).accessibilityIdentifier("filter-off")
                     Button("Clear All") { library.run(.clearFilter) }.buttonStyle(.glass).accessibilityIdentifier("clear-filters")
                 }
                 .padding(.horizontal, Design.margin)

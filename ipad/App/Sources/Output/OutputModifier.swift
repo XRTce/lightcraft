@@ -3,7 +3,7 @@ import UIKit
 
 /// A sheet over the window for a set of photos.
 enum OutputSheet: Identifiable, Hashable {
-    case export([UInt64]), print([UInt64]), merge(MergeKind, [UInt64])
+    case export([UInt64]), print([UInt64]), merge(MergeKind, [UInt64]), external(UInt64)
     var id: Self { self }
 }
 
@@ -33,6 +33,7 @@ private struct OutputModifier: ViewModifier {
                 case .export(let photos): ExportSheet(photos: photos).presentationSizing(.page)
                 case .print(let photos): PrintSheet(photos: photos).presentationSizing(.page)
                 case .merge(let kind, let photos): MergeSheet(kind: kind, photos: photos).presentationSizing(.page)
+                case .external(let photo): ExternalEditSheet(photo: photo).presentationSizing(.form)
                 }
             }
             .fullScreenCover(item: $router.slideshow) { SlideshowView(photos: $0.photos) }
@@ -77,8 +78,17 @@ private struct OutputModifier: ViewModifier {
                 JobBar(text: merger.progressText, part: merger.progress, isStopping: merger.isStopping) { merger.stop() }
                     .accessibilityIdentifier("merge-progress")
             }
+            if exporter.isCopying || exporter.note != nil {
+                HStack(spacing: 8) {
+                    if let note = exporter.note { Label(note, systemImage: "checkmark") } else { ProgressView(); Text("Copying Photo…") }
+                }
+                .padding(.horizontal, 20)
+                .frame(minHeight: Design.row)
+                .glassEffect(in: .capsule)
+                .accessibilityIdentifier("export-note")
+            }
         }
-        .padding(.bottom, exporter.isRunning || merger.isRunning ? 8 : 0)
+        .padding(.bottom, exporter.isRunning || merger.isRunning || exporter.isCopying || exporter.note != nil ? 8 : 0)
     }
 }
 

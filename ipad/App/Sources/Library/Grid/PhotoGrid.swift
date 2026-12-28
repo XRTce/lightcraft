@@ -13,7 +13,6 @@ struct PhotoGrid: UIViewControllerRepresentable {
         /// Another source starts at its top.
         var source: PhotoSource?
         var version: (UInt64) -> Int
-        var stacked: Set<UInt64>
         var missing: Set<UInt64>
         /// Of the missing ones those with a smart preview.
         var standIns: Set<UInt64> = []
@@ -22,13 +21,19 @@ struct PhotoGrid: UIViewControllerRepresentable {
         var style: GridStyle
         var size: Double
         var isSelecting: Bool
+        /// Heights of the bars over its top and bottom.
+        var bars = Bars()
+
+        struct Bars: Equatable { var top = 0.0; var bottom = 0.0 }
     }
 
     let library: LibraryModel
     let contents: Contents
     let onSelecting: (Bool) -> Void
     let onSize: (Double) -> Void
-    let onOpen: (UInt64) -> Void
+    let onOpen: (GridPlace) -> Void
+    /// The editor covers the grid.
+    let onCovered: () -> Void
     /// The menu for these photos; `nil` for the engine's selection.
     let menu: ([UInt64]?, UInt64) -> [PhotoActionSection]
     let perform: (PhotoAction.Effect) -> Void
@@ -91,6 +96,10 @@ final class PhotoGridController: UICollectionViewController, UICollectionViewDat
         let contents = grid.contents
 
         layout.style = contents.style
+        if collectionView.contentInset.top != contents.bars.top || collectionView.contentInset.bottom != contents.bars.bottom {
+            collectionView.contentInset = UIEdgeInsets(top: contents.bars.top, left: 0, bottom: contents.bars.bottom, right: 0)
+            collectionView.verticalScrollIndicatorInsets = collectionView.contentInset
+        }
         if !isPinching { layout.size = contents.size }
         if collectionView.isEditing != contents.isSelecting { collectionView.isEditing = contents.isSelecting }
 
@@ -165,7 +174,8 @@ final class PhotoGridController: UICollectionViewController, UICollectionViewDat
         guard let contents = grid?.contents, let photo = photo(id) else { return }
         cell.show(
             PhotoCell.Contents(
-                photo: photo, version: contents.version(id), isStacked: contents.stacked.contains(id), isMissing: contents.missing.contains(id), hasStandIn: contents.standIns.contains(id),
+                photo: photo, version: contents.version(id), isStacked: photo.stacked, isMissing: contents.missing.contains(id),
+                hasStandIn: contents.standIns.contains(id),
                 isSelecting: contents.isSelecting),
             pixels: pixels, engine: contents.engine, onStack: { [weak self] in self?.library.run(.toggleStack([$0])) })
     }
@@ -217,6 +227,7 @@ final class PhotoGridController: UICollectionViewController, UICollectionViewDat
 
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
+        grid?.onCovered()
         rest()
     }
 
@@ -238,6 +249,18 @@ final class PhotoGridController: UICollectionViewController, UICollectionViewDat
         let frame = layout.geometry.frames[place]
         guard frame.minY < seen.minY || frame.maxY > seen.maxY, let path = layout.path(of: place) else { return }
         collectionView.scrollToItem(at: path, at: .centeredVertically, animated: false)
+    }
+
+    private var inset = 0.0
+
+    /// A bar over the grid came or went: a grid at its top stays there, so that nothing lies under the bar, and the date that
+    /// sticks to the top moves with it.
+    override func scrollViewDidChangeAdjustedContentInset(_ scrollView: UIScrollView) {
+        let (old, new) = (inset, scrollView.adjustedContentInset.top)
+        guard new != old else { return }
+        inset = new
+        if scrollView.contentOffset.y <= -old + 1 { scrollView.contentOffset.y = -new }
+        layout.invalidateLayout(with: layout.invalidationContext(forBoundsChange: scrollView.bounds))
     }
 
     override func scrollViewWillBeginDragging(_ scrollView: UIScrollView) { library.pace = .pause }
@@ -358,7 +381,17 @@ final class PhotoGridController: UICollectionViewController, UICollectionViewDat
 
     /// A tap, or Return on the photo in focus.
     override func collectionView(_ collectionView: UICollectionView, performPrimaryActionForItemAt indexPath: IndexPath) {
-        if let id = source?.itemIdentifier(for: indexPath) { grid?.onOpen(id) }
+        guard let id = source?.itemIdentifier(for: indexPath), let cell = collectionView.cellForItem(at: indexPath) else { return }
+        grid?.onOpen(GridPlace(photo: id, frame: cell.convert(cell.bounds, to: view), picture: Thumbnails.shared.last(id)))
+    }
+
+    /// The cell of the active photo, which the editor closes into.
+    func cellToReturnTo() -> UIView? {
+        collectionView.layoutIfNeeded()
+        revealActive()
+        collectionView.layoutIfNeeded()
+        guard let active = grid?.contents.selection.active, let path = source?.indexPath(for: active) else { return nil }
+        return collectionView.cellForItem(at: path)
     }
 
     override func collectionView(_ collectionView: UICollectionView, shouldBeginMultipleSelectionInteractionAt indexPath: IndexPath) -> Bool { true }

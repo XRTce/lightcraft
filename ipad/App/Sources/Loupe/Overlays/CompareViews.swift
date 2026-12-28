@@ -6,6 +6,14 @@ struct PictureDrawing {
     let whole: CGImage?
     let detail: (image: CGImage, part: Part)?
 
+    init(whole: CGImage?, detail: (image: CGImage, part: Part)?) { (self.whole, self.detail) = (whole, detail) }
+
+    /// The loupe's own picture.
+    init(whole: LoupePicture?, detail: (image: LoupePicture, part: Part)?) {
+        self.whole = whole?.image
+        self.detail = detail.flatMap { detail in detail.image.image.map { ($0, detail.part) } }
+    }
+
     func draw(in context: GraphicsContext, _ frame: CGRect, smooth: Bool = true) {
         if let whole { context.draw(image(whole, smooth), in: frame) }
         if let detail {

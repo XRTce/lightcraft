@@ -18,6 +18,14 @@ struct FilmstripView: View {
                     CullBar(photo: GridPhotoMarks(photo), isCompact: width < 520)
                 }
                 Spacer(minLength: 0)
+                if library.isAutoSyncing, library.state.selection.ids.count > 1 {
+                    Button { library.setAutoSync(false) } label: {
+                        Label("Editing \(library.state.selection.ids.count) Together", systemImage: "xmark.circle.fill").lineLimit(1).font(.subheadline)
+                    }
+                    .frame(minHeight: Design.row)
+                    .accessibilityHint("Edit only this photo")
+                    .accessibilityIdentifier("auto-sync")
+                }
                 Button { withAnimation(.snappy) { isShown.toggle() } } label: {
                     Image(systemName: isShown ? "chevron.down" : "film.stack").frame(width: Design.row, height: Design.row).contentShape(.rect)
                 }

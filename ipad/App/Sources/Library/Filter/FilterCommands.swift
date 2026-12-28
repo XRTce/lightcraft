@@ -4,6 +4,9 @@ nonisolated extension Call {
     /// `part` of the filter; what it does not name stays.
     static func filter(_ part: [String: JSON]) -> Call { Call("library.filter", part) }
     static let clearFilter = Call("library.clearFilter")
+    static let toggleFilters = Call("library.toggleFilters")
+    /// `year`, `month` or `day`.
+    static func dateHistogram(by step: String) -> Call { Call("library.dateHistogram", ["by": JSON(step)]) }
     static let filterPresets = Call("filter.presets")
     static func applyFilterPreset(_ name: String) -> Call { Call("filter.applyPreset", ["name": JSON(name)]) }
     static func saveFilterPreset(_ name: String) -> Call { Call("filter.savePreset", ["name": JSON(name)]) }
@@ -79,7 +82,7 @@ nonisolated enum FilterText {
         if let id = filter["missing"].string { add("missing", String(localized: "Without \(missing.first { $0.id == id }?.title ?? id)")) }
         if let keyword = filter["keyword"].string { add("keyword", keyword.replacing("|", with: " › ")) }
         for (id, title) in texts { if let text = filter[id].string { add(id, "\(title): \(text)") } }
-        if let date = filter["date"].string { add("date", date) }
+        if let date = filter["date"].string { add("date", DateTimeline.title(date)) }
         switch (filter["dateFrom"].string, filter["dateTo"].string) {
         case (let from?, let to?): add("dates", "\(from) – \(to)", ["dateFrom": .null, "dateTo": .null])
         case (let from?, nil): add("dates", String(localized: "From \(from)"), ["dateFrom": .null])

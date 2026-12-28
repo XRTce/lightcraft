@@ -15,6 +15,15 @@ nonisolated struct Brush: Codable, Equatable, Sendable {
     /// Paint keeps to what looks like the place the stroke began on.
     var autoMask = false
 
+    /// The brush an effect brings, by the engine's names.
+    struct Kept: Decodable, Sendable { let size: Double?, feather: Double?, flow: Double?, density: Double?, auto_mask: Bool? }
+
+    func with(_ kept: Kept) -> Brush {
+        Brush(
+            size: (kept.size ?? size).clamped(to: Self.sizes), feather: (kept.feather ?? feather).clamped(to: 0...100),
+            flow: (kept.flow ?? flow).clamped(to: 1...100), density: (kept.density ?? density).clamped(to: 1...100), autoMask: kept.auto_mask ?? autoMask)
+    }
+
     /// Equal steps feel equal at any size.
     static func position(ofSize size: Double) -> Double { log(size / sizes.lowerBound) / log(sizes.upperBound / sizes.lowerBound) }
     static func size(at position: Double) -> Double { sizes.lowerBound * pow(sizes.upperBound / sizes.lowerBound, position) }

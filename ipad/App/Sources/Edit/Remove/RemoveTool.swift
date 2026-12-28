@@ -212,14 +212,30 @@ final class RemoveTool {
         }
     }
 
-    private nonisolated struct Found: Decodable, Sendable { let added: Int }
+    nonisolated enum Search: Sendable { case dust, film, blemishes }
+    private nonisolated struct Found: Decodable, Sendable { let added: Int; let faces: Int?; let capped: Bool?; let truncated: Bool? }
 
-    func findDust() async {
+    /// Find marks and repair them.
+    func find(_ what: Search) async {
         guard !isSearching else { return }
         (isSearching, note) = (true, nil)
         defer { isSearching = false }
-        guard let found = await library.ask(.findDust(sensitivity), as: Found.self) else { return }
-        note = found.added == 0 ? String(localized: "No dust found.") : String(localized: "Dust spots repaired: \(found.added)")
+        if what == .blemishes {
+            guard let models = await library.ask(.faceModels, as: FaceModels.self) else { return }
+            guard models.models.contains(where: { $0.isDetector && $0.installed }) else {
+                return note = String(localized: "Blemishes are looked for on faces. Set up Find People in the library's sidebar first.")
+            }
+        }
+        let call: Call =
+            switch what {
+            case .dust: .findDust(sensitivity)
+            case .film: .findFilmDefects(sensitivity)
+            case .blemishes: .findBlemishes(sensitivity)
+            }
+        guard let found = await library.ask(call, as: Found.self) else { return }
+        if found.faces == 0 { return note = String(localized: "No face was found in this photo.") }
+        note = found.added == 0 ? String(localized: "Nothing to repair was found.") : String(localized: "Spots repaired: \(found.added)")
+        if found.capped == true || found.truncated == true { note? += " " + String(localized: "There are more. Search again, or crop to a part of the photo first.") }
     }
 
     func act(_ action: PencilAction, at tip: CGPoint?) {

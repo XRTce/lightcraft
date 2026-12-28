@@ -18,6 +18,21 @@ final class DataScreensTests: XCTestCase {
         element.tap()
     }
 
+    /// Tap once it stands still: a sheet slides when the keyboard comes, and a touch on a moving button is dropped.
+    private func tapAtRest(_ element: XCUIElement) {
+        XCTAssertTrue(element.waitForExistence(timeout: 20))
+        var last = CGRect.null
+        let rests = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            MainActor.assumeIsolated {
+                let now = element.frame
+                defer { last = now }
+                return now == last
+            }
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [rests], timeout: 20), .completed)
+        element.tap()
+    }
+
     private func open(_ place: String, in app: XCUIApplication) {
         XCTAssertTrue(any(app, "photo-cell").waitForExistence(timeout: 60))
         if !app.buttons[place].firstMatch.exists { app.buttons["Show Sidebar"].firstMatch.tap() }
@@ -130,11 +145,10 @@ final class DataScreensTests: XCTestCase {
         zebra.tap()
         let synonyms = any(app, "keyword-synonyms")
         tap(synonyms)
-        // (the sheet moves up when the keyboard comes)
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
         synonyms.typeText("Quagga")
         keep("keyword-form")
-        app.buttons["keyword-save"].tap()
+        tapAtRest(app.buttons["keyword-save"])
         XCTAssertTrue(app.buttons["keyword-save"].waitForNonExistence(timeout: 10))
 
         zebra.swipeLeft()
@@ -206,7 +220,7 @@ final class DataScreensTests: XCTestCase {
         tap(first)
         first.typeText("Bride")
         keep("keyword-set-form")
-        app.buttons["keyword-set-save"].tap()
+        tapAtRest(app.buttons["keyword-set-save"])
         XCTAssertTrue(app.staticTexts["Wedding"].firstMatch.waitForExistence(timeout: 20))
         XCTAssertTrue(app.staticTexts["Bride"].firstMatch.exists)
         keep("keyword-sets")
@@ -233,7 +247,7 @@ final class DataScreensTests: XCTestCase {
         try FileManager.default.createDirectory(at: library, withIntermediateDirectories: true)
         try Data("{ damaged".utf8).write(to: library.appending(path: "catalog.snap"))
         defer { try? FileManager.default.removeItem(at: library.deletingLastPathComponent()) }
-        let app = launch(["-library", library.path(percentEncoded: false)])
+        let app = launch(["-testLibrary", library.path(percentEncoded: false)])
         XCTAssertTrue(app.buttons["library-restore"].waitForExistence(timeout: 60))
         keep("unavailable")
         app.buttons["library-retry"].tap()
@@ -253,7 +267,7 @@ final class DataScreensTests: XCTestCase {
         let lock = Darwin.open(library.appending(path: "catalog.lock").path(percentEncoded: false), O_CREAT | O_RDWR, 0o644)
         defer { close(lock) }
         XCTAssertEqual(flock(lock, LOCK_EX | LOCK_NB), 0)
-        let app = launch(["-library", library.path(percentEncoded: false)])
+        let app = launch(["-testLibrary", library.path(percentEncoded: false)])
         XCTAssertTrue(app.buttons["library-retry"].waitForExistence(timeout: 60))
         XCTAssertFalse(app.buttons["library-new"].exists)
         keep("in-use")

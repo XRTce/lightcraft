@@ -23,6 +23,8 @@ lightcraft-engine = { path = "../../crates/engine", features = ["denoise"] }
 lightcraft-color = { path = "../../crates/color" }
 lightcraft-film = { path = "../../crates/film" }
 lightcraft-geom = { path = "../../crates/geom" }
+lightcraft-raster = { path = "../../crates/raster" }
+lightcraft-slideshow = { path = "../../crates/slideshow" }
 # the engine's content hash
 lightcraft-preview = { path = "../../crates/preview" }
 # HEIC is what iPads and iPhones write

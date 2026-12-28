@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import LightCraftBridge
+import os
 
 /// The app's only way to the Rust engine. `Core` calls block, so they run on queues of their own, never on the
 /// main actor or Swift's cooperative pool.
@@ -32,12 +33,11 @@ nonisolated final class Engine: Sendable {
     /// The person's library, visible in Files. `nil` with `-demo` (UI tests, previews): a generated library in memory,
     /// which photos cannot be copied into.
     static var libraryFolder: URL? {
-        let arguments = ProcessInfo.processInfo.arguments
         #if DEBUG
-        // (UI tests open a library of their own)
-        if let at = arguments.firstIndex(of: "-library"), arguments.indices.contains(at + 1) { return URL(filePath: arguments[at + 1]) }
+        // (UI tests that import and export: a library of their own, on disk)
+        if let folder = UserDefaults.standard.string(forKey: "testLibrary") { return URL(filePath: folder, directoryHint: .isDirectory) }
         #endif
-        return arguments.contains("-demo") ? nil : URL.documentsDirectory.appending(path: "LightCraft Library")
+        return ProcessInfo.processInfo.arguments.contains("-demo") ? nil : URL.documentsDirectory.appending(path: "LightCraft Library")
     }
 
     /// Where the engine keeps settings and downloaded models: its default is beside Documents, where iPadOS lets no app write.
@@ -146,10 +146,23 @@ nonisolated final class Engine: Sendable {
     }
 
     private func photoThumbnail(_ id: UInt64, longEdge: Int) async throws -> CGImage {
-        try await withCheckedThrowingContinuation { done in
-            thumbnails.addOperation { [core] in
-                done.resume(with: Result { try core.thumbnail(id: id, longEdge: UInt32(longEdge)).cgImage() })
+        try await whileWanted { [core] in try core.thumbnail(id: id, longEdge: UInt32(longEdge)).cgImage() }
+    }
+
+    /// Run `work` in the thumbnails' queue, unless its task is cancelled before its turn: the cell scrolled away.
+    private func whileWanted<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async throws -> T {
+        let isWanted = OSAllocatedUnfairLock(initialState: true)
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { done in
+                thumbnails.addOperation {
+                    done.resume(with: Result {
+                        guard isWanted.withLock({ $0 }) else { throw CancellationError() }
+                        return try work()
+                    })
+                }
             }
+        } onCancel: {
+            isWanted.withLock { $0 = false }
         }
     }
 
@@ -159,18 +172,13 @@ nonisolated final class Engine: Sendable {
     }
 
     func candidateThumbnail(_ review: ImportReview, _ index: Int, longEdge: Int) async throws -> CGImage {
-        try await withCheckedThrowingContinuation { done in
-            thumbnails.addOperation { [core] in
-                done.resume(with: Result {
-                    try core.candidateThumbnail(review: review, index: UInt32(index), longEdge: UInt32(longEdge)).cgImage()
-                })
-            }
-        }
+        try await whileWanted { [core] in try core.candidateThumbnail(review: review, index: UInt32(index), longEdge: UInt32(longEdge)).cgImage() }
     }
 
     /// Returns when the last file is done; photos join the grid as they arrive. Cancel it through its task.
-    /// `options` are `library.import`'s.
+    /// `options` are `library.import`'s; videos may be among its `paths`.
     func importPhotos(_ options: JSON, from review: ImportReview? = nil) async throws -> ImportSummary {
+        let options = await VideoFrames.apart(options)
         let json = String(decoding: try JSONEncoder().encode(options), as: UTF8.self)
         return try await on(imports) { [core] in try core.importPhotos(params: json, review: review) }
     }
@@ -180,6 +188,24 @@ nonisolated final class Engine: Sendable {
         try await on(loupes) { [core] in
             let view = try core.view(request: request)
             return (try view.pixels.cgImage(space: CGColorSpace.displayP3), view.histogram)
+        }
+    }
+
+    /// The same for the loupe, without a copy where the engine renders on the GPU. `part`: the one asked for, in whole pixels.
+    func frame(_ request: ViewRequest, hdr: Bool, asImage: Bool = false) async throws -> (picture: LoupePicture, histogram: [Float], part: Part?) {
+        let timing = LoupeTiming(request.draft ? "draft" : "final")
+        return try await on(loupes) { [core] in
+            let view = try core.frame(request: request, hdr: hdr)
+            let picture = try LoupePicture(view.frame, timing: timing)
+            if asImage { _ = picture.image }
+            return (picture, view.histogram, view.part)
+        }
+    }
+
+    /// ``tryLook(_:on:width:height:small:)`` for the loupe.
+    func tryLook(_ look: Look, on photo: UInt64, width: Int, height: Int) async throws -> LoupePicture {
+        try await on(loupes) { [core] in
+            try LoupePicture(try core.tryLook(photo: photo, look: look, maxWidth: UInt32(width), maxHeight: UInt32(height)))
         }
     }
 
@@ -246,9 +272,19 @@ nonisolated final class Engine: Sendable {
         try await on(loupes) { [core] in try core.maskSource(photo: photo, longEdge: UInt32(longEdge)).cgImage() }
     }
 
-    /// `found` lies on ``maskSource(_:longEdge:)``.
-    func addMask(_ photo: UInt64, _ kind: FoundKind, name: String, found: Coverage) async throws {
-        try await on(commands) { [core] in try core.addFoundMask(photo: photo, kind: kind, name: name, found: found) }
+    /// Returns how many photos got the copy.
+    func copyMask(_ mask: Int, of photo: UInt64, to others: [UInt64]) async throws -> Int {
+        try await on(commands) { [core] in Int(try core.copyMask(from: photo, mask: UInt32(mask), to: others)) }
+    }
+
+    /// `found` and `at` lie on ``maskSource(_:longEdge:)``.
+    func addMask(_ photo: UInt64, _ kind: FoundKind, op: MaskOp?, at: Position?, name: String, found: Coverage) async throws {
+        try await on(commands) { [core] in try core.addFoundMask(photo: photo, kind: kind, op: op?.rawValue, at: at, name: name, found: found) }
+    }
+
+    /// The cameras, lenses, people… of the library, most frequent first. `field` is one of `library.filter`'s.
+    func facetValues(_ field: String) async throws -> [FacetValue] {
+        try await on(commands) { [core] in try core.facetValues(field: field) }
     }
 
     /// Everyone who has a name.
@@ -319,8 +355,17 @@ nonisolated final class Engine: Sendable {
         try await on(output) { [core] in try core.contactSheetPdf(ids: photos, params: json, path: path) }
     }
 
-    func slide(_ photo: UInt64, width: Int, height: Int) async throws -> CGImage {
-        try await on(output) { [core] in try core.slide(id: photo, width: UInt32(width), height: UInt32(height)).cgImage() }
+    /// A slide, and the part of it pan and zoom moves. `template`: as it would look with this one.
+    func slide(_ photo: UInt64, width: Int, height: Int, template: String? = nil) async throws -> (image: CGImage, moving: Part) {
+        try await on(output) { [core] in
+            let slide = try core.slide(id: photo, width: UInt32(width), height: UInt32(height), template: template)
+            return (try slide.pixels.cgImage(), slide.moving)
+        }
+    }
+
+    /// The screen before the first slide, or after the last.
+    func slideTitle(ending: Bool, width: Int, height: Int) async throws -> CGImage {
+        try await on(output) { [core] in try core.slideTitle(ending: ending, width: UInt32(width), height: UInt32(height)).cgImage() }
     }
 
     private func on<T: Sendable>(_ queue: DispatchQueue, _ work: @escaping @Sendable () throws -> T) async throws -> T {

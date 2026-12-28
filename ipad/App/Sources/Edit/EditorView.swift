@@ -24,18 +24,32 @@ struct EditorView: View {
             dragging: library.isDragging)
     }
 
+    /// The engine edits photos only: a video is played, and cut into new files.
+    private var video: GridPhoto? {
+        let shown = editor.photo ?? photo
+        return library.photos.first { $0.id == shown && $0.video }
+    }
+
     var body: some View {
         GeometryReader { window in
-            let wide = window.size.width > 700
-            let layout = wide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
-            layout {
+            // (beside each other only where the photo and its marks keep enough room: not on an iPad mini held upright)
+            let wide = window.size.width > 800
+            if let video {
                 VStack(spacing: 0) {
-                    comparison
+                    VideoStage(photo: video).frame(maxWidth: .infinity, maxHeight: .infinity)
                     FilmstripView(editor: editor)
                 }
-                ToolPanel(editor: editor)
-                    .frame(width: wide ? 340 : nil, height: wide ? nil : window.size.height * 0.42)
-                ToolRail(editor: editor, vertical: wide)
+            } else {
+                let layout = wide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+                layout {
+                    VStack(spacing: 0) {
+                        comparison
+                        FilmstripView(editor: editor)
+                    }
+                    ToolPanel(editor: editor)
+                        .frame(width: wide ? 340 : nil, height: wide ? nil : window.size.height * 0.42)
+                    ToolRail(editor: editor, vertical: wide)
+                }
             }
         }
         .background(Design.surround)

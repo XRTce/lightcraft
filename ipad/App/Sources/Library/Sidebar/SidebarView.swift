@@ -9,6 +9,8 @@ struct SidebarView: View {
     @State private var smart: SmartAlbumEditor.Draft?
     @State private var removing: LibraryFolder?
     @State private var open: Set<UInt64> = []
+    @State private var moving: FilesToMove?
+    @State private var work = FileWork()
 
     /// What a name is being typed for.
     private enum Naming {
@@ -56,6 +58,8 @@ struct SidebarView: View {
             Button("OK", action: finishNaming).disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
         }
         .sheet(item: $smart) { SmartAlbumEditor(draft: $0) }
+        .sheet(item: $moving) { FolderChooser(moving: $0) }
+        .safeAreaInset(edge: .bottom) { FileWorkBar(work: work) }
         .confirmationDialog(
             "Remove the Folder's Photos from the Library?", isPresented: Binding { removing != nil } set: { if !$0 { removing = nil } }, titleVisibility: .visible,
             presenting: removing
@@ -103,7 +107,7 @@ struct SidebarView: View {
 
     enum Action {
         case newAlbum(UInt64?), newFolder(UInt64?), newSmart(UInt64?), rename(Album), editRules(Album)
-        case renameOnDisk(LibraryFolder), remove(LibraryFolder)
+        case renameOnDisk(LibraryFolder), remove(LibraryFolder), moveOnDisk(LibraryFolder), metadata(LibraryFolder, save: Bool)
     }
 
     private func act(_ action: Action) {
@@ -115,6 +119,8 @@ struct SidebarView: View {
         case .newSmart(let parent): smart = .init(parent: parent)
         case .editRules(let album): smart = .init(album: album.id, name: album.name, rules: album.rules ?? .object([:]))
         case .remove(let folder): removing = folder
+        case .moveOnDisk(let folder): moving = .folder(folder)
+        case .metadata(let folder, let save): work.folderMetadata(folder.path, save: save, in: library)
         }
     }
 
@@ -169,7 +175,7 @@ private struct AlbumRow: View {
     }
 
     private var label: some View {
-        Label(album.name, systemImage: album.folder ? "folder" : album.isSmart ? "gearshape" : "rectangle.stack")
+        Label(album.name, systemImage: album.folder ? "folder" : album.isSmart ? "gearshape" : isTargetAlbum ? "tray.and.arrow.down" : "rectangle.stack")
             .badge(album.count)
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(.rect)
@@ -184,6 +190,10 @@ private struct AlbumRow: View {
                 Button("Rename", systemImage: "pencil") { act(.rename(album)) }
             }
     }
+
+    /// The key B and “Add to…” fill it.
+    private var isTargetAlbum: Bool { (library.targetAlbum ?? library.quickTarget) == album.id }
+    private var isQuickCollection: Bool { library.targetAlbum == nil && library.quickTarget == album.id }
 
     /// Photos go into an album. An album goes into a folder, or before another album.
     private func take(_ dropped: [LibraryDrag]) -> Bool {
@@ -209,6 +219,14 @@ private struct AlbumRow: View {
             Button("Sort by Name", systemImage: "textformat") { library.run(.sortAlbums(in: album.id)) }
         } else {
             Button("Duplicate", systemImage: "plus.square.on.square") { library.run(.duplicateAlbum(album.id)) }
+        }
+        if album.isOrdinary, !isQuickCollection {
+            Button(isTargetAlbum ? "No Longer the Target Album" : "Set as Target Album", systemImage: "tray.and.arrow.down") {
+                library.setTarget(isTargetAlbum ? nil : album.id)
+            }
+        }
+        if isQuickCollection {
+            Button("Take All Photos Out", systemImage: "tray") { library.run(.clearQuickCollection) }.disabled(album.count == 0)
         }
         moveMenu
         Divider()
@@ -242,12 +260,30 @@ private struct FolderRow: View {
     }
 
     private var label: some View {
-        Label(folder.name, systemImage: "folder")
+        Label {
+            Text(folder.name)
+        } icon: {
+            Image(systemName: folder.label == nil ? "folder" : "folder.fill").foregroundStyle(folder.label.map { Color(uiColor: .label($0)) } ?? .accentColor)
+        }
             .badge(folder.count)
+            .accessibilityValue(folder.label.map(PhotoActions.title(ofLabel:)) ?? "")
             .tag(PhotoSource.folder(folder.path))
             .contextMenu {
                 Button("Look for Changes", systemImage: "arrow.triangle.2.circlepath") { library.perform([.synchronizeFolder(folder.path)]) }
                 Button("Rename on Disk…", systemImage: "pencil") { act(.renameOnDisk(folder)) }
+                Button("Move on Disk…", systemImage: "folder") { act(.moveOnDisk(folder)) }
+                Menu("Color Label", systemImage: "circle.hexagongrid") {
+                    ForEach(PhotoActions.labels + ["none"], id: \.self) { label in
+                        Button(PhotoActions.title(ofLabel: label), systemImage: (folder.label ?? "none") == label ? "checkmark" : "circle.fill") {
+                            library.run(.labelFolder(folder.path, label))
+                        }
+                        .tint(label == "none" ? nil : Color(uiColor: .label(label)))
+                    }
+                }
+                Menu("Metadata Files", systemImage: "doc.text") {
+                    Button("Save Metadata to Files", systemImage: "square.and.arrow.down") { act(.metadata(folder, save: true)) }
+                    Button("Read Metadata from Files", systemImage: "square.and.arrow.up") { act(.metadata(folder, save: false)) }
+                }
                 Divider()
                 Button("Remove from Library…", systemImage: "minus.circle", role: .destructive) { act(.remove(folder)) }
             }

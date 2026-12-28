@@ -30,7 +30,7 @@ struct PencilSettingsView: View {
                 } header: {
                     Text("Pressure, Tilt and Roll")
                 } footer: {
-                    Text("Move this until your hand paints fully without effort.")
+                    Text("Move the slider until your hand paints fully without effort.")
                 }
                 Section {
                     LabeledContent("Double-Tap", value: name(UIPencilInteraction.preferredTapAction))
@@ -44,10 +44,15 @@ struct PencilSettingsView: View {
                     Section {
                         ForEach(PencilControl.Skill.allCases, id: \.self) { skill in
                             let isSeen = pencil.skills.contains(skill)
-                            LabeledContent(title(skill)) {
-                                Label(isSeen ? "Works" : "Not Seen Yet", systemImage: isSeen ? "checkmark.circle.fill" : "circle.dotted")
-                                    .foregroundStyle(isSeen ? Color.green : .secondary)
+                            // (a label as the value of `LabeledContent` makes the row several times too high)
+                            HStack {
+                                Text(title(skill))
+                                Spacer()
+                                Text(isSeen ? "Works" : "Not Seen Yet").foregroundStyle(.secondary)
+                                Image(systemName: isSeen ? "checkmark.circle.fill" : "circle.dotted")
+                                    .foregroundStyle(isSeen ? Color.green : .secondary).accessibilityHidden(true)
                             }
+                            .accessibilityElement(children: .combine)
                         }
                     } header: {
                         Text("Your Pencil")

@@ -96,7 +96,7 @@ pub struct RestoreSummary {
     pub cancelled: bool,
 }
 
-enum CopyError {
+pub(crate) enum CopyError {
     From(String),
     To(String),
     Cancelled,
@@ -117,7 +117,7 @@ fn stamp(file: &Path) -> io::Result<(u64, u64)> {
     Ok((m.len(), modified))
 }
 
-fn hash_of(file: &Path) -> io::Result<Hash128> {
+pub(crate) fn hash_of(file: &Path) -> io::Result<Hash128> {
     let (mut file, mut hash, mut buffer) = (File::open(file)?, Hasher128::new(), vec![0; 1 << 20]);
     loop {
         match file.read(&mut buffer)? {
@@ -128,7 +128,7 @@ fn hash_of(file: &Path) -> io::Result<Hash128> {
 }
 
 /// Copy a file, compare the copy with it, and only then give it its name. `done` counts the bytes.
-fn copy(from: &Path, to: &Path, done: &AtomicUsize, cancel: &AtomicBool) -> Result<Hash128, CopyError> {
+pub(crate) fn copy(from: &Path, to: &Path, done: &AtomicUsize, cancel: &AtomicBool) -> Result<Hash128, CopyError> {
     let unread = |e: io::Error| CopyError::From(e.to_string());
     let unwritten = |e: io::Error| CopyError::To(format!("can't write {}: {e}", to.display()));
     let mut source = File::open(from).map_err(unread)?;

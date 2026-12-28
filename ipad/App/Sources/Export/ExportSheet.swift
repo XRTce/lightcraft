@@ -14,6 +14,8 @@ struct ExportSheet: View {
     @State private var several: Set<String>?
     @State private var picture: CGImage?
     @State private var bytes: UInt64?
+    /// Where the watermark is on `picture`.
+    @State private var markBox: Part?
     @State private var problem: String?
     @State private var choosingFolder = false
     @State private var naming = false
@@ -30,8 +32,8 @@ struct ExportSheet: View {
             GeometryReader { window in
                 if window.size.width > 700 {
                     HStack(spacing: 0) {
-                        preview.frame(maxWidth: .infinity, maxHeight: .infinity).background(Design.surround)
-                        form(withPreview: false).frame(width: 380)
+                        preview.frame(maxWidth: .infinity, maxHeight: .infinity).background(Design.surround, ignoresSafeAreaEdges: .bottom)
+                        form(withPreview: false).formBesidePreview().frame(width: 380)
                     }
                 } else {
                     form(withPreview: true)
@@ -39,6 +41,7 @@ struct ExportSheet: View {
             }
             .navigationTitle(photos.count == 1 ? "Export Photo" : "Export \(photos.count) Photos")
             .navigationBarTitleDisplayMode(.inline)
+            .barAcrossPreviewAndForm()
             .toolbar { toolbar }
         }
         .task { await exporter.loadPresets() }
@@ -78,8 +81,10 @@ struct ExportSheet: View {
     private var preview: some View {
         ZStack {
             if let picture {
-                Image(decorative: picture, scale: 1).resizable().scaledToFit().padding()
+                Image(decorative: picture, scale: 1).resizable().scaledToFit()
                     .accessibilityElement().accessibilityLabel("Preview of the exported photo").accessibilityIdentifier("export-preview")
+                    .overlay { if several == nil, exporter.settings.watermark != nil, let markBox { markHandle(markBox, on: picture) } }
+                    .padding()
             } else if problem != nil || jobs.isEmpty || jobs.allSatisfy({ !$0.settings.format.isRendered }) {
                 ContentUnavailableView("No Preview", systemImage: "photo")
             } else {
@@ -89,24 +94,34 @@ struct ExportSheet: View {
         .environment(\.colorScheme, .dark)
     }
 
+    private func markHandle(_ box: Part, on picture: CGImage) -> some View {
+        WatermarkHandle(box: CGRect(x: box.x, y: box.y, width: box.width, height: box.height)) { shift in
+            exporter.settings.watermark?.move(
+                CGRect(x: box.x, y: box.y, width: box.width, height: box.height), by: shift, picture: CGSize(width: picture.width, height: picture.height))
+        }
+        // (a new preview: the frame starts again from where the mark is now)
+        .id("\(box.x) \(box.y) \(box.width)")
+    }
+
     private func sample() async {
         try? await Task.sleep(for: .milliseconds(300))
         guard !Task.isCancelled, let engine = library.engine else { return }
         var sum: UInt64 = 0
         var file: Data?
+        var box: Part?
         do {
             for job in jobs {
                 let sample = try await engine.exportSample(photos, options: .object(job.settings.parameters))
                 guard !Task.isCancelled else { return }
                 sum += sample.bytes
-                if !sample.file.isEmpty { file = sample.file }
+                if !sample.file.isEmpty { (file, box) = (sample.file, sample.watermark) }
             }
             let data = file
             picture = await Task.detached { data.flatMap(Self.decode) }.value
-            (bytes, problem) = (jobs.isEmpty ? nil : sum, nil)
+            (bytes, problem, markBox) = (jobs.isEmpty ? nil : sum, nil, box)
         } catch {
             guard !Task.isCancelled else { return }
-            (picture, bytes, problem) = (nil, nil, text(of: error))
+            (picture, bytes, markBox, problem) = (nil, nil, nil, text(of: error))
         }
     }
 
@@ -118,7 +133,7 @@ struct ExportSheet: View {
 
     private func form(withPreview: Bool) -> some View {
         Form {
-            if withPreview { Section { preview.frame(height: 220) } }
+            if withPreview { Section { preview.frame(maxWidth: .infinity).frame(height: 220) } }
             if let away = storage.missingForExport(photos) { Label(away, systemImage: "externaldrive.badge.xmark").font(.footnote).accessibilityIdentifier("export-offline") }
             destination
             presets
@@ -178,7 +193,7 @@ struct ExportSheet: View {
                     .accessibilityAddTraits(several.contains(preset.name) ? .isSelected : [])
                 }
             } else {
-                Menu("Use Preset") {
+                RowMenu(title: "Use Preset") {
                     ForEach(exporter.presets) { preset in Button(preset.name) { exporter.settings = preset.settings } }
                 }
                 .accessibilityIdentifier("export-preset")
@@ -188,7 +203,7 @@ struct ExportSheet: View {
                 }
                 let own = exporter.presets.filter { !$0.builtin }
                 if !own.isEmpty {
-                    Menu("Delete Preset") {
+                    RowMenu(title: "Delete Preset") {
                         ForEach(own) { preset in Button(preset.name, role: .destructive) { Task { await exporter.deletePreset(preset.name) } } }
                     }
                 }
@@ -408,10 +423,6 @@ private struct WatermarkControls: View {
     @State private var choosing = false
     @State private var problem: String?
 
-    private static let names: [LocalizedStringKey] = [
-        "Top Left", "Top", "Top Right", "Left", "Center", "Right", "Bottom Left", "Bottom", "Bottom Right",
-    ]
-
     var body: some View {
         if mark.usesImage {
             LabeledContent("Graphic") { Button("Use Text Instead") { mark[text: "image", default: ""] = "" } }
@@ -439,7 +450,7 @@ private struct WatermarkControls: View {
         if let problem { Text(problem).font(.footnote).foregroundStyle(.red) }
         NumberSlider(title: "Opacity", value: percent($mark[number: "opacity", default: 0.7]), range: 1...100, unit: "%")
         Picker("Position", selection: $mark[text: "anchor", default: "bottomRight"]) {
-            ForEach(Array(zip(Watermark.anchors, Self.names)), id: \.0) { Text($0.1).tag($0.0) }
+            ForEach(Array(zip(Watermark.anchors, Watermark.anchorNames)), id: \.0) { Text($0.1).tag($0.0) }
         }
         NumberSlider(title: "Margin", value: percent($mark.inset), range: 0...40, unit: "%")
         Picker("Rotation", selection: $mark[whole: "rotation", default: 0]) {

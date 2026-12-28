@@ -1,17 +1,35 @@
-import Foundation
+import Accessibility
 import LightCraftBridge
 import Observation
+import UIKit
+import UniformTypeIdentifiers
 
 /// Exporting: the settings the sheet shows, presets, and the running export. One at a time; it goes on when its sheet or
 /// window closes.
 @Observable
 final class ExportModel {
-    enum Destination: String, CaseIterable, Identifiable { case folder, photos, share; var id: Self { self } }
+    nonisolated enum Destination: String, CaseIterable, Identifiable, Codable { case folder, photos, share; var id: Self { self } }
 
-    struct Job {
+    nonisolated struct Job: Codable {
         /// Of the preset, when several run: its files get a folder of that name.
         var preset: String?
         var settings: ExportSettings
+    }
+
+    /// The last export, to do the same with other photos.
+    nonisolated struct Last: Codable {
+        let jobs: [Job]
+        let destination: Destination
+        let folder: SavedFolder?
+        let album: String
+
+        var place: String {
+            switch destination {
+            case .folder: folder?.name ?? ""
+            case .photos: album.isEmpty ? String(localized: "Photos") : album
+            case .share: String(localized: "Share")
+            }
+        }
     }
 
     /// Finished files for the share sheet.
@@ -23,6 +41,7 @@ final class ExportModel {
     /// In Photos; empty for none.
     var album: String { didSet { UserDefaults.standard.set(album, forKey: "exportAlbum") } }
     private(set) var presets: [ExportPreset] = []
+    private(set) var last: Last? { didSet { save(last, "lastExport") } }
 
     private(set) var isRunning = false
     private(set) var isStopping = false
@@ -41,6 +60,11 @@ final class ExportModel {
         folder = Self.saved("exportFolder")
         destination = defaults.string(forKey: "exportDestination").flatMap(Destination.init) ?? .photos
         album = defaults.string(forKey: "exportAlbum") ?? ""
+        last = Self.saved("lastExport")
+        #if DEBUG
+        // (UI tests: a folder as if it had been picked)
+        if let path = defaults.string(forKey: "exportTo") { folder = SavedFolder(URL(filePath: path, directoryHint: .isDirectory)) }
+        #endif
     }
 
     private static func saved<T: Decodable>(_ key: String) -> T? {
@@ -91,8 +115,16 @@ final class ExportModel {
 
     /// Export to ``destination``. `bytes`: about what the files will take, if known.
     func start(_ photos: [UInt64], _ jobs: [Job], bytes: UInt64) {
+        start(photos, Last(jobs: jobs, destination: destination, folder: folder, album: album.trimmingCharacters(in: .whitespacesAndNewlines)), bytes: bytes)
+    }
+
+    /// With the settings and to the place of the last export.
+    func exportAgain(_ photos: [UInt64]) { if let last { start(photos, last, bytes: 0) } }
+
+    private func start(_ photos: [UInt64], _ export: Last, bytes: UInt64) {
         guard !isRunning, !photos.isEmpty else { return }
-        let (destination, folder, album) = (destination, folder, album.trimmingCharacters(in: .whitespacesAndNewlines))
+        last = export
+        let (jobs, destination, folder, album) = (export.jobs, export.destination, export.folder, export.album)
         Task {
             await library.report {
                 switch destination {
@@ -150,6 +182,40 @@ final class ExportModel {
                 report.notes += passed.notes
             }
             return report
+        }
+    }
+
+    // MARK: The clipboard
+
+    private(set) var isCopying = false
+    /// Said over the window for a moment.
+    private(set) var note: String?
+
+    /// Put `photo` with its edits on the clipboard: a picture of moderate size, without metadata.
+    func copy(_ photo: UInt64) {
+        guard !isCopying else { return }
+        isCopying = true
+        Task {
+            await library.report {
+                let staging = try Staging.make()
+                defer { Staging.remove(staging) }
+                let options: JSON = ["format": "png", "longEdge": 2048, "metadata": "none"]
+                guard let done = try await library.engine?.export([photo], options: options, to: staging) else { return }
+                if let failure = done.failed.first { throw Problem(failure.reason) }
+                guard let file = done.files.first else { return }
+                UIPasteboard.general.setData(try Data(contentsOf: URL(filePath: file)), forPasteboardType: UTType.png.identifier)
+                say(String(localized: "Photo Copied"))
+            }
+            isCopying = false
+        }
+    }
+
+    private func say(_ text: String) {
+        note = text
+        AccessibilityNotification.Announcement(text).post()
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            if note == text { note = nil }
         }
     }
 }

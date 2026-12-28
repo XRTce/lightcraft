@@ -13,6 +13,7 @@ struct CullView: View {
     @State private var cull: CullModel
     @AppStorage("cull.advance") private var advance = true
     @AppStorage("cull.hint") private var showsHint = true
+    @FocusState private var hasKeys: Bool
     let onEdit: (UInt64) -> Void
 
     init(library: LibraryModel, photos: [UInt64], onEdit: @escaping (UInt64) -> Void) {
@@ -24,12 +25,19 @@ struct CullView: View {
         NavigationStack {
             GeometryReader { window in
                 VStack(spacing: 0) {
-                    photos
+                    photos.focusable(interactions: .edit).focusEffectDisabled().focused($hasKeys)
                     bar(isCompact: window.size.width < 520)
+                }
+                // (as shortcuts alone, the arrows often only moved the system's focus from button to button)
+                .onKeyPress(keys: [.leftArrow, .rightArrow], phases: [.down, .repeat]) { key in
+                    guard key.modifiers.isDisjoint(with: [.command, .option, .control, .shift]) else { return .ignored }
+                    cull.step(key.key == .rightArrow ? 1 : -1)
+                    return .handled
                 }
             }
             .background(Design.surround)
-            .overlay { if showsHint { CullHint { showsHint = false } } }
+            .overlay { if showsHint { CullHint { showsHint = false; hasKeys = true } } }
+            .overlay(alignment: .top) { NoticeView() }
             .background { keys }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
@@ -38,6 +46,7 @@ struct CullView: View {
         .environment(\.colorScheme, .dark)
         .onChange(of: library.state.selection.active) { cull.follow() }
         .onChange(of: library.photos) { cull.follow() }
+        .onAppear { cull.start(); hasKeys = !showsHint }
         .onDisappear { if cull.mode != .single { library.run(.select(cull.shown, active: cull.current)) } }
     }
 
@@ -184,6 +193,7 @@ private struct CullPhoto: View {
         .overlay { if !isAlone, cull.current == photo { Rectangle().strokeBorder(Color.accentColor, lineWidth: 3).allowsHitTesting(false) } }
         .overlay { if isAlone { verdict } }
         .contentShape(.rect)
+        .onChange(of: cull.pictures[photo] != nil, initial: true) { _, isShown in if isShown { cull.appeared(photo) } }
         .gesture(magnify)
         .simultaneousGesture(drag(fitted))
         .gesture(SpatialTapGesture(count: 2).onEnded { toggleZoom(at: $0.location, frame) }.exclusively(before: TapGesture().onEnded { cull.focus(photo) }))
@@ -205,13 +215,14 @@ private struct CullPhoto: View {
 
     @ViewBuilder
     private var corner: some View {
-        if let marks = cull.marks(of: photo) {
+        let isSurvey = if case .survey = cull.mode { true } else { false }
+        if let marks = cull.marks(of: photo), isSurvey || marks.flag != "none" || marks.rating > 0 {
             HStack(spacing: 4) {
                 if marks.flag != "none" {
                     Image(systemName: marks.flag == "pick" ? "flag.fill" : "flag.slash.fill").foregroundStyle(marks.flag == "pick" ? Color.white : .red)
                 }
                 if marks.rating > 0 { Text(String(repeating: "★", count: marks.rating)) }
-                if case .survey = cull.mode {
+                if isSurvey {
                     Button("Take Away", systemImage: "xmark") { cull.remove(photo) }
                         .labelStyle(.iconOnly)
                         .frame(width: Design.row, height: Design.row)
@@ -220,6 +231,7 @@ private struct CullPhoto: View {
             }
             .font(.footnote)
             .padding(.leading, 10)
+            .padding(.trailing, isSurvey ? 0 : 10)
             .frame(minHeight: 28)
             .background(.black.opacity(0.5), in: .capsule)
             .padding(6)
