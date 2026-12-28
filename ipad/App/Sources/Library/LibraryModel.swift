@@ -161,9 +161,11 @@ final class LibraryModel {
     }
 
     private func refreshLibrary(_ engine: Engine) async throws {
-        photos = try await engine.grid()
-        state = try await engine.ask(.libraryState)
-        groups = try await engine.ask(Call("library.groups"))
+        let photos = try await engine.grid()
+        let groups: [PhotoGroup] = try await engine.ask(Call("library.groups"))
+        let state: LibraryState = try await engine.ask(.libraryState)
+        // (together, so the grid never sees headers that are not its photos')
+        (self.photos, self.groups, self.state) = (photos, groups, state)
         albums = try await engine.ask(Call("albums.list"))
         folders = try await engine.ask(Call("library.folders"))
     }
