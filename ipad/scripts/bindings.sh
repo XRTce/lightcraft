@@ -6,5 +6,5 @@ out=$PWD/../build/bindings
 rm -rf "$out" && mkdir -p "$out"
 cargo build --locked --lib
 cargo run --locked -p lightcraft-ipad-bindgen --bin uniffi-bindgen -- \
-  generate --language swift --config uniffi.toml --out-dir "$out" "${CARGO_TARGET_DIR:-$PWD/target}/debug/liblightcraft_ipad.a"
+  generate --no-format --language swift --config uniffi.toml --out-dir "$out" "${CARGO_TARGET_DIR:-$PWD/target}/debug/liblightcraft_ipad.a"
 mv -f "$out"/*.modulemap "$out/module.modulemap"
