@@ -259,6 +259,11 @@ nonisolated final class Engine: Sendable {
         try await on(loupes) { [core] in try core.maskSource(photo: photo, longEdge: UInt32(longEdge)).cgImage() }
     }
 
+    /// Returns how many photos got the copy.
+    func copyMask(_ mask: Int, of photo: UInt64, to others: [UInt64]) async throws -> Int {
+        try await on(commands) { [core] in Int(try core.copyMask(from: photo, mask: UInt32(mask), to: others)) }
+    }
+
     /// `found` and `at` lie on ``maskSource(_:longEdge:)``.
     func addMask(_ photo: UInt64, _ kind: FoundKind, op: MaskOp?, at: Position?, name: String, found: Coverage) async throws {
         try await on(commands) { [core] in try core.addFoundMask(photo: photo, kind: kind, op: op?.rawValue, at: at, name: name, found: found) }

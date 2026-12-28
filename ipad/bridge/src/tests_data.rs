@@ -482,6 +482,17 @@ fn a_mask_joins_those_of_other_photos_and_leaves_with_one_undo() {
     assert!(core.copy_mask(a, 999, vec![b]).is_err());
 }
 
+#[test]
+fn own_crop_ratios_are_there_after_reopening_the_library() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = open(dir.path());
+    run(&core, "crop.customAspect.save", json!({"name": "Cinema", "aspect": [2.39, 1.0]}));
+    run(&core, "crop.builtinAspect.hide", json!({"aspect": "8.5x11"}));
+    let list = run(&core, "crop.aspects", json!({}));
+    drop(core);
+    assert_eq!(run(&open(dir.path()), "crop.aspects", json!({})), list);
+}
+
 /// Every kind of mask the app makes, exported by the app and by the engine alone as `lightcraft-cli` runs it: the same file.
 #[test]
 fn masks_made_here_render_the_same_in_the_desktop_app() {

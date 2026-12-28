@@ -2,7 +2,7 @@ import LightCraftBridge
 
 /// The kinds of selection a mask is made of.
 nonisolated enum MaskKind: String, CaseIterable, Identifiable, Sendable {
-    case brush, linear, radial, subject, background, sky, object, colorRange, luminanceRange
+    case brush, linear, radial, subject, background, people, sky, object, colorRange, luminanceRange
     var id: String { rawValue }
 }
 
@@ -74,21 +74,64 @@ nonisolated extension Call {
         Call("mask.pointColor.delete", ["id": JSON(mask), "index": JSON(index)])
     }
 
+    static func clearMaskPointColors(_ mask: Int) -> Call { Call("mask.pointColor.clear", ["id": JSON(mask)]) }
+
     static let maskEffects = Call("mask.effects")
-    static func applyMaskEffect(_ name: String, _ mask: Int) -> Call { Call("mask.applyEffect", ["name": JSON(name), "id": JSON(mask)]) }
-    static func saveMaskEffect(_ name: String, _ mask: Int) -> Call {
-        Call("mask.saveEffect", ["name": JSON(name), "id": JSON(mask), "fields": "changed"])
+    /// `alike`: also the masks of the same name on the other selected photos.
+    static func applyMaskEffect(_ name: String, _ mask: Int, alike: Bool = false) -> Call {
+        var p: [String: JSON] = ["name": JSON(name), "id": JSON(mask)]
+        if alike { p["photos"] = "selected" }
+        return Call("mask.applyEffect", p)
     }
-    static func deleteMaskEffect(_ name: String) -> Call { Call("mask.deleteEffect", ["name": JSON(name)]) }
+    /// `all`: every slider, so it also resets those at rest; else only those that were moved.
+    static func saveMaskEffect(_ name: String, _ mask: Int, all: Bool, amount: Bool, brush: Brush?) -> Call {
+        var p: [String: JSON] = ["name": JSON(name), "id": JSON(mask), "fields": all ? "all" : "changed", "amount": JSON(amount)]
+        if let brush {
+            p["brush"] = [
+                "size": JSON(brush.size), "feather": JSON(brush.feather), "flow": JSON(brush.flow), "density": JSON(brush.density),
+                "auto_mask": JSON(brush.autoMask),
+            ]
+        }
+        return Call("mask.saveEffect", p)
+    }
+    static func updateMaskEffect(_ name: String, _ mask: Int) -> Call { Call("mask.updateEffect", ["name": JSON(name), "id": JSON(mask)]) }
+    static func deleteMaskEffects(_ names: [String]) -> Call { Call("mask.deleteEffect", ["names": JSON(names)]) }
+    static func renameMaskEffect(_ name: String, _ to: String) -> Call { Call("mask.renameEffect", ["name": JSON(name), "to": JSON(to)]) }
+    static func duplicateMaskEffect(_ name: String) -> Call { Call("mask.duplicateEffect", ["name": JSON(name)]) }
+    static func starMaskEffect(_ name: String, _ on: Bool) -> Call { Call("mask.favoriteEffect", ["name": JSON(name), "favorite": JSON(on)]) }
+    /// An empty group: none.
+    static func groupMaskEffect(_ name: String, _ group: String) -> Call { Call("mask.setEffectGroup", ["name": JSON(name), "group": JSON(group)]) }
+    static func renameMaskEffectGroup(_ group: String, _ to: String) -> Call { Call("mask.renameEffectGroup", ["group": JSON(group), "to": JSON(to)]) }
+    /// What new masks of a kind start with.
+    static func newMaskEffect(_ kind: MaskKind, _ name: String?) -> Call {
+        Call("mask.toolEffect", ["tool": JSON(kind == .people ? "prompt" : kind.rawValue), "name": name.map { JSON($0) } ?? .null])
+    }
+    static func importMaskEffects(_ paths: [String]) -> Call { Call("mask.importEffects", ["paths": JSON(paths)]) }
+    /// `names`: all if `nil`.
+    static func exportMaskEffects(_ names: [String]?, to path: String) -> Call {
+        var p: [String: JSON] = ["path": JSON(path)]
+        if let names { p["names"] = JSON(names) }
+        return Call("mask.exportEffects", p)
+    }
 }
 
-/// `mask.effects`, as far as the menu shows it.
+/// `mask.effects`.
 nonisolated struct MaskEffects: Decodable, Sendable {
+    nonisolated struct Effect: Decodable, Identifiable, Sendable {
+        let name: String
+        let group: String?
+        let favorite: Bool?
+        var id: String { name }
+        /// People pad names to line them up in other apps' menus.
+        var title: String { name.split(separator: " ").joined(separator: " ") }
+    }
     nonisolated struct Group: Decodable, Identifiable, Sendable {
         let name: String
         let effects: [String]
         var id: String { name }
     }
+    let effects: [Effect]
     let groups: [Group]
     let current: String?
+    let toolEffects: [String: String]
 }

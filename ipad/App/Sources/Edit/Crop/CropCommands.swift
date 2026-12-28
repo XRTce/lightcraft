@@ -18,6 +18,11 @@ nonisolated extension Call {
         Call("crop.customAspect.save", ["name": JSON(name), "aspect": .array([JSON(width), JSON(height)])])
     }
     static func deleteAspect(_ name: String) -> Call { Call("crop.customAspect.delete", ["name": JSON(name)]) }
+    /// To a place among the saved ones.
+    static func moveAspect(_ name: String, to place: Int) -> Call { Call("crop.customAspect.move", ["name": JSON(name), "to": JSON(place)]) }
+    /// The engine's own ratios can be hidden, but not deleted.
+    static func hideAspect(_ aspect: JSON, _ hidden: Bool) -> Call { Call("crop.builtinAspect.hide", ["aspect": aspect, "hidden": JSON(hidden)]) }
+    static let cropToFilmFrame = Call("crop.toFilmFrame")
     static let turnCrop = Call("crop.rotateAspect")
     static let resetCrop = Call("crop.reset")
     static let autoStraighten = Call("crop.autoStraighten")

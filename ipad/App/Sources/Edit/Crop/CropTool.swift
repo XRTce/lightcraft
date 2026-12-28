@@ -15,7 +15,10 @@ final class CropTool {
     var drawsGuides = false
     /// Why the engine did less than asked, in its words.
     var note: String?
-    var aspects: [CropAspects.Aspect] = []
+    /// Hidden ones, too.
+    private(set) var allAspects: [CropAspects.Aspect] = []
+    var aspects: [CropAspects.Aspect] { allAspects.filter { !$0.hidden } }
+    private(set) var isSearching = false
 
     /// While fingers are on the photo: how the stage stood when they came down.
     private(set) var held: CropFrame?
@@ -57,7 +60,15 @@ final class CropTool {
 
     func finish() { editor.tool = .adjust }
 
-    func loadAspects() async { if let list = await library.ask(.cropAspects, as: CropAspects.self) { aspects = list.aspects.filter { !$0.hidden } } }
+    func loadAspects() async { if let list = await library.ask(.cropAspects, as: CropAspects.self) { allAspects = list.aspects } }
+
+    /// Change the list of ratios.
+    func change(_ call: Call) {
+        Task {
+            await library.run(call).value
+            await loadAspects()
+        }
+    }
 
     // MARK: One finger: a handle, or the photo under the crop
 
@@ -129,6 +140,15 @@ final class CropTool {
 
     func correctPerspective(_ mode: String) async {
         note = await library.ask(.perspective(mode), as: Perspective.self)?.note
+    }
+
+    private nonisolated struct Frame: Decodable, Sendable { let note: String?; let notMeasured: String? }
+
+    func cropToFilmFrame() async {
+        guard !isSearching else { return }
+        (isSearching, note) = (true, nil)
+        defer { isSearching = false }
+        if let found = await library.ask(.cropToFilmFrame, as: Frame.self) { note = found.note ?? found.notMeasured }
     }
 
     func suggest() async -> [CropSuggestions.Suggestion] {

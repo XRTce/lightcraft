@@ -212,14 +212,16 @@ final class RemoveTool {
         }
     }
 
-    private nonisolated struct Found: Decodable, Sendable { let added: Int }
+    private nonisolated struct Found: Decodable, Sendable { let added: Int; let capped: Bool?; let truncated: Bool? }
 
-    func findDust() async {
+    /// `onFilm`: marks of a film scan instead of dust on the camera's sensor.
+    func findDust(onFilm: Bool) async {
         guard !isSearching else { return }
         (isSearching, note) = (true, nil)
         defer { isSearching = false }
-        guard let found = await library.ask(.findDust(sensitivity), as: Found.self) else { return }
+        guard let found = await library.ask(onFilm ? .findFilmDefects(sensitivity) : .findDust(sensitivity), as: Found.self) else { return }
         note = found.added == 0 ? String(localized: "No dust found.") : String(localized: "Dust spots repaired: \(found.added)")
+        if found.capped == true || found.truncated == true { note? += " " + String(localized: "There are more. Search again, or crop to a part of the photo first.") }
     }
 
     func act(_ action: PencilAction, at tip: CGPoint?) {

@@ -7,6 +7,8 @@ struct ValueSlider: View {
     let value: Double
     let range: ClosedRange<Double>
     var neutral = 0.0
+    /// The track is filled from its start, not from ``neutral``: for amounts that have no middle.
+    var fillsFromStart = false
     var step = 1.0
     var decimals = 0
     var track = AnyShapeStyle(Color.white.opacity(0.18))
@@ -58,7 +60,7 @@ struct ValueSlider: View {
                 let width = max(size.size.width - 20, 1)
                 ZStack(alignment: .leading) {
                     Capsule().fill(track).frame(height: 4).padding(.horizontal, 10)
-                    let from = place(of: neutral.clamped(to: range)) * width, to = place(of: shown) * width
+                    let from = fillsFromStart ? 0 : place(of: neutral.clamped(to: range)) * width, to = place(of: shown) * width
                     Capsule().fill(.white.opacity(0.75)).frame(width: abs(to - from), height: 4).offset(x: min(from, to) + 10)
                     Circle().fill(.white).frame(width: 20, height: 20).shadow(radius: 1).scaleEffect(dragged == nil ? 1 : 1.25).offset(x: to)
                 }

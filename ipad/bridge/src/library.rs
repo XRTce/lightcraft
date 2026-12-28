@@ -4,6 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use lightcraft_engine::catalog::{Op, Source};
+use lightcraft_engine::cmd::crop_aspects::CropAspects;
 use lightcraft_engine::{EngineError, Session, memory};
 
 use crate::CoreError;
@@ -32,8 +33,24 @@ pub(crate) fn open(dir: &str) -> Result<Session, CoreError> {
     s.open_library(dir, false).map_err(failed)?;
     if let Some(now) = s.library.as_ref().map(|l| l.dir.clone()) {
         follow_move(&mut s, &now).map_err(failed)?;
+        // (a list that does not read is no reason to keep the library shut)
+        if let Some(kept) = std::fs::read(now.join(ASPECTS)).ok().and_then(|b| serde_json::from_slice::<CropAspects>(&b).ok()) {
+            s.crop_aspects = kept.sanitized();
+        }
     }
     Ok(s)
+}
+
+/// The crop tool's own ratios: the engine leaves keeping them to the app.
+const ASPECTS: &str = "crop-aspects.json";
+
+pub(crate) fn save_aspects(s: &Session) -> Result<(), EngineError> {
+    let Some(library) = &s.library else { return Ok(()) };
+    let (file, new) = (library.dir.join(ASPECTS), library.dir.join(format!("{ASPECTS}.new")));
+    let text = serde_json::to_vec(&s.crop_aspects).map_err(|e| EngineError::Other(e.to_string()))?;
+    std::fs::write(&new, text)
+        .and_then(|()| std::fs::rename(&new, &file))
+        .map_err(|e| EngineError::Other(format!("can't write {}: {e}", file.display())))
 }
 
 fn failed(e: EngineError) -> CoreError {

@@ -28,6 +28,8 @@ nonisolated extension Call {
     static func newSource(_ index: Int) -> Call { Call("spot.refreshSource", ["index": JSON(index)]) }
     static func deleteSpot(_ index: Int) -> Call { Call("spot.delete", ["index": JSON(index)]) }
     static func findDust(_ sensitivity: Double) -> Call { Call("spot.findDust", ["sensitivity": JSON(sensitivity)]) }
+    /// Hairs, dust and scratches of a film scan, inside the crop.
+    static func findFilmDefects(_ sensitivity: Double) -> Call { Call("spot.findFilmDefects", ["sensitivity": JSON(sensitivity), "area": "crop"]) }
     /// Give the other selected photos this photo's spots.
     static let syncSpots = Call("develop.sync", ["groups": ["spots"]])
 

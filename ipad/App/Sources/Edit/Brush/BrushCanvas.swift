@@ -12,7 +12,7 @@ final class StrokeCanvas: StrokeDrawing {
 
     func begin(radius: Double, feather: Double, erases: Bool, frame: CGRect) {
         clear()
-        view.begin(radius: radius, core: 1 - feather / 100, color: erases ? .white : UIColor(hex: MaskTint.current), frame: frame)
+        view.begin(radius: radius, core: 1 - feather / 100, color: erases ? .white : UIColor(hex: SelectionDisplay.kept.color), frame: frame)
     }
 
     func draw(_ dabs: ArraySlice<StrokeRecorder.Dab>, predicted: [StrokeRecorder.Dab]) { view.draw(dabs, predicted: predicted) }

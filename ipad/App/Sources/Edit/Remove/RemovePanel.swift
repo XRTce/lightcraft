@@ -103,7 +103,9 @@ struct RemovePanel: View {
             }
             slider("Sensitivity", tool.sensitivity) { tool.sensitivity = $0 }
             HStack {
-                Button("Find Dust", systemImage: "sparkle.magnifyingglass") { Task { await tool.findDust() } }.accessibilityIdentifier("remove-dust")
+                Button("Find Dust", systemImage: "sparkle.magnifyingglass") { Task { await tool.findDust(onFilm: false) } }.accessibilityIdentifier("remove-dust")
+                Button("Find on Film", systemImage: "film") { Task { await tool.findDust(onFilm: true) } }
+                    .accessibilityLabel("Find Dust and Scratches on Film")
                 if tool.isSearching { ProgressView() }
             }
             .buttonStyle(.bordered)

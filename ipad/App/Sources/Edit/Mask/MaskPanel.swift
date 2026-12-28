@@ -7,6 +7,7 @@ struct MaskPanel: View {
     @State private var newName = ""
     @State private var confirmsDeletion = false
     @State private var showsPencil = false
+    @State private var showsDisplay = false
 
     private struct Renaming: Identifiable { let mask: Int; var component: Int?; var id: Int { mask * 1000 + (component ?? 999) } }
     private var tool: MaskTool { editor.masks }
@@ -75,17 +76,14 @@ struct MaskPanel: View {
                 .toggleStyle(.button).labelStyle(.iconOnly)
                 .accessibilityIdentifier("mask-tint")
             Menu("More", systemImage: "ellipsis.circle") {
-                Picker("Selection Color", selection: $tool.tint) {
-                    Text("Red").tag(MaskTint.all[0])
-                    Text("Green").tag(MaskTint.all[1])
-                    Text("Blue").tag(MaskTint.all[2])
-                    Text("Yellow").tag(MaskTint.all[3])
-                    Text("Pink").tag(MaskTint.all[4])
-                }
+                Toggle("Show Photo Without Masks", systemImage: "eye.slash", isOn: $tool.hidesMasks).disabled(tool.masks.isEmpty)
+                Button("Selection Display…", systemImage: "circle.lefthalf.filled.righthalf.striped.horizontal") { showsDisplay = true }
                 Button("Apple Pencil…", systemImage: "applepencil") { showsPencil = true }
                 Button("Delete All Masks", systemImage: "trash", role: .destructive) { confirmsDeletion = true }.disabled(tool.masks.isEmpty)
             }
             .labelStyle(.iconOnly)
+            .accessibilityIdentifier("mask-more")
+            .popover(isPresented: $showsDisplay) { SelectionDisplayView(display: $tool.display) }
             Menu("New Mask", systemImage: "plus") { kinds(nil) }.labelStyle(.iconOnly).accessibilityIdentifier("mask-add")
         }
         .font(.title3)
@@ -101,6 +99,13 @@ struct MaskPanel: View {
 
     @ViewBuilder private var status: some View {
         VStack(alignment: .leading, spacing: 8) {
+            if tool.hidesMasks {
+                HStack {
+                    Label("The masks are hidden.", systemImage: "eye.slash")
+                    Spacer()
+                    Button("Show") { tool.hidesMasks = false }.frame(minHeight: Design.row)
+                }
+            }
             if tool.isSearching { HStack { ProgressView(); Text("Finding it in the photo…") } }
             switch tool.hand {
             case .gradient(let radial, _):
@@ -166,6 +171,11 @@ struct MaskPanel: View {
         Button("Invert", systemImage: "circle.lefthalf.filled") { library.run(.invertMask(mask.id)) }
         Button("Duplicate", systemImage: "plus.square.on.square") { library.run(.duplicateMask(mask.id)) }
         Button("Duplicate and Invert", systemImage: "square.filled.on.square") { library.run(.duplicateMask(mask.id, inverted: true)) }
+        if library.state.selection.ids.count > 1 {
+            Button("Copy to the Other Selected Photos", systemImage: "square.stack") {
+                Task { await tool.copyToSelected(mask) }
+            }
+        }
         Button("Move Up", systemImage: "arrow.up") { library.run(.moveMask(mask.id, by: -1)) }.disabled(tool.masks.first?.id == mask.id)
         Button("Move Down", systemImage: "arrow.down") { library.run(.moveMask(mask.id, by: 1)) }.disabled(tool.masks.last?.id == mask.id)
         Button("Delete", systemImage: "trash", role: .destructive) { library.run(.deleteMask(mask.id)) }
@@ -317,8 +327,8 @@ private struct MaskAdjustments: View {
     let library: LibraryModel
     let mask: Edits.Mask
     @State private var effects: MaskEffects?
-    @State private var asksName = false
-    @State private var effectName = ""
+    @State private var isSaving = false
+    @State private var isManaging = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -339,17 +349,10 @@ private struct MaskAdjustments: View {
             section("Detail", "detail")
             blur
         }
-        .alert("Save Effect", isPresented: $asksName) {
-            TextField("Name", text: $effectName)
-            Button("Cancel", role: .cancel) {}
-            Button("Save") {
-                Task {
-                    await library.run(.saveMaskEffect(effectName, mask.id)).value
-                    await loadEffects()
-                }
-            }
-            .disabled(effectName.isEmpty)
+        .sheet(isPresented: $isSaving, onDismiss: { Task { await loadEffects() } }) {
+            SaveEffectView(library: library, mask: mask, brush: tool.hand == .brush ? tool.brush : nil)
         }
+        .sheet(isPresented: $isManaging, onDismiss: { Task { await loadEffects() } }) { MaskEffectsView(library: library, mask: mask) }
         .task(id: mask.adjust) {
             // (while a slider moves nobody looks at the menu)
             try? await Task.sleep(for: .milliseconds(400))
@@ -364,27 +367,30 @@ private struct MaskAdjustments: View {
             ForEach(effects?.groups ?? []) { group in
                 Menu(group.name.isEmpty ? String(localized: "Effects") : group.name) {
                     ForEach(group.effects, id: \.self) { name in
-                        Button(name, systemImage: name == effects?.current ? "checkmark" : "sparkles") { library.run(.applyMaskEffect(name, mask.id)) }
+                        Button(name, systemImage: name == effects?.current ? "checkmark" : "sparkles") { apply(name) }
                     }
                 }
             }
             Divider()
-            Button("Save as Effect…", systemImage: "square.and.arrow.down") {
-                effectName = ""
-                asksName = true
+            if let current = effects?.current, library.state.selection.ids.count > 1 {
+                Button("Use on “\(mask.name)” of All Selected Photos", systemImage: "square.stack") { apply(current, alike: true) }
             }
-            if let current = effects?.current {
-                Button("Delete “\(current)”", systemImage: "trash", role: .destructive) {
-                    Task {
-                        await library.run(.deleteMaskEffect(current)).value
-                        await loadEffects()
-                    }
-                }
-            }
+            Button("Save as Effect…", systemImage: "square.and.arrow.down") { isSaving = true }.accessibilityIdentifier("effect-save")
+            Button("Manage Effects…", systemImage: "slider.horizontal.3") { isManaging = true }.accessibilityIdentifier("effects-manage")
         } label: {
             Label(effects?.current ?? String(localized: "Effect"), systemImage: "sparkles")
         }
         .accessibilityIdentifier("mask-effects")
+    }
+
+    private nonisolated struct Applied: Decodable, Sendable { let brush: Brush.Kept? }
+
+    private func apply(_ name: String, alike: Bool = false) {
+        Task {
+            // (some effects bring their brush)
+            guard let brush = await library.ask(.applyMaskEffect(name, mask.id, alike: alike), as: Applied.self)?.brush else { return }
+            tool.brush = tool.brush.with(brush)
+        }
     }
 
     private func value(_ key: String) -> Double { mask.adjust[key]?.double ?? 0 }
@@ -421,9 +427,13 @@ private struct MaskAdjustments: View {
         PanelSection(String(localized: "Point Color"), id: "mask.pointColor") {
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(Array((mask.point_colors ?? []).enumerated()), id: \.offset) { index, color in pointColor(index, color) }
-                Button("Pick a Color in the Photo", systemImage: "eyedropper") { tool.hand = .pointColor }
-                    .frame(minHeight: Design.row)
-                    .disabled((mask.point_colors?.count ?? 0) >= 8)
+                HStack {
+                    Button("Pick a Color in the Photo", systemImage: "eyedropper") { tool.hand = .pointColor }
+                        .disabled((mask.point_colors?.count ?? 0) >= 8)
+                    Spacer()
+                    if mask.point_colors?.isEmpty == false { Button("Clear") { library.run(.clearMaskPointColors(mask.id)) }.accessibilityLabel("Delete All Colors") }
+                }
+                .frame(minHeight: Design.row)
             }
         } accessory: {
             eye("pointColor")
@@ -467,6 +477,52 @@ private struct MaskAdjustments: View {
 
     private func flag(_ key: String, inverted: Bool) -> Binding<Bool> {
         Binding { (mask.adjust[key]?.bool ?? false) != inverted } set: { library.run(.adjustMask(mask.id, [key: JSON($0 != inverted)])) }
+    }
+}
+
+/// What a new effect keeps of the mask.
+private struct SaveEffectView: View {
+    let library: LibraryModel
+    let mask: Edits.Mask
+    /// The brush in use.
+    let brush: Brush?
+    @State private var name = ""
+    @State private var all = false
+    @State private var amount = false
+    @State private var withBrush = false
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField("Name", text: $name).accessibilityIdentifier("effect-name")
+                Section {
+                    Picker("Sliders", selection: $all) {
+                        Text("Changed Only").tag(false)
+                        Text("All").tag(true)
+                    }
+                    Toggle("Amount", isOn: $amount)
+                    if brush != nil { Toggle("Brush Settings", isOn: $withBrush) }
+                } footer: {
+                    Text(all ? "Using the effect sets every slider." : "Using the effect leaves the other sliders as they are.")
+                }
+            }
+            .navigationTitle("Save Effect")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        Task {
+                            await library.run(.saveMaskEffect(name, mask.id, all: all, amount: amount, brush: withBrush ? brush : nil)).value
+                            dismiss()
+                        }
+                    }
+                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+        }
+        .presentationDetents([.medium])
     }
 }
 
@@ -519,7 +575,12 @@ extension MaskKind {
     /// What a component is to the person; the engine keeps found subjects as objects and prompts.
     static func of(_ component: Edits.Mask.Component) -> MaskKind {
         switch component.shape["kind"].string {
-        case "prompt": component.shape["text"] == "sky" ? .sky : .object
+        case "prompt":
+            switch component.shape["text"].string {
+            case "sky": .sky
+            case "person": .people
+            default: component.invert ? .background : .subject
+            }
         case let kind: kind.flatMap(MaskKind.init) ?? .object
         }
     }
@@ -531,6 +592,7 @@ extension MaskKind {
         case .radial: "Radial Gradient"
         case .subject: "Subject"
         case .background: "Background"
+        case .people: "People"
         case .sky: "Sky"
         case .object: "Object"
         case .colorRange: "Color Range"
@@ -545,6 +607,7 @@ extension MaskKind {
         case .radial: "circle.circle"
         case .subject: "person.crop.rectangle"
         case .background: "person.and.background.dotted"
+        case .people: "person.2"
         case .sky: "cloud.sun"
         case .object: "cube"
         case .colorRange: "eyedropper"

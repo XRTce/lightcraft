@@ -27,7 +27,6 @@ struct MaskOverlay: View {
         }
         .animation(.snappy(duration: 0.15), value: tool.palette)
         .onAppear {
-            tool.segment = SubjectFinder.find
             tool.painter.canvas = canvas
             editor.isDrawing = tool.hand == .brush
             editor.grabs = { [weak tool] in tool?.grabs($0) ?? false }
@@ -39,7 +38,7 @@ struct MaskOverlay: View {
         .onChange(of: editor.photo) {
             tool.painter.cancel()
             canvas.clear()
-            (tool.hand, tool.component, tool.note, tool.palette) = (nil, nil, nil, nil)
+            (tool.hand, tool.component, tool.note, tool.palette, tool.hidesMasks) = (nil, nil, nil, nil, false)
         }
         // The engine's picture has the stroke now.
         .onChange(of: pictureID) { if canvas.isWaiting { canvas.clear() } }

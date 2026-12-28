@@ -175,7 +175,12 @@ impl Core {
 
     fn run(&self, command: &str, params: &Value) -> Result<Value, CoreError> {
         // (a failed command can have changed something before it failed)
-        self.change(|s| (s.execute(command, params), None)).map_err(|e| CoreError::Command(e.to_string()))
+        self.change(|s| {
+            let done = s.execute(command, params);
+            let kept = if command.starts_with("crop.customAspect.") || command.starts_with("crop.builtinAspect.") { library::save_aspects(s) } else { Ok(()) };
+            (done.and_then(|v| kept.map(|()| v)), None)
+        })
+        .map_err(|e| CoreError::Command(e.to_string()))
     }
 
     fn lock(&self) -> MutexGuard<'_, Session> {
