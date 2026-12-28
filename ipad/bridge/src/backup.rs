@@ -26,7 +26,7 @@ use lightcraft_preview::{Hash128, Hasher128};
 use serde::{Deserialize, Serialize};
 
 use crate::import::{ImportFailure, with_progress};
-use crate::library::{self, LAST_PATH, set_library_aside};
+use crate::library::{self, set_library_aside};
 use crate::{Changes, Core, CoreError};
 
 const FOLDER: &str = "LightCraft Backup";
