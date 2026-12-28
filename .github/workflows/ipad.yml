@@ -39,7 +39,8 @@ jobs:
 
   app:
     name: App (simulator)
-    runs-on: xcode-27
+    # Intel: GitHub cancels jobs for its ARM Macs (macos-26, xcode-27) when none is free, for days in December 2026.
+    runs-on: macos-26-intel
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
