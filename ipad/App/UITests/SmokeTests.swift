@@ -11,6 +11,8 @@ final class SmokeTests: XCTestCase {
 
         let cell = app.descendants(matching: .any).matching(identifier: "photo-cell").firstMatch
         XCTAssertTrue(cell.waitForExistence(timeout: 60))
+        let empty = app.descendants(matching: .any).matching(identifier: "photo-cell-empty").firstMatch
+        XCTAssertTrue(empty.waitForNonExistence(timeout: 120), "every thumbnail on screen loads")
         keep("library")
 
         cell.tap()

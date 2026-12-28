@@ -20,7 +20,7 @@ jobs:
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       - uses: Swatinem/rust-cache@v2
         with: { workspaces: ipad/bridge }
-      - run: brew install xcodegen
+      - run: ipad/scripts/ci-tools.sh
       - name: Version
         run: |
           echo "BUILD=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"

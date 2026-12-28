@@ -47,7 +47,7 @@ jobs:
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       - uses: Swatinem/rust-cache@v2
         with: { workspaces: ipad/bridge }
-      - run: brew install xcodegen
+      - run: ipad/scripts/ci-tools.sh
       - run: ipad/scripts/generate.sh sim
       - run: ipad/scripts/test-app.sh
       - uses: actions/upload-artifact@v7
