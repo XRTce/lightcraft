@@ -28,11 +28,11 @@ struct EngineTests {
         let version = model.version(of: photo.id)
 
         let engine = try #require(model.engine)
-        try await engine.run(Select(ids: [photo.id]))
+        try await engine.run(.select([photo.id]))
         try await engine.setControl("light.exposure", to: 1)
         try await wait { model.version(of: photo.id) > version && model.develop?.photo == photo.id && model.history.undo != nil }
 
-        try await engine.run(Command.undo)
+        try await engine.run(.undo)
         try await wait { model.history.redo != nil }
     }
 

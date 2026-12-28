@@ -1,0 +1,183 @@
+import LightCraftBridge
+import SwiftUI
+
+/// The editor: the photo, its tools and the tool's panel. Beside the photo in wide windows, below it in narrow ones.
+struct EditorView: View {
+    let photo: UInt64
+    @State private var editor: EditorModel
+    @Environment(LibraryModel.self) private var library
+    @Environment(\.dismiss) private var dismiss
+
+    init(photo: UInt64, library: LibraryModel) {
+        self.photo = photo
+        _editor = State(initialValue: EditorModel(library: library))
+    }
+
+    /// What the picture depends on, beside the loupe itself.
+    private struct Look: Equatable { let version: Int; let values: [Double]; let edits: Edits?; let dragging: Bool }
+    private var look: Look {
+        let shown = editor.photo ?? photo
+        let develop = library.develop?.photo == shown ? library.develop : nil
+        return Look(
+            version: library.version(of: shown), values: develop?.controls.map(\.value) ?? [], edits: develop == nil ? nil : library.edits,
+            dragging: library.isDragging)
+    }
+
+    var body: some View {
+        GeometryReader { window in
+            let wide = window.size.width > 700
+            let layout = wide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+            layout {
+                VStack(spacing: 0) {
+                    stage
+                    FilmstripView(editor: editor)
+                }
+                ToolPanel(editor: editor)
+                    .frame(width: wide ? 340 : nil, height: wide ? nil : window.size.height * 0.42)
+                ToolRail(editor: editor, vertical: wide)
+            }
+        }
+        .background(Design.surround)
+        .environment(\.colorScheme, .dark)
+        .environment(editor)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { EditorToolbar(editor: editor) }
+        .task(id: photo) { editor.show(photo) }
+        .onChange(of: look) { editor.invalidate() }
+        .onKeyPress(.leftArrow) { editor.step(-1); return .handled }
+        .onKeyPress(.rightArrow) { editor.step(1); return .handled }
+    }
+
+    private var stage: some View {
+        ZStack {
+            LoupeView(editor: editor)
+            Group {
+                switch editor.tool {
+                case .crop: CropOverlay(editor: editor)
+                case .mask: MaskOverlay(editor: editor)
+                case .remove: RemoveOverlay(editor: editor)
+                case .adjust: AdjustOverlay(editor: editor)
+                case .presets, .history, .info: EmptyView()
+                }
+            }
+            if editor.picture == nil, editor.failure == nil { ProgressView() }
+            if let failure = editor.failure {
+                ContentUnavailableView("This Photo Can't Be Shown", systemImage: "exclamationmark.triangle", description: Text(failure))
+            }
+        }
+        .clipped()
+        .overlay(alignment: .topLeading) { if editor.showsBefore { Text("Before").badge() } }
+    }
+}
+
+private struct ToolPanel: View {
+    let editor: EditorModel
+
+    var body: some View {
+        Group {
+            switch editor.tool {
+            case .adjust: AdjustPanel(editor: editor)
+            case .presets: PresetsPanel(editor: editor)
+            case .crop: CropPanel(editor: editor)
+            case .remove: RemovePanel(editor: editor)
+            case .mask: MaskPanel(editor: editor)
+            case .history: HistoryPanel(editor: editor)
+            case .info: InfoPanel()
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(Design.panel)
+    }
+}
+
+private struct ToolRail: View {
+    let editor: EditorModel
+    let vertical: Bool
+
+    var body: some View {
+        let layout = vertical ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 4))
+        layout {
+            ForEach(EditTool.allCases) { tool in
+                Button { editor.tool = tool } label: {
+                    Image(systemName: tool.symbol)
+                        .font(.title3)
+                        .frame(width: 48, height: 48)
+                        .foregroundStyle(editor.tool == tool ? Color.accentColor : .secondary)
+                        .background(editor.tool == tool ? Design.raised : .clear, in: .rect(cornerRadius: 10))
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .hoverEffect()
+                .help(tool.title)
+                .accessibilityLabel(tool.title)
+                .accessibilityAddTraits(editor.tool == tool ? .isSelected : [])
+                .accessibilityIdentifier("tool-\(tool.rawValue)")
+            }
+        }
+        .padding(6)
+        .frame(maxWidth: vertical ? nil : .infinity, maxHeight: vertical ? .infinity : nil, alignment: vertical ? .top : .center)
+        .background(Design.panel)
+    }
+}
+
+private struct EditorToolbar: ToolbarContent {
+    let editor: EditorModel
+    private var library: LibraryModel { editor.library }
+
+    var body: some ToolbarContent {
+        ToolbarItemGroup(placement: .primaryAction) {
+            Button("Undo", systemImage: "arrow.uturn.backward") { library.run(.undo) }
+                .disabled(library.history.undo == nil)
+            Button("Redo", systemImage: "arrow.uturn.forward") { library.run(.redo) }
+                .disabled(library.history.redo == nil)
+        }
+        ToolbarSpacer(.fixed, placement: .primaryAction)
+        ToolbarItem(placement: .primaryAction) { BeforeButton(editor: editor) }
+        ToolbarItem(placement: .primaryAction) { ExportButton(photos: editor.photo.map { [$0] } ?? []) }
+    }
+}
+
+/// Shows the unedited photo while it is held; VoiceOver and the keyboard switch it.
+private struct BeforeButton: View {
+    let editor: EditorModel
+
+    var body: some View {
+        Button("Before", systemImage: "square.split.2x1") {}
+            .buttonStyle(HoldStyle { editor.showsBefore = $0 })
+            .accessibilityAction { editor.showsBefore.toggle() }
+            .accessibilityValue(editor.showsBefore ? Text("On") : Text("Off"))
+    }
+
+    private struct HoldStyle: ButtonStyle {
+        let held: (Bool) -> Void
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label.onChange(of: configuration.isPressed) { held($1) }
+        }
+    }
+}
+
+extension EditTool {
+    var title: LocalizedStringKey {
+        switch self {
+        case .adjust: "Edit"
+        case .presets: "Presets"
+        case .crop: "Crop"
+        case .remove: "Remove"
+        case .mask: "Masks"
+        case .history: "Versions"
+        case .info: "Info"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .adjust: "slider.horizontal.3"
+        case .presets: "camera.filters"
+        case .crop: "crop.rotate"
+        case .remove: "bandage"
+        case .mask: "circle.dashed"
+        case .history: "clock.arrow.circlepath"
+        case .info: "info.circle"
+        }
+    }
+}

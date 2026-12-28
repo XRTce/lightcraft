@@ -9,6 +9,13 @@ final class LibraryModel {
     private(set) var photos: [GridPhoto] = []
     /// The active photo's develop panel.
     private(set) var develop: Develop?
+    /// The active photo's settings that are no sliders: crop, masks, spots, curves.
+    private(set) var edits: Edits?
+    private(set) var state = LibraryState()
+    private(set) var albums: [Album] = []
+    private(set) var folders: [LibraryFolder] = []
+    /// Date headers of the grid.
+    private(set) var groups: [PhotoGroup] = []
     private(set) var history = EditHistory(undo: nil, redo: nil)
     private(set) var tasks: [BackgroundTask] = []
     /// Counts the reasons to redraw each photo; views use it in `task(id:)`.
@@ -47,9 +54,9 @@ final class LibraryModel {
     private func follow() async {
         guard let engine else { return }
         await report {
-            photos = try await engine.grid()
+            try await refreshLibrary(engine)
             // (selecting the photo that is active already is no change, so no event would bring this)
-            develop = try await engine.develop()
+            try await refreshDevelop(engine)
             history = try await engine.history()
             let notices = try await engine.notices()
             if !notices.isEmpty { failure = notices.joined(separator: "\n\n") }
@@ -82,12 +89,84 @@ final class LibraryModel {
         do { try await work() } catch is CancellationError {} catch { failure = text(of: error) }
     }
 
+    /// Run a command from a button or gesture; a failure is shown. Commands run in the order they are given.
+    @discardableResult
+    func run(_ call: Call) -> Task<Void, Never> {
+        let engine = engine
+        return Task { await report { try await engine?.run(call) } }
+    }
+
+    /// Ask the engine; `nil` after a failure, which is shown.
+    func ask<T: Decodable & Sendable>(_ call: Call, as type: T.Type = T.self) async -> T? {
+        var answer: T?
+        await report { answer = try await engine?.ask(call, as: type) }
+        return answer
+    }
+
+    // MARK: Drags
+
+    /// A slider or handle is being dragged: renders are drafts, and all changes make one undo step.
+    private(set) var isDragging = false
+    /// Not yet sent. A slider that moves faster than the engine answers skips values instead of queueing them.
+    private var waiting: [String: Double] = [:]
+    private var sending: Task<Void, Never>?
+
+    func beginDrag() {
+        guard !isDragging else { return }
+        isDragging = true
+        run(.beginInteraction)
+    }
+
+    func endDrag() {
+        guard isDragging else { return }
+        Task {
+            await sending?.value
+            await run(.endInteraction).value
+            isDragging = false
+        }
+    }
+
+    /// Move a develop slider.
+    func set(_ control: String, to value: Double) {
+        waiting[control] = value
+        guard sending == nil else { return }
+        sending = Task {
+            while let (id, value) = waiting.popFirst() {
+                await report { try await engine?.setControl(id, to: value) }
+            }
+            sending = nil
+        }
+    }
+
+    func reset(_ control: String) { Task { await report { try await engine?.resetControl(control) } } }
+
+    // MARK: Following the engine
+
     private func apply(_ changes: Changes, _ engine: Engine) async throws {
         if changes.allPhotos || changes.renders { version += 1 }
         for id in changes.photos { versions[id, default: 0] += 1 }
-        if changes.grid || changes.allPhotos { photos = try await engine.grid() }
-        if changes.develop || changes.selection { develop = try await engine.develop() }
+        if changes.grid || changes.allPhotos || !changes.photos.isEmpty {
+            try await refreshLibrary(engine)
+        } else if changes.selection || changes.history {
+            // (every library change is an undo step, also one that shows only in the sidebar)
+            state = try await engine.ask(.libraryState)
+            if changes.history { albums = try await engine.ask(Call("albums.list")) }
+        }
+        if changes.develop || changes.selection { try await refreshDevelop(engine) }
         if changes.history { history = try await engine.history() }
+    }
+
+    private func refreshLibrary(_ engine: Engine) async throws {
+        photos = try await engine.grid()
+        state = try await engine.ask(.libraryState)
+        groups = try await engine.ask(Call("library.groups"))
+        albums = try await engine.ask(Call("albums.list"))
+        folders = try await engine.ask(Call("library.folders"))
+    }
+
+    private func refreshDevelop(_ engine: Engine) async throws {
+        develop = try await engine.develop()
+        edits = develop == nil ? nil : try await engine.ask(.develop)
     }
 
     private func heartbeat(_ engine: Engine) async {

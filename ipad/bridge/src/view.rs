@@ -1,8 +1,10 @@
 //! The editor's picture of a photo, and where on the photo a point of that picture is.
 
+use std::sync::Arc;
+
 use lightcraft_engine::Session;
 use lightcraft_engine::catalog::PhotoId;
-use lightcraft_engine::pipeline::{PixelWindow, geometry::Frame};
+use lightcraft_engine::pipeline::{self, DisplaySpace, OutputSpace, PixelWindow, geometry::Frame};
 use lightcraft_geom::Point;
 
 use crate::{Core, CoreError, Pixels};
@@ -20,8 +22,47 @@ pub struct ViewRequest {
     pub cropped: bool,
     /// Without the edits (the crop stays).
     pub before: bool,
+    /// Drawn over the picture, or instead of it.
+    pub overlay: Overlay,
     /// Only this part of the picture, for a view zoomed in; `None`: all of it.
     pub part: Option<Part>,
+}
+
+/// Helps for the eye while editing.
+#[derive(Debug, Clone, uniffi::Enum)]
+pub enum Overlay {
+    None,
+    /// Where mask `id` works, tinted red.
+    Mask {
+        id: u16,
+    },
+    /// Clipped highlights red, clipped shadows blue.
+    Clipping,
+    /// What a slider looks at while it is dragged with this help on: clipping for Whites, edges for Sharpening Masking…
+    Control {
+        id: String,
+    },
+    /// Small spots stand out; `threshold` 0 to 100.
+    Spots {
+        threshold: u8,
+    },
+    /// The colours of point colour sample `index`, the rest grey.
+    PointColor {
+        index: u8,
+    },
+}
+
+impl Overlay {
+    fn for_engine(&self) -> pipeline::Overlay {
+        match self {
+            Self::None => pipeline::Overlay::None,
+            Self::Mask { id } => pipeline::Overlay::Mask { id: *id, view: Default::default(), color: [255, 40, 40], opacity: 50 },
+            Self::Clipping => pipeline::Overlay::ClipWarnings { shadows: true, highlights: true },
+            Self::Control { id } => pipeline::Overlay::for_control(id).unwrap_or_default(),
+            Self::Spots { threshold } => pipeline::Overlay::Spots(*threshold),
+            Self::PointColor { index } => pipeline::Overlay::PointColorRange(*index),
+        }
+    }
 }
 
 /// A part of a picture, 0 to 1 from its top left corner.
@@ -56,6 +97,9 @@ pub enum PhotoSpace {
     Mask,
 }
 
+/// Our id for the iPad's screen in the engine's render keys.
+const DISPLAY_P3: u64 = 0x7061_6433;
+
 pub const HISTOGRAM_BINS: usize = 128;
 
 fn frame(s: &Session, id: PhotoId, cropped: bool, space: PhotoSpace) -> Option<Frame> {
@@ -76,7 +120,7 @@ fn heights(channel: &[u32], scale: f32) -> impl Iterator<Item = f32> + '_ {
 
 #[uniffi::export]
 impl Core {
-    /// Render a photo for the editor.
+    /// Render a photo for the editor, in Display P3.
     pub fn view(&self, request: ViewRequest) -> Result<View, CoreError> {
         let id = PhotoId(request.photo);
         let missing = || CoreError::NoPhoto(request.photo);
@@ -100,7 +144,12 @@ impl Core {
             }
             .ok_or_else(missing)?
         };
-        let result = if request.draft { job.draft() } else { job }.run();
+        let mut job = if request.draft { job.draft() } else { job }.with_overlay(request.overlay.for_engine());
+        job.request.display = DisplaySpace::of(OutputSpace::DisplayP3, DISPLAY_P3);
+        job.key ^= DISPLAY_P3;
+        // (kept views are sRGB)
+        job.view_cache = None;
+        let result = job.run();
         self.lock().accept(&result);
         let rendered = result.rendered.map_err(CoreError::Render)?;
         let h = &rendered.histogram;
@@ -115,32 +164,64 @@ impl Core {
         Ok(View { pixels: Pixels { width: image.width as u32, height: image.height as u32, rgba: image.data.into_flattened() }, histogram })
     }
 
-    /// Where on photo `photo` the points of its picture are. Points outside the photo come back below 0 or above 1.
-    pub fn to_photo(&self, photo: u64, cropped: bool, space: PhotoSpace, points: Vec<Position>) -> Result<Vec<Position>, CoreError> {
-        let frame = frame(&self.lock(), PhotoId(photo), cropped, space).ok_or(CoreError::NoPhoto(photo))?;
-        let map = frame.out_to_norm(1, 1);
-        Ok(points
+    /// How the picture of a photo lies on it, as its edits are now.
+    pub fn photo_map(&self, photo: u64, cropped: bool) -> Result<Arc<PhotoMap>, CoreError> {
+        let s = self.lock();
+        let frame = |space| frame(&s, PhotoId(photo), cropped, space).ok_or(CoreError::NoPhoto(photo));
+        Ok(Arc::new(PhotoMap { image: frame(PhotoSpace::Image)?, mask: frame(PhotoSpace::Mask)? }))
+    }
+}
+
+/// Translates between points of a photo's picture and of the photo. A snapshot, so it answers at once: get a new one
+/// when crop, rotation, lens or geometry settings change.
+#[derive(uniffi::Object)]
+pub struct PhotoMap {
+    image: Frame,
+    mask: Frame,
+}
+
+#[uniffi::export]
+impl PhotoMap {
+    /// The picture's width over its height.
+    pub fn aspect(&self) -> f64 {
+        self.image.aspect()
+    }
+
+    /// Pixels of the photo along the picture's long side: what 100 % is.
+    pub fn native_long_edge(&self) -> f64 {
+        let (w, h) = self.image.native_size();
+        w.max(h)
+    }
+
+    /// The picture's width when the photo's long edge is 1: brush and spot sizes are parts of that edge.
+    pub fn width_in_long_edges(&self) -> f64 {
+        1.0 / self.image.px_per_long(1)
+    }
+
+    /// Points outside the photo come back below 0 or above 1.
+    pub fn to_photo(&self, space: PhotoSpace, points: Vec<Position>) -> Vec<Position> {
+        let map = self.image.out_to_norm(1, 1);
+        points
             .into_iter()
             .map(|p| {
                 let on_photo = map.apply(Point::new(p.x, p.y));
-                let q = if space == PhotoSpace::Mask { frame.norm_to_mask(on_photo) } else { on_photo };
+                let q = if space == PhotoSpace::Mask { self.mask.norm_to_mask(on_photo) } else { on_photo };
                 Position { x: q.x, y: q.y }
             })
-            .collect())
+            .collect()
     }
 
-    /// The inverse of [`Core::to_photo`]. `None`: a point a strong lens correction moves out of the picture.
-    pub fn from_photo(&self, photo: u64, cropped: bool, space: PhotoSpace, points: Vec<Position>) -> Result<Vec<Option<Position>>, CoreError> {
-        let frame = frame(&self.lock(), PhotoId(photo), cropped, space).ok_or(CoreError::NoPhoto(photo))?;
-        let map = frame.norm_to_out(1, 1);
-        let of_mask = frame.mask_to_out(1, 1);
-        Ok(points
+    /// The inverse of [`PhotoMap::to_photo`]. `None`: a point a strong lens correction moves out of the picture.
+    pub fn from_photo(&self, space: PhotoSpace, points: Vec<Position>) -> Vec<Option<Position>> {
+        let map = self.image.norm_to_out(1, 1);
+        let of_mask = self.mask.mask_to_out(1, 1);
+        points
             .into_iter()
             .map(|p| {
                 let p = Point::new(p.x, p.y);
                 let q = if space == PhotoSpace::Mask { of_mask(p)? } else { map.apply(p) };
                 Some(Position { x: q.x, y: q.y })
             })
-            .collect())
+            .collect()
     }
 }

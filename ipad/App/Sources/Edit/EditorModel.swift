@@ -1,0 +1,169 @@
+import CoreGraphics
+import Foundation
+import LightCraftBridge
+import Observation
+
+nonisolated enum EditTool: String, CaseIterable, Identifiable, Sendable {
+    case adjust, presets, crop, remove, mask, history, info
+    var id: String { rawValue }
+}
+
+/// One finger or the Pencil on the photo, for the tool in use. Two fingers always zoom and pan.
+nonisolated struct LoupeTouch: Sendable {
+    enum Phase: Sendable { case began, moved, ended, cancelled }
+
+    struct Sample: Sendable {
+        /// On the picture, 0 to 1 from its top left; outside the picture below 0 or above 1.
+        var position: Position
+        /// 0 to 1; `nil` for a finger.
+        var pressure: Double?
+        /// Radians: `.pi / 2` is upright.
+        var altitude: Double
+        var azimuth: Double
+        /// Radians, 0 without a Pencil that knows it.
+        var roll: Double
+    }
+
+    var phase: Phase
+    /// In the loupe's coordinates, those of the overlays.
+    var location: CGPoint
+    /// Everything the hardware saw since the last call; the last one is at `location`.
+    var samples: [Sample]
+    /// Where the Pencil will probably be next: to draw, never to keep.
+    var predicted: [Sample]
+    var isPencil: Bool
+
+    var position: Position { samples.last?.position ?? Position(x: 0, y: 0) }
+}
+
+/// One window's editor: which photo, which tool, and the picture on screen.
+@Observable
+final class EditorModel {
+    let library: LibraryModel
+    private(set) var photo: UInt64?
+    var tool = EditTool.adjust {
+        didSet {
+            guard tool != oldValue else { return }
+            onTouch = nil
+            overlay = .none
+            invalidate()
+        }
+    }
+    /// Drawn by the engine over the picture (mask tint, clipping, …).
+    var overlay = Overlay.none { didSet { if overlay != oldValue { invalidate() } } }
+    /// The photo without its edits, while a finger holds the button.
+    var showsBefore = false { didSet { if showsBefore != oldValue { invalidate() } } }
+    /// Set by the tool's overlay while it is on screen; `nil`: one finger pans.
+    var onTouch: ((LoupeTouch) -> Void)?
+    /// The Pencil over the glass without touching, in the loupe's coordinates.
+    var hover: CGPoint?
+
+    /// The whole picture. The crop tool shows the photo uncropped and not turned.
+    private(set) var picture: CGImage?
+    /// The visible part, sharp, when zoomed in.
+    private(set) var detail: (image: CGImage, part: Part)?
+    /// 3 × 128 heights 0 to 1: red, green, blue.
+    private(set) var histogram: [Float] = []
+    /// Between the picture and the photo; for the crop tool's picture while that tool is in use.
+    private(set) var map: PhotoMap?
+    private(set) var failure: String?
+
+    /// Where the picture is in the loupe, with zoom and pan. The loupe keeps it current.
+    var frame = CGRect.zero
+    /// 1: fits the loupe.
+    var zoom = 1.0
+    /// Pixels of the screen the loupe covers, and the part of the picture in it. Set by the loupe.
+    private var pixels = CGSize.zero
+    private var visible: Part?
+
+    init(library: LibraryModel) { self.library = library }
+
+    var isCropping: Bool { tool == .crop }
+
+    /// Show a photo; the engine makes it the active one, so the panels are its.
+    func show(_ photo: UInt64) {
+        guard photo != self.photo else { return }
+        self.photo = photo
+        picture = nil
+        detail = nil
+        map = nil
+        failure = nil
+        if library.state.selection.active != photo || !library.state.selection.ids.contains(photo) { library.run(.select([photo])) }
+        invalidate()
+    }
+
+    /// The photo before (-1) or after (1) in the grid.
+    func step(_ by: Int) {
+        guard let photo, let index = library.photos.firstIndex(where: { $0.id == photo }),
+            library.photos.indices.contains(index + by)
+        else { return }
+        show(library.photos[index + by].id)
+    }
+
+    func loupeChanged(pixels: CGSize, visible: Part?) {
+        guard pixels != self.pixels || visible != self.visible else { return }
+        self.pixels = pixels
+        self.visible = visible
+        detail = visible == nil ? nil : detail
+        invalidate()
+    }
+
+    // MARK: Coordinates
+
+    func onScreen(_ p: Position) -> CGPoint { CGPoint(x: frame.minX + p.x * frame.width, y: frame.minY + p.y * frame.height) }
+    func onPicture(_ p: CGPoint) -> Position {
+        guard frame.width > 0, frame.height > 0 else { return Position(x: 0, y: 0) }
+        return Position(x: (p.x - frame.minX) / frame.width, y: (p.y - frame.minY) / frame.height)
+    }
+
+    /// Points of the photo (as commands take them) to points on screen, and back.
+    func onScreen(photo points: [Position], _ space: PhotoSpace) -> [CGPoint?] {
+        map?.fromPhoto(space: space, points: points).map { $0.map(onScreen) } ?? points.map { _ in nil }
+    }
+    func onPhoto(_ picture: [Position], _ space: PhotoSpace) -> [Position] { map?.toPhoto(space: space, points: picture) ?? [] }
+    /// What the photo's long edge measures on screen: brush and spot sizes are parts of it.
+    var longEdgeOnScreen: Double { map.map { frame.width / $0.widthInLongEdges() } ?? 0 }
+
+    // MARK: Rendering
+
+    private var stale = false
+    private var rendering: Task<Void, Never>?
+
+    /// Something the picture shows has changed. The newest state is rendered next; what lies between is skipped.
+    func invalidate() {
+        stale = true
+        guard rendering == nil else { return }
+        rendering = Task {
+            while stale {
+                stale = false
+                await render()
+            }
+            rendering = nil
+        }
+    }
+
+    private func render() async {
+        guard let engine = library.engine, let photo, pixels.width > 0 else { return }
+        let draft = library.isDragging
+        var request = ViewRequest(
+            photo: photo, maxWidth: UInt32(pixels.width), maxHeight: UInt32(pixels.height), draft: draft, cropped: !isCropping,
+            before: showsBefore, overlay: overlay, part: nil)
+        do {
+            // The map belongs to the picture it comes with.
+            let map = try await engine.photoMap(photo, cropped: !isCropping)
+            let whole = try await engine.view(request)
+            guard photo == self.photo else { return }
+            (self.map, picture, histogram, failure) = (map, whole.image, whole.histogram, nil)
+            guard let part = visible, !stale || draft else { return }
+            // Never more pixels than the photo has.
+            let scale = min(zoom, max(1, map.nativeLongEdge() / Double(max(pixels.width, pixels.height)) * 1.0))
+            request.maxWidth = UInt32(pixels.width * scale)
+            request.maxHeight = UInt32(pixels.height * scale)
+            request.part = part
+            let sharp = try await engine.view(request)
+            if photo == self.photo, part == visible { detail = (sharp.image, part) }
+        } catch {
+            if photo == self.photo { failure = text(of: error) }
+        }
+    }
+}

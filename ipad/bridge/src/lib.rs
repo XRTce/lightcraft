@@ -25,7 +25,7 @@ pub use export::{ExportFailure, ExportSummary};
 pub use import::{Candidate, CandidateState, ImportFailure, ImportReview, ImportSummary};
 pub use library::set_library_aside;
 pub use tasks::{BackgroundTask, Pace, TaskUnit};
-pub use view::{Part, PhotoSpace, Position, View, ViewRequest};
+pub use view::{Overlay, Part, PhotoMap, PhotoSpace, Position, View, ViewRequest};
 
 uniffi::setup_scaffolding!();
 

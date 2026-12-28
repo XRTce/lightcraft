@@ -15,7 +15,7 @@ struct LightCraftPadApp: App {
     var body: some Scene {
         WindowGroup {
             Group {
-                if let error = model.openFailure { LibraryUnavailableView(error: error) } else { LibraryView() }
+                if let error = model.openFailure { LibraryUnavailableView(error: error) } else { ShellView() }
             }
             .environment(model)
             .environment(importer)

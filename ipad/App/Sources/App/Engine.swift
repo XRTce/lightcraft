@@ -11,6 +11,8 @@ nonisolated final class Engine: Sendable {
     private let loupes = DispatchQueue(label: "engine.loupe", qos: .userInteractive)
     private let thumbnails = OperationQueue()
     /// Reading and importing a card takes minutes; everything else goes on meanwhile.
+    private let exports = DispatchQueue(label: "engine.export", qos: .userInitiated)
+    private let merges = DispatchQueue(label: "engine.merge", qos: .userInitiated)
     private let imports = DispatchQueue(label: "engine.import", qos: .userInitiated)
     /// What commands and background work change, merged while the main actor is busy. One reader: ``LibraryModel``.
     let events: AsyncStream<EngineEvent>
@@ -43,10 +45,14 @@ nonisolated final class Engine: Sendable {
 
     /// Run an engine command and return its JSON result.
     @discardableResult
-    func run(_ command: some EngineCommand) async throws -> Data {
-        let id = command.id
-        let json = String(decoding: try JSONEncoder().encode(command), as: UTF8.self)
-        return try await on(commands) { [core] in Data(try core.execute(command: id, params: json).utf8) }
+    func run(_ call: Call) async throws -> Data {
+        let json = String(decoding: try JSONEncoder().encode(call.parameters), as: UTF8.self)
+        return try await on(commands) { [core] in Data(try core.execute(command: call.id, params: json).utf8) }
+    }
+
+    /// Run an engine command and decode its result.
+    func ask<T: Decodable & Sendable>(_ call: Call, as type: T.Type = T.self) async throws -> T {
+        try JSONDecoder().decode(type, from: try await run(call))
     }
 
     func setControl(_ id: String, to value: Double) async throws {
@@ -129,10 +135,38 @@ nonisolated final class Engine: Sendable {
         return try await on(imports) { [core] in try core.importPhotos(params: json, review: review) }
     }
 
-    func loupe(_ id: UInt64, fitting size: CGSize, draft: Bool) async throws -> CGImage {
+    /// The editor's picture of a photo, in Display P3.
+    func view(_ request: ViewRequest) async throws -> (image: CGImage, histogram: [Float]) {
         try await on(loupes) { [core] in
-            try core.loupe(id: id, maxWidth: UInt32(size.width), maxHeight: UInt32(size.height), draft: draft).cgImage()
+            let view = try core.view(request: request)
+            return (try view.pixels.cgImage(space: CGColorSpace.displayP3), view.histogram)
         }
+    }
+
+    /// Where points of a photo's picture are on the photo, as its crop and geometry are now.
+    func photoMap(_ photo: UInt64, cropped: Bool) async throws -> PhotoMap {
+        try await on(commands) { [core] in try core.photoMap(photo: photo, cropped: cropped) }
+    }
+
+    /// Returns when the last file is written. `options` are `app.export`'s (docs/control-protocol.md) without a target.
+    /// Cancel it through its task.
+    func export(_ photos: [UInt64], options: JSON, to folder: URL) async throws -> ExportSummary {
+        let json = String(decoding: try JSONEncoder().encode(options), as: UTF8.self)
+        let path = folder.path(percentEncoded: false)
+        return try await on(exports) { [core] in try core.exportPhotos(ids: photos, params: json, folder: path) }
+    }
+
+    /// Merge photos into a new one and select it. Cancel it through its task.
+    func merge(_ call: Call, photos: [UInt64], availableMemory: UInt64) async throws -> UInt64 {
+        let json = String(decoding: try JSONEncoder().encode(call.parameters), as: UTF8.self)
+        return try await on(merges) { [core] in
+            try core.mergePhotos(command: call.id, ids: photos, params: json, availableMemory: availableMemory)
+        }
+    }
+
+    func mergePreview(_ call: Call, photos: [UInt64]) async throws -> CGImage {
+        let json = String(decoding: try JSONEncoder().encode(call.parameters), as: UTF8.self)
+        return try await on(merges) { [core] in try core.mergePreview(command: call.id, ids: photos, params: json).cgImage() }
     }
 
     private func on<T: Sendable>(_ queue: DispatchQueue, _ work: @escaping @Sendable () throws -> T) async throws -> T {
@@ -160,9 +194,9 @@ private nonisolated final class Listener: ChangeListener {
 }
 
 nonisolated extension Pixels {
-    func cgImage() throws -> CGImage {
+    func cgImage(space name: CFString = CGColorSpace.sRGB) throws -> CGImage {
         guard
-            let space = CGColorSpace(name: CGColorSpace.sRGB),
+            let space = CGColorSpace(name: name),
             let provider = CGDataProvider(data: rgba as CFData),
             let image = CGImage(
                 width: Int(width), height: Int(height), bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: Int(width) * 4,

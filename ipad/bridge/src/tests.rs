@@ -500,8 +500,9 @@ fn a_point_on_screen_finds_its_place_on_the_photo_through_crop_rotation_and_lens
     let points: Vec<_> = [(0.5, 0.5), (0.1, 0.8), (0.9, 0.2)].map(|(x, y)| Position { x, y }).into();
     for space in [PhotoSpace::Image, PhotoSpace::Mask] {
         for cropped in [true, false] {
-            let there = core.to_photo(id, cropped, space, points.clone()).unwrap();
-            let back = core.from_photo(id, cropped, space, there.clone()).unwrap();
+            let map = core.photo_map(id, cropped).unwrap();
+            let there = map.to_photo(space, points.clone());
+            let back = map.from_photo(space, there.clone());
             for (a, b) in points.iter().zip(back) {
                 let b = b.unwrap();
                 assert!((a.x - b.x).abs() < 1e-3 && (a.y - b.y).abs() < 1e-3, "{space:?} {cropped} {a:?} {b:?}");
@@ -518,7 +519,16 @@ fn the_editor_can_ask_for_a_part_the_uncropped_photo_and_the_unedited_one() {
     run(&core, "library.select", json!({"ids": [id]}));
     run(&core, "develop.set", json!({"control": "light.exposure", "value": 2.0}));
     run(&core, "crop.set", json!({"rect": [0.0, 0.0, 0.5, 1.0]}));
-    let all = super::ViewRequest { photo: id, max_width: 400, max_height: 400, draft: false, cropped: true, before: false, part: None };
+    let all = super::ViewRequest {
+        photo: id,
+        max_width: 400,
+        max_height: 400,
+        draft: false,
+        cropped: true,
+        before: false,
+        overlay: super::Overlay::None,
+        part: None,
+    };
     let view = core.view(all.clone()).unwrap();
     assert_eq!(view.histogram.len(), 3 * super::view::HISTOGRAM_BINS);
     assert!(view.histogram.iter().all(|v| (0.0..=1.0).contains(v)));
@@ -534,4 +544,23 @@ fn the_editor_can_ask_for_a_part_the_uncropped_photo_and_the_unedited_one() {
     let part = super::Part { x: 0.5, y: 0.5, width: 0.25, height: 0.25 };
     let zoomed = core.view(super::ViewRequest { max_width: 4000, max_height: 4000, part: Some(part), ..all }).unwrap();
     assert!(zoomed.pixels.height > view.pixels.height / 4 && zoomed.pixels.height <= 1001);
+}
+
+#[test]
+fn the_commands_the_app_uses_exist() {
+    let app = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../App/Sources");
+    let source = commands_files(&app).iter().map(|f| std::fs::read_to_string(f).unwrap()).collect::<String>();
+    // (every "area.name" in quotes in files named …Commands.swift is a command)
+    let is_command = |s: &&str| {
+        s.split_once('.').is_some_and(|(a, b)| [a, b].iter().all(|x| !x.is_empty() && x.chars().all(|c| c.is_ascii_alphanumeric() || c == '.')))
+    };
+    let used: std::collections::BTreeSet<_> = source.split('"').skip(1).step_by(2).filter(is_command).collect();
+    assert!(!used.is_empty());
+    let unknown: Vec<_> = used.into_iter().filter(|id| lightcraft_engine::cmd::command_specs().iter().all(|c| c.id != *id)).collect();
+    assert!(unknown.is_empty(), "not in the engine: {unknown:?}");
+}
+
+fn commands_files(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
+    let entries = std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().path());
+    entries.flat_map(|p| if p.is_dir() { commands_files(&p) } else { vec![p] }).filter(|p| p.to_string_lossy().ends_with("Commands.swift")).collect()
 }
