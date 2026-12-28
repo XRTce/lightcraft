@@ -565,41 +565,111 @@ fn commands_files(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
     entries.flat_map(|p| if p.is_dir() { commands_files(&p) } else { vec![p] }).filter(|p| p.to_string_lossy().ends_with("Commands.swift")).collect()
 }
 
-#[test]
-fn zz_shapes() {
+/// The demo library with its first photo active.
+fn editing() -> (Arc<Core>, u64) {
     let core = Core::demo();
     let id = core.grid()[0].id;
     run(&core, "library.select", json!({"ids": [id]}));
-    let p = |c: &str, v| println!("{c}: {}", serde_json::to_string(&run(&core, c, v)).unwrap());
-    p("develop.beginInteraction", json!({"label": "Mask"}));
-    p("mask.add", json!({"kind": "linear", "start": [0.2, 0.2], "end": [0.3, 0.5]}));
-    p("mask.update", json!({"component": 0, "shape": {"kind": "linear", "start": {"x": 0.1, "y": 0.2}, "end": {"x": 0.5, "y": 0.6}}}));
-    p("mask.adjust", json!({"values": {"exposure": 1}}));
-    p("develop.endInteraction", json!({}));
-    p("mask.addComponent", json!({"op": "subtract", "kind": "radial"}));
-    p("mask.addComponent", json!({"op": "intersect", "kind": "luminanceRange"}));
-    p("mask.addComponent", json!({"op": "add", "kind": "colorRange"}));
-    p("mask.sampleColor", json!({"x": 0.5, "y": 0.5, "add": true}));
-    p("mask.addComponent", json!({"op": "add", "kind": "brush"}));
-    p("mask.brushStroke", json!({"points": [[0.2, 0.2], [0.4, 0.4]], "pressure": [0.2, 1], "size": 0.05}));
-    p("mask.pointColor.pick", json!({"x": 0.5, "y": 0.5}));
-    p("mask.sectionEnabled", json!({"section": "tone"}));
-    p("mask.refine", json!({"value": 20}));
-    p("mask.add", json!({"kind": "sky"}));
-    p("mask.add", json!({"kind": "subject"}));
-    println!("{:?}", core.execute("mask.add".into(), json!({"kind": "object"}).to_string()));
-    p("mask.effects", json!({}));
-    p("spot.add", json!({"mode": "heal", "points": [[0.5, 0.5]], "size": 0.02}));
-    p("spot.findDust", json!({}));
-    println!("{:?}", core.execute("spot.findBlemishes".into(), "{}".into()));
-    p("redeye.add", json!({"center": [0.5, 0.5], "rx": 0.03, "ry": 0.03}));
-    p("geometry.upright", json!({"mode": "auto"}));
-    p("geometry.guides", json!({"guides": [[0.1, 0.1, 0.12, 0.9], [0.8, 0.1, 0.78, 0.9]]}));
-    p("photo.flipHorizontal", json!({}));
-    p("photo.rotateRight", json!({}));
-    p("crop.aspects", json!({}));
-    p("crop.suggest", json!({}));
-    p("history.list", json!({}));
-    p("segment.model.status", json!({}));
-    p("develop.get", json!({}));
+    (core, id)
+}
+
+#[test]
+fn the_crop_stays_inside_the_photo_at_any_angle_and_cancel_puts_everything_back() {
+    let (core, id) = editing();
+    let photo = core.grid().into_iter().find(|p| p.id == id).unwrap();
+    let (w, h) = (f64::from(photo.width), f64::from(photo.height));
+    let edits = || run(&core, "develop.get", Value::Null);
+    let crop = || edits()["crop"]["geometry"].clone();
+    let before = edits();
+    // (as the crop tool remembers where to go back to)
+    let entry = run(&core, "history.list", Value::Null)["cursor"].as_u64().unwrap_or(0);
+
+    let list = |r: &Value| json!([r["x0"], r["y0"], r["x1"], r["y1"]]);
+    let inside = |what: &str| {
+        let c = crop();
+        let n = |v: &Value| v.as_f64().unwrap();
+        let (r, a) = (&c["rect"], -n(&c["angle"]).to_radians());
+        for (x, y) in [("x0", "y0"), ("x1", "y0"), ("x1", "y1"), ("x0", "y1")] {
+            let (x, y) = ((n(&r[x]) - 0.5) * w, (n(&r[y]) - 0.5) * h);
+            let (px, py) = ((x * a.cos() - y * a.sin()) / w, (x * a.sin() + y * a.cos()) / h);
+            assert!(px.abs() < 0.502 && py.abs() < 0.502, "{what}: a corner is at {px}, {py} from the middle");
+        }
+    };
+    for step in -9..=9 {
+        let angle = f64::from(step) * 5.0;
+        run(&core, "crop.reset", Value::Null);
+        let now = crop();
+        run(&core, "crop.straighten", json!({"angle": angle, "from": {"rect": list(&now["rect"]), "angle": now["angle"]}}));
+        inside(&format!("turned to {angle}"));
+        for handle in ["topLeft", "right", "move"] {
+            let start = crop()["rect"].clone();
+            let from = json!([start["x0"], start["y0"]]);
+            run(&core, "crop.drag", json!({"handle": handle, "from": from, "to": [-0.4, -0.3], "start": list(&start)}));
+            inside(&format!("{handle} pulled out at {angle}"));
+        }
+    }
+    run(&core, "photo.rotateRight", json!({"ids": [id]}));
+    run(&core, "history.restore", json!({"index": entry}));
+    assert_eq!(edits(), before);
+}
+
+#[test]
+fn a_recorded_stroke_paints_the_same_mask_again_and_undo_takes_back_one() {
+    let (core, _) = editing();
+    let masks = || run(&core, "develop.get", Value::Null)["masks"].clone();
+    let points: Vec<_> = (0..40).map(|i| [0.2 + f64::from(i) * 0.01, 0.5]).collect();
+    let pressure: Vec<_> = (0..40).map(|i| f64::from(i) / 40.0).collect();
+    let stroke = json!({"points": points, "pressure": pressure, "size": 0.05, "feather": 60, "flow": 100, "density": 100});
+    run(&core, "mask.add", json!({"kind": "brush"}));
+    let empty = masks();
+    run(&core, "mask.brushStroke", stroke.clone());
+    let once = masks();
+    assert_ne!(once, empty);
+    run(&core, "mask.brushStroke", stroke.clone());
+    assert_ne!(masks(), once);
+    run(&core, "edit.undo", Value::Null);
+    assert_eq!(masks(), once);
+    run(&core, "edit.undo", Value::Null);
+    assert_eq!(masks(), empty);
+    run(&core, "mask.brushStroke", stroke);
+    assert_eq!(masks(), once);
+}
+
+#[test]
+fn a_selection_found_by_the_system_limits_an_edit_to_it() {
+    let (core, id) = editing();
+    // 16 x 16: the left half is selected. Bare deflate, as Apple's `compressed(using: .zlib)` writes it.
+    let found = json!({"side": 16, "data": "q6iAgA4oqBhhfAA="});
+    run(&core, "mask.add", json!({"kind": "object", "points": [[0.2, 0.5]], "seg": found}));
+    let request = super::ViewRequest {
+        photo: id,
+        max_width: 200,
+        max_height: 200,
+        draft: false,
+        cropped: true,
+        before: false,
+        overlay: super::Overlay::None,
+        part: None,
+    };
+    let before = core.view(request.clone()).unwrap().pixels;
+    run(&core, "mask.adjust", json!({"values": {"exposure": 2}}));
+    let after = core.view(request).unwrap().pixels;
+    let changed = |columns: std::ops::Range<u32>| {
+        let at = |x: u32, y: u32| ((y * before.width + x) * 4) as usize;
+        (0..before.height).flat_map(|y| columns.clone().map(move |x| at(x, y))).filter(|i| before.rgba[*i].abs_diff(after.rgba[*i]) > 8).count()
+    };
+    let half = before.width / 2;
+    assert!(changed(0..half / 2) > 100);
+    assert_eq!(changed(half + half / 2..before.width), 0);
+}
+
+#[test]
+fn spots_go_to_the_other_selected_photos() {
+    let (core, id) = editing();
+    let other = core.grid()[1].id;
+    run(&core, "spot.add", json!({"mode": "heal", "points": [[0.3, 0.3]], "size": 0.02, "feather": 50, "opacity": 100}));
+    run(&core, "library.select", json!({"ids": [id, other], "active": id}));
+    run(&core, "develop.sync", json!({"groups": ["spots"]}));
+    run(&core, "library.select", json!({"ids": [other]}));
+    assert_eq!(run(&core, "develop.get", Value::Null)["spots"].as_array().unwrap().len(), 1);
 }

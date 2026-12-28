@@ -104,7 +104,6 @@ struct RemovePanel: View {
             slider("Sensitivity", tool.sensitivity) { tool.sensitivity = $0 }
             HStack {
                 Button("Find Dust", systemImage: "sparkle.magnifyingglass") { Task { await tool.findDust() } }.accessibilityIdentifier("remove-dust")
-                Button("Find Blemishes", systemImage: "face.dashed") { Task { await tool.findBlemishes() } }
                 if tool.isSearching { ProgressView() }
             }
             .buttonStyle(.bordered)
