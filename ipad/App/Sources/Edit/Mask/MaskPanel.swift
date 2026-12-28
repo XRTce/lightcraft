@@ -251,7 +251,7 @@ struct MaskPanel: View {
                 .accessibilityIdentifier("brush-mode")
                 Button("Done") { tool.hand = nil }.frame(minHeight: Design.row)
             }
-            BrushControls(brush: brush)
+            BrushControls(brush: brush, onDrag: tool.preview.hold)
         }
         .padding(.horizontal, Design.margin)
         .padding(.vertical, 8)
@@ -293,7 +293,7 @@ private struct MaskShapeControls: View {
             }
             ValueSlider(
                 title: String(localized: "Follow Edges"), value: mask.refine ?? 0, range: 0...100,
-                onChange: { value in tool.live.step { .refineMask(mask.id, value) } }, onDrag: { tool.drag($0, tintStays: true) })
+                onChange: { tool.refine($0) }, onDrag: { tool.drag($0, tintStays: true) })
         }
         .padding(.vertical, 8)
     }

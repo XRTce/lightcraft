@@ -17,7 +17,7 @@ swiftc -swift-version 5 -parse-as-library -emit-module -module-name LightCraftBr
     -emit-module-path "$out/LightCraftPad.swiftmodule" $(all App/Sources) || true
   swiftc -swift-version 6 -default-isolation MainActor -parse-as-library -typecheck -module-name Tests \
     -plugin-path "$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing" $(all App/Tests) || true
-  swiftc -swift-version 6 -parse-as-library -typecheck -module-name UITests $(all App/UITests) || true
+  swiftc -swift-version 6 -parse-as-library -typecheck -module-name UITests $(all App/UITests) App/Tests/TestMedia.swift || true
 }
 if grep -q 'error: ' "$out/log"; then echo "--- $(grep -c 'error: ' "$out/log") errors"; exit 1; fi
 [ -f "$out/LightCraftPad.swiftmodule" ] || { echo "the compiler did not finish"; exit 1; }

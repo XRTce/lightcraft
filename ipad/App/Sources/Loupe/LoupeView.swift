@@ -72,6 +72,7 @@ final class LoupeUIView: UIScrollView, UIScrollViewDelegate {
         tool.isEnabled = false
         tool.cancelsTouchesInView = false
         addGestureRecognizer(tool)
+        tool.onLatePressure = { [weak editor] in editor?.pencil.onLatePressure?($0, $1) }
         pencil = PencilGestures(editor.pencil, on: self)
         editor.onZoom = { [weak self] in self?.zoom($0) }
 
@@ -295,12 +296,23 @@ final class LoupeUIView: UIScrollView, UIScrollViewDelegate {
 
     private func sample(_ touch: UITouch) -> LoupeTouch.Sample {
         let p = touch.preciseLocation(in: self)
-        let pencil = touch.type == .pencil
-        return LoupeTouch.Sample(
-            position: editor.onPicture(CGPoint(x: p.x - contentOffset.x, y: p.y - contentOffset.y)),
-            pressure: pencil && touch.maximumPossibleForce > 0 ? Double(touch.force / touch.maximumPossibleForce) : nil,
-            altitude: touch.altitudeAngle, azimuth: touch.azimuthAngle(in: self), roll: pencil ? touch.rollAngle : 0)
+        return LoupeTouch.Sample(touch, in: self, position: editor.onPicture(CGPoint(x: p.x - contentOffset.x, y: p.y - contentOffset.y)))
     }
+}
+
+extension LoupeTouch.Sample {
+    init(_ touch: UITouch, in view: UIView, position: Position) {
+        let pencil = touch.type == .pencil
+        self.init(
+            position: position, pressure: touch.pencilPressure, altitude: touch.altitudeAngle, azimuth: touch.azimuthAngle(in: view),
+            roll: pencil ? PencilRoll.clockwise(touch.rollAngle) : 0, time: touch.timestamp,
+            update: touch.estimatedPropertiesExpectingUpdates.contains(.force) ? touch.estimationUpdateIndex?.intValue : nil)
+    }
+}
+
+extension UITouch {
+    /// 0 to 1; `nil` for a finger.
+    fileprivate var pencilPressure: Double? { type == .pencil && maximumPossibleForce > 0 ? Double(force / maximumPossibleForce) : nil }
 }
 
 /// The delegate of the tool's recognizer. Not the scroll view itself, which is the delegate of its own pan and pinch and has its
@@ -347,7 +359,9 @@ private final class ZoomBadge: UIVisualEffectView {
 }
 
 /// Follows the first touch; a second finger means zooming, so it cancels.
-private final class ToolTouchRecognizer: UIGestureRecognizer {
+final class ToolTouchRecognizer: UIGestureRecognizer {
+    /// The Pencil's pressure arrives by radio, a little after its place.
+    var onLatePressure: ((_ update: Int, _ pressure: Double) -> Void)?
     private let handler: (LoupeTouch.Phase, UITouch, UIEvent?) -> Void
     private var touch: UITouch?
     var isTracking: Bool { touch != nil }
@@ -383,6 +397,12 @@ private final class ToolTouchRecognizer: UIGestureRecognizer {
         guard let touch, touches.contains(touch) else { return }
         handler(.moved, touch, event)
         state = .changed
+    }
+
+    override func touchesEstimatedPropertiesUpdated(_ touches: Set<UITouch>) {
+        for touch in touches where !touch.estimatedProperties.contains(.force) {
+            if let update = touch.estimationUpdateIndex?.intValue, let pressure = touch.pencilPressure { onLatePressure?(update, pressure) }
+        }
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { finish(.ended, touches, event) }

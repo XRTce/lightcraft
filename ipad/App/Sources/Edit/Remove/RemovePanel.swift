@@ -63,7 +63,7 @@ struct RemovePanel: View {
     private var spot: some View {
         VStack(spacing: 4) {
             if let index = tool.selected, let spot = tool.spot {
-                SizeSlider(size: Binding { spot.size } set: { tool.change("size", $0); tool.brush.size = $0 })
+                SizeSlider(size: Binding { spot.size } set: { tool.change("size", $0); tool.brush.size = $0 }, onDrag: { $0 ? tool.live.begin() : tool.live.end() })
                 slider("Feather", spot.feather) { tool.change("feather", $0); tool.brush.feather = $0 }
                 slider("Opacity", spot.opacity, neutral: 100) { tool.change("opacity", $0); tool.opacity = $0 }
                 HStack {
@@ -77,7 +77,7 @@ struct RemovePanel: View {
                 .frame(minHeight: Design.row)
             } else {
                 @Bindable var tool = tool
-                BrushControls(brush: $tool.brush, paints: false)
+                BrushControls(brush: $tool.brush, paints: false, onDrag: tool.preview.hold)
                 slider("Opacity", tool.opacity, neutral: 100) { tool.opacity = $0 }
             }
             Text("Spots: \(tool.spots.count)").font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)

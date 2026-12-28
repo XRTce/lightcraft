@@ -20,8 +20,12 @@ nonisolated struct LoupeTouch: Sendable {
         /// Radians: `.pi / 2` is upright.
         var altitude: Double
         var azimuth: Double
-        /// Radians, 0 without a Pencil that knows it.
+        /// Radians clockwise on screen, 0 without a Pencil that knows it.
         var roll: Double
+        /// Seconds, only for the time between two samples.
+        var time = 0.0
+        /// The pressure is an estimate, and the real one follows under this number.
+        var update: Int?
     }
 
     var phase: Phase
