@@ -88,6 +88,7 @@ struct GradingSection: View {
         } label: {
             Image(systemName: "ellipsis").frame(width: Design.row, height: Design.row).contentShape(.rect)
         }
+        .buttonStyle(.plain)
         .accessibilityLabel("Wheel Options")
     }
 }
@@ -105,7 +106,9 @@ struct ColorWheel: View {
     /// Ahead of the engine's answer.
     @State private var dragged: (hue: Double, saturation: Double)?
     @State private var start: (point: CGPoint, onRim: Bool)?
-    @FocusState private var isFocused: Bool
+    /// Ends a run of key presses.
+    @State private var nudging: Task<Void, Never>?
+    @State private var hasKeys = false
 
     private var shown: (hue: Double, saturation: Double) { dragged ?? (hue, saturation) }
 
@@ -135,9 +138,16 @@ struct ColorWheel: View {
             .simultaneousGesture(TapGesture(count: 2).onEnded(onReset))
         }
         .aspectRatio(1, contentMode: .fit)
-        .focusable()
-        .focused($isFocused)
-        .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow], phases: [.down, .repeat], action: press)
+        .holdsPanel(start != nil)
+        .onChange(of: [hue, saturation]) { arrived() }
+        .onDisappear { endNudging() }
+        .overlay { Circle().stroke(Color.accentColor, lineWidth: hasKeys ? 2 : 0).padding(-4) }
+        .background { ArrowKeys(isOn: $hasKeys) { press($0, large: $1) } }
+        .focusable(interactions: .edit)
+        .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow], phases: [.down, .repeat]) {
+            press($0.key, large: $0.modifiers.contains(.shift))
+            return .handled
+        }
         .accessibilityElement()
         .accessibilityLabel(Text(title))
         .accessibilityValue(Text("Hue \(Int(shown.hue)) degrees, saturation \(Int(shown.saturation)) percent"))
@@ -150,30 +160,26 @@ struct ColorWheel: View {
         return CGPoint(x: cos(angle) * saturation / 100 * radius, y: -sin(angle) * saturation / 100 * radius)
     }
 
-    private func drag(_ radius: Double) -> some Gesture {
-        DragGesture(minimumDistance: 2)
-            .onChanged { touch in
-                if start == nil {
-                    let from = CGPoint(x: touch.startLocation.x - radius, y: touch.startLocation.y - radius)
-                    start = (point: point(hue, saturation, radius), onRim: hypot(from.x, from.y) > radius * 0.88 && saturation > 0 && saturation < 80)
-                    isFocused = true
-                    onDrag(true)
-                }
-                guard let start else { return }
-                if start.onRim {
-                    let angle = atan2(radius - touch.location.y, touch.location.x - radius) * 180 / .pi
-                    return set(angle, saturation)
-                }
-                let at = CGPoint(x: start.point.x + touch.translation.width, y: start.point.y + touch.translation.height)
-                let distance = hypot(at.x, at.y)
-                set(distance < 1 ? shown.hue : atan2(-at.y, at.x) * 180 / .pi, distance / radius * 100)
-            }
-            .onEnded { _ in
-                guard start != nil else { return }
-                start = nil
-                onDrag(false)
-                settle()
-            }
+    private func drag(_ radius: Double) -> PanelDrag {
+        PanelDrag { down in
+            endNudging()
+            let from = hypot(down.x - radius, down.y - radius)
+            let now = shown
+            start = (point: point(now.hue, now.saturation, radius), onRim: from > radius * 0.88 && now.saturation > 0 && now.saturation < 80)
+            onDrag(true)
+        } onMoved: { touch, way in
+            guard let start else { return }
+            if start.onRim { return set(atan2(radius - touch.y, touch.x - radius) * 180 / .pi, shown.saturation) }
+            let at = CGPoint(x: start.point.x + way.width, y: start.point.y + way.height)
+            let distance = hypot(at.x, at.y)
+            set(distance < 1 ? shown.hue : atan2(-at.y, at.x) * 180 / .pi, distance / radius * 100)
+        } onEnded: {
+            guard start != nil else { return }
+            start = nil
+            onDrag(false)
+            settle()
+            hasKeys = true
+        }
     }
 
     private func set(_ hue: Double, _ saturation: Double) {
@@ -183,29 +189,49 @@ struct ColorWheel: View {
         onChange(new.hue, new.saturation)
     }
 
-    /// One step, as one undo step.
+    /// A run of key presses is one drag, so it is one undo step.
     private func change(_ hue: Double, _ saturation: Double) {
-        onDrag(true)
+        guard start == nil else { return }
+        if nudging == nil { onDrag(true) }
+        nudging?.cancel()
         set(hue, saturation)
+        nudging = Task {
+            try? await Task.sleep(for: .milliseconds(500))
+            if !Task.isCancelled { endNudging() }
+        }
+    }
+
+    private func endNudging() {
+        guard nudging != nil else { return }
+        nudging?.cancel()
+        nudging = nil
         onDrag(false)
         settle()
     }
 
+    /// Keeps the handle still until the engine's values arrive; for a second, in case the engine made them others.
     private func settle() {
+        guard !arrived() else { return }
         Task {
-            try? await Task.sleep(for: .milliseconds(200))
-            if start == nil { dragged = nil }
+            try? await Task.sleep(for: .seconds(1))
+            if start == nil, nudging == nil { dragged = nil }
         }
     }
 
-    private func press(_ key: KeyPress) -> KeyPress.Result {
-        let step = key.modifiers.contains(.shift) ? 10.0 : 1
-        switch key.key {
+    @discardableResult
+    private func arrived() -> Bool {
+        guard start == nil, nudging == nil, let dragged, abs(dragged.hue - hue) < 0.5, abs(dragged.saturation - saturation) < 0.5 else { return false }
+        self.dragged = nil
+        return true
+    }
+
+    private func press(_ key: KeyEquivalent, large: Bool) {
+        let step = large ? 10.0 : 1
+        switch key {
         case .leftArrow: change(shown.hue + step, shown.saturation)
         case .rightArrow: change(shown.hue - step, shown.saturation)
         case .upArrow: change(shown.hue, shown.saturation + step)
         default: change(shown.hue, shown.saturation - step)
         }
-        return .handled
     }
 }

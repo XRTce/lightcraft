@@ -28,9 +28,16 @@ struct HistoryPanel: View {
                 }
                 Divider()
                 PanelSection(String(localized: "History"), id: "history", isOpen: true) { steps } accessory: {
-                    Button("Clear History", systemImage: "trash") { isClearing = true }
-                        .labelStyle(.iconOnly).foregroundStyle(.secondary).frame(width: Design.row, height: Design.row)
-                        .disabled(history?.history.isEmpty ?? true)
+                    let last = (history?.history.count ?? 0) - 1
+                    Group {
+                        // (down the list are the older steps)
+                        Button("Previous Step", systemImage: "chevron.down") { change(.stepBack) }
+                            .disabled((history?.cursor ?? 0) <= 0).accessibilityIdentifier("history-previous")
+                        Button("Next Step", systemImage: "chevron.up") { change(.stepForward) }
+                            .disabled(history?.cursor.map { $0 >= last } ?? true).accessibilityIdentifier("history-next")
+                        Button("Clear History", systemImage: "trash") { isClearing = true }.disabled(last < 0)
+                    }
+                    .labelStyle(.iconOnly).buttonStyle(PanelIconStyle())
                 }
             }
             .padding(.bottom, 24)

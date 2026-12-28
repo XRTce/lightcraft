@@ -8,6 +8,7 @@ struct EditorView: View {
     @Environment(LibraryModel.self) private var library
     @Environment(Router.self) private var router
     @AppStorage("edit.grid") private var grid = GuideGrid.none
+    @AppStorage("edit.showsFocus") private var showsFocus = false
 
     init(photo: UInt64, library: LibraryModel) {
         self.photo = photo
@@ -48,7 +49,7 @@ struct EditorView: View {
                     }
                     ToolPanel(editor: editor)
                         .overlay { if !router.isKey, library.state.selection.active != editor.photo { ElsewhereView().background(Design.panel) } }
-                        .frame(width: wide ? 340 : nil, height: wide ? nil : window.size.height * 0.42)
+                        .frame(width: wide ? 340 : nil, height: wide ? nil : window.size.height * 0.46)
                     ToolRail(editor: editor, vertical: wide)
                 }
             }
@@ -57,14 +58,25 @@ struct EditorView: View {
         .environment(\.colorScheme, .dark)
         .environment(editor)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { EditorToolbar(editor: editor) }
+        .toolbar { EditorToolbar(editor: editor, isVideo: video != nil) }
+        // (the bar lies on the dark editor, whatever the rest of the app is)
+        .toolbarColorScheme(.dark, for: .navigationBar)
         .task(id: photo) { editor.show(photo) }
         .onChange(of: look) { editor.invalidate() }
+        // (not in the menu, which would take these keys from a slider or curve that has them)
+        .onKeyPress(.leftArrow) { step(-1) }
+        .onKeyPress(.rightArrow) { step(1) }
         .onAppear {
             router.editor = editor
             if let tool = router.wantedTool { (editor.tool, router.wantedTool) = (tool, nil) }
         }
         .onDisappear { if router.editor === editor { router.editor = nil } }
+    }
+
+    private func step(_ by: Int) -> KeyPress.Result {
+        guard !ArrowKeys.areTaken else { return .ignored }
+        editor.step(by)
+        return .handled
     }
 
     /// The unedited photo beside the edited one, or above it where the space is tall.
@@ -76,7 +88,7 @@ struct EditorView: View {
                 if editor.isComparing, editor.compare == .sideBySide {
                     BeforePicture(editor: editor).clipped().overlay(alignment: .topLeading) { Text("Before").badge() }
                 }
-                stage
+                stage.overlay(alignment: .top) { OfflineNotice(photo: editor.photo ?? photo) }
             }
         }
     }
@@ -85,6 +97,7 @@ struct EditorView: View {
         ZStack {
             LoupeView(editor: editor)
             if editor.isComparing, editor.compare == .split { SplitCompare(editor: editor) }
+            if showsFocus, !editor.isCropping { FocusOverlay(editor: editor) }
             if grid != .none, !editor.isCropping { GridOverlay(editor: editor, grid: grid) }
             Group {
                 switch editor.tool {
@@ -102,6 +115,7 @@ struct EditorView: View {
         }
         .clipped()
         .overlay(alignment: .topLeading) { if editor.showsBefore { Text("Before").badge() } }
+        .overlay(alignment: .bottom) { if editor.isProofing, !editor.isCropping { ProofBar(editor: editor) } }
     }
 }
 
@@ -121,6 +135,7 @@ private struct ToolPanel: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .fadesAroundHeldControl()
         .background(Design.panel)
     }
 }
@@ -157,18 +172,22 @@ private struct ToolRail: View {
 
 private struct EditorToolbar: ToolbarContent {
     let editor: EditorModel
+    /// Videos have no edits to undo, compare or proof.
+    let isVideo: Bool
     private var library: LibraryModel { editor.library }
 
     var body: some ToolbarContent {
-        ToolbarItemGroup(placement: .primaryAction) {
-            Button("Undo", systemImage: "arrow.uturn.backward") { library.run(.undo) }
-                .disabled(library.history.undo == nil)
-            Button("Redo", systemImage: "arrow.uturn.forward") { library.run(.redo) }
-                .disabled(library.history.redo == nil)
+        if !isVideo {
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button("Undo", systemImage: "arrow.uturn.backward") { library.run(.undo) }
+                    .disabled(library.history.undo == nil)
+                Button("Redo", systemImage: "arrow.uturn.forward") { library.run(.redo) }
+                    .disabled(library.history.redo == nil)
+            }
+            ToolbarSpacer(.fixed, placement: .primaryAction)
+            ToolbarItem(placement: .primaryAction) { BeforeButton(editor: editor) }
+            ToolbarItem(placement: .primaryAction) { ViewMenu(editor: editor) }
         }
-        ToolbarSpacer(.fixed, placement: .primaryAction)
-        ToolbarItem(placement: .primaryAction) { BeforeButton(editor: editor) }
-        ToolbarItem(placement: .primaryAction) { ViewMenu(editor: editor) }
         ToolbarItem(placement: .primaryAction) { ExportButton(photos: editor.photo.map { [$0] } ?? []) }
     }
 }

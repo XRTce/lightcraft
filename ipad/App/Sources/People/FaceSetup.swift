@@ -12,7 +12,7 @@ struct FaceSetup: View {
             Label("Find People", systemImage: "person.2.crop.square.stack").font(.title3.bold())
             Text("LightCraft can find the faces in your photos and group those that look alike. All of this happens on this iPad: no photo and no face leaves it.")
             if let download = people.downloads.first(where: { $0.state == "running" }) {
-                ProgressView(value: download.total.map { min(1, Double(download.bytes) / Double(max($0, 1))) }) { Text("Downloading…") }
+                ProgressView(value: download.total.map { min(1, Double(download.bytes ?? 0) / Double(max($0, 1))) }) { Text("Downloading…") }
                 Button("Stop") { people.cancelDownload() }
             } else if models.models.contains(where: { !$0.isDetector && $0.installed && $0.selected }), models.models.contains(where: { $0.isDetector && $0.installed }) {
                 Button("Turn On") {

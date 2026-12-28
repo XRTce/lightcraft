@@ -21,6 +21,7 @@ struct SidebarView: View {
         Binding { router.place == .photos ? PhotoSource(library.state) : nil } set: {
             guard let source = $0 else { return }
             router.path = []
+            router.place = .photos
             if source != PhotoSource(library.state) { library.run(.show(source)) }
         }
     }

@@ -63,6 +63,9 @@ final class EditorModel {
     var compare = CompareMode.off { didSet { if compare != oldValue { invalidate() } } }
     /// A look shown on the photo without applying it, while a pointer rests on it or its amount is dragged.
     var trial: Look? { didSet { if trial != oldValue { invalidate() } } }
+    /// The photo as another colour space or a printer would hold it. ``ProofBar`` keeps it while ``isProofing``.
+    var proof: SoftProof? { didSet { if proof != oldValue { invalidate() } } }
+    var isProofing = false
     let adjust = AdjustState()
     /// Set by the tool's overlay while it is on screen; `nil`: one finger pans.
     var onTouch: ((LoupeTouch) -> Void)?
@@ -147,7 +150,13 @@ final class EditorModel {
         before = nil
         beforeDetail = nil
         failure = nil
-        if library.state.selection.active != photo || !library.state.selection.ids.contains(photo) { library.run(.select([photo])) }
+        let selection = library.state.selection
+        if !selection.ids.contains(photo) {
+            library.run(.select([photo]))
+        } else if selection.active != photo {
+            // (stepping through photos chosen in the grid keeps them chosen, for Auto Sync)
+            library.run(.select(selection.ids, active: photo))
+        }
         invalidate()
     }
 
@@ -194,7 +203,7 @@ final class EditorModel {
 
     /// What the picture is of when it is one that can be kept: whole, with all edits and nothing drawn on it.
     private var plainKey: RenderedPictures.Key? {
-        guard let photo, pixels.width > 0, !isCropping, !showsBefore, trial == nil, overlay == .none else { return nil }
+        guard let photo, pixels.width > 0, !isCropping, !showsBefore, trial == nil, proof == nil, overlay == .none else { return nil }
         return .init(photo: photo, pixels: pixels, hdr: showsHDR)
     }
     /// When the photo was asked for, until its picture is there.
@@ -233,7 +242,8 @@ final class EditorModel {
         func request(scale: Double = 1, _ part: Part? = nil, before: Bool = false) -> ViewRequest {
             ViewRequest(
                 photo: photo, maxWidth: UInt32(pixels.width * scale), maxHeight: UInt32(pixels.height * scale), draft: draft && !before,
-                cropped: cropped, before: showsBefore || before, overlay: before ? .none : overlay, part: part)
+                cropped: cropped, before: showsBefore || before, overlay: before ? .none : overlay, part: part,
+                proof: cropped && !showsBefore && !before ? proof : nil)
         }
         do {
             // The map belongs to the picture it comes with.
@@ -267,10 +277,12 @@ final class EditorModel {
             let scale = LoupeGeometry(bounds: pixels, aspect: map.aspect()).sharpness(zoom: zoom, native: map.nativeLongEdge(), displayScale: 1)
             let sharp = try await engine.frame(request(scale: scale, part), hdr: showsHDR)
             guard photo == self.photo, part == visible else { return }
-            detail = (sharp.picture, sharp.part ?? part)
+            // (in whole pixels, the same for both sides: they are the same request)
+            let real = sharp.part ?? part
+            detail = (sharp.picture, real)
             if isComparing, !draft {
-                let sharp = try await engine.view(request(scale: scale, part, before: true))
-                if photo == self.photo, part == visible { beforeDetail = (sharp.image, part) }
+                let before = try await engine.view(request(scale: scale, part, before: true)).image
+                if photo == self.photo, part == visible { beforeDetail = (before, real) }
             }
         } catch {
             if photo == self.photo { blank?.cancel(); picture = map == nil ? nil : picture; failure = text(of: error) }

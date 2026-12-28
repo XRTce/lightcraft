@@ -13,7 +13,7 @@ struct FilmstripView: View {
         // (read here, so that a new version alone also updates the strip)
         let (all, each) = (library.version, library.versions)
         VStack(spacing: 0) {
-            HStack {
+            HStack(spacing: 0) {
                 if let photo = library.photos.first(where: { $0.id == editor.photo }) {
                     CullBar(photo: GridPhotoMarks(photo), isCompact: width < 520)
                 }
@@ -33,7 +33,8 @@ struct FilmstripView: View {
                 .hoverEffect()
                 .accessibilityLabel(isShown ? "Hide Filmstrip" : "Show Filmstrip")
             }
-            .padding(.horizontal, 8)
+            // (in the narrowest window the targets alone fill the width)
+            .padding(.horizontal, width < 520 ? 0 : 8)
             .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
             if isShown {
                 Filmstrip(

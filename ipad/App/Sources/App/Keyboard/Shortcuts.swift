@@ -41,6 +41,8 @@ nonisolated struct Shortcut: Sendable {
     }
     /// The desktop's command.
     let id: String
+    var isArrow: Bool { ["Left", "Right"].contains(keys) }
+
     /// The desktop's keys; empty for an item without any.
     let keys: String
     let answer: Answer

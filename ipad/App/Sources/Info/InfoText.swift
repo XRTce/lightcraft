@@ -18,6 +18,9 @@ nonisolated struct InfoDraft: Equatable, Sendable {
     }
 }
 
+/// A text whose words follow their number: `^[\(n) photo](inflect: true)` is `1 photo` and `2 photos`. Views do it themselves.
+nonisolated func counted(_ text: String.LocalizationValue) -> String { String(AttributedString(localized: text).characters) }
+
 nonisolated enum Keywords {
     /// `Travel|Alps` as `Travel › Alps`.
     static func shown(_ path: String) -> String { path.replacing("|", with: " › ") }

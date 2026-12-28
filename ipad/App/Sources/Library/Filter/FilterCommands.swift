@@ -89,7 +89,7 @@ nonisolated enum FilterText {
         case (nil, let to?): add("dates", String(localized: "Until \(to)"), ["dateTo": .null])
         case (nil, nil): break
         }
-        if !filter["only"].array.isEmpty || filter["onlyNone"].bool == true { add("only", String(localized: "Similar Photos"), ["only": [], "onlyNone": false]) }
+        if !filter["only"].array.isEmpty || filter["onlyNone"].bool == true { add("only", String(localized: "Chosen Photos"), ["only": [], "onlyNone": false]) }
         let rules = filter["ruleSet"]["rules"].array.count
         if rules > 0 { add("ruleSet", String(localized: "\(rules) rules")) }
         if let folder = filter["folder"].string { add("folder", URL(filePath: folder).lastPathComponent) }

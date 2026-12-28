@@ -48,7 +48,7 @@ struct ShellView: View {
 }
 
 extension View {
-    /// What every window of the app has: its router, menus and keys, sheets, toasts and error messages.
+    /// What every window of the app has: its router, menus and keys, sheets, and toasts.
     func window(_ router: Router) -> some View { modifier(WindowModifier(router: router)) }
 }
 
@@ -84,11 +84,6 @@ private struct WindowModifier: ViewModifier {
             .onAppear {
                 router.openPhoto = { openWindow(value: $0) }
                 router.exporter = exporter
-            }
-            .alert("Something went wrong", isPresented: Binding { router.isKey && library.failure != nil } set: { if !$0 { library.failure = nil } }) {
-                Button("OK") {}
-            } message: {
-                Text(library.failure ?? "")
             }
     }
 }

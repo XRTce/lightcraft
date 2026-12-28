@@ -71,8 +71,8 @@ private struct MenuItems: View {
 
     private func button(_ item: Shortcut) -> some View {
         let isOn = router?.allows(item, library) ?? false
-        // (going through photos has the arrows itself)
-        let hasKey = isOn && item.id != Shortcut.find && !(router?.cull != nil && item.scope == .photo)
+        // (the arrows belong to the view: a menu takes them from a slider or curve that has them)
+        let hasKey = isOn && item.id != Shortcut.find && !item.isArrow
         return Button { router?.run(item, library) } label: { title(item) }
             // (two commands can have one key, in different places: only the one that makes sense gets it)
             .keyboardShortcut(hasKey ? Keys(item.keys)?.shortcut : nil)

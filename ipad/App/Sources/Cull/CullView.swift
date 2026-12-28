@@ -45,11 +45,6 @@ struct CullView: View {
             .toolbar { toolbar }
         }
         .environment(\.colorScheme, .dark)
-        .alert("Something went wrong", isPresented: Binding { library.failure != nil } set: { if !$0 { library.failure = nil } }) {
-            Button("OK") {}
-        } message: {
-            Text(library.failure ?? "")
-        }
         .onChange(of: library.state.selection.active) { cull.follow() }
         .onChange(of: library.photos) { cull.follow() }
         .onAppear {

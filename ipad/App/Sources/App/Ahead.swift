@@ -81,6 +81,6 @@ nonisolated extension ViewRequest {
     static func settled(_ key: RenderedPictures.Key) -> ViewRequest {
         ViewRequest(
             photo: key.photo, maxWidth: UInt32(key.pixels.width), maxHeight: UInt32(key.pixels.height), draft: false, cropped: true, before: false,
-            overlay: .none, part: nil)
+            overlay: .none, part: nil, proof: nil)
     }
 }

@@ -85,7 +85,7 @@ struct PanelRow<Content: View>: View {
         HStack {
             Text(title).font(.subheadline)
             Spacer(minLength: 8)
-            content()
+            content().lineLimit(1)
         }
         .frame(minHeight: Design.row)
     }

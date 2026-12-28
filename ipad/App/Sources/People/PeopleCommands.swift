@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 nonisolated extension Call {
@@ -20,4 +21,18 @@ nonisolated extension Call {
         Call("faces.renamePerson", ["from": JSON(name), "to": JSON(new), "merge": JSON(merge)])
     }
     static func showPerson(_ name: String) -> Call { Call("library.filter", ["person": JSON(name)]) }
+
+    // MARK: One photo's faces
+
+    /// As one undo step. Faces with a name or from a file stay.
+    static func findFaces(in ids: [UInt64]) -> Call { Call("faces.detect", ["ids": JSON(ids)]) }
+    static func suggestNames(in photo: UInt64) -> Call { Call("faces.suggest", ["ids": JSON([photo])]) }
+    static func nameFace(_ index: Int, in photo: UInt64, _ name: String?) -> Call {
+        Call("faces.setName", ["id": JSON(photo), "index": JSON(index), "name": JSON(name)])
+    }
+    static func moveFace(_ index: Int, in photo: UInt64, to rect: CGRect) -> Call {
+        let r: JSON = ["x0": JSON(Double(rect.minX)), "y0": JSON(Double(rect.minY)), "x1": JSON(Double(rect.maxX)), "y1": JSON(Double(rect.maxY))]
+        return Call("photo.setRegion", ["id": JSON(photo), "index": JSON(index), "rect": r])
+    }
+    static func removeFace(_ index: Int, in photo: UInt64) -> Call { Call("photo.removeRegion", ["id": JSON(photo), "index": JSON(index)]) }
 }

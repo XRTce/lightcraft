@@ -20,6 +20,7 @@ struct ExportSheet: View {
     @State private var choosingFolder = false
     @State private var naming = false
     @State private var newName = ""
+    @Environment(StorageModel.self) private var storage
 
     private var jobs: [ExportModel.Job] {
         guard let several else { return [.init(settings: exporter.settings)] }
@@ -133,6 +134,7 @@ struct ExportSheet: View {
     private func form(withPreview: Bool) -> some View {
         Form {
             if withPreview { Section { preview.frame(maxWidth: .infinity).frame(height: 220) } }
+            if let away = storage.missingForExport(photos) { Label(away, systemImage: "externaldrive.badge.xmark").font(.footnote).accessibilityIdentifier("export-offline") }
             destination
             presets
             if several == nil {

@@ -21,5 +21,6 @@ nonisolated extension Call {
     static func applyCurvePreset(_ name: String) -> Call { Call("curve.applyPreset", ["name": JSON(name)]) }
     static func saveCurvePreset(_ name: String) -> Call { Call("curve.savePreset", ["name": JSON(name)]) }
     static func deleteCurvePreset(_ name: String) -> Call { Call("curve.deletePreset", ["name": JSON(name)]) }
+    static func exportCurvePresets(to path: String) -> Call { Call("curve.exportPresets", ["path": JSON(path)]) }
     static func importCurvePresets(_ paths: [String]) -> Call { Call("curve.importPresets", ["paths": JSON(paths)]) }
 }
