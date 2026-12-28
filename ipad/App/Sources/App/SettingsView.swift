@@ -17,6 +17,8 @@ struct SettingsView: View {
                         .accessibilityIdentifier("settings-storage")
                     NavigationLink { ServersView(library: library) } label: { Label("Photo Servers", systemImage: "network") }
                         .accessibilityIdentifier("settings-servers")
+                    NavigationLink { MetadataSettingsView() } label: { Label("Metadata", systemImage: "tag") }
+                        .accessibilityIdentifier("settings-metadata")
                 }
                 Section("About") {
                     // (tapped five times it shows the measurements switch, for reports about slow or failing devices)

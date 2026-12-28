@@ -33,7 +33,7 @@ struct KeywordEditor: View {
                 FlowLayout(spacing: 6) {
                     ForEach(suggestions, id: \.self) { keyword in
                         Button { add([keyword]) } label: {
-                            Label(Keywords.shown(keyword), systemImage: "plus").chip(.quaternary.opacity(0.4))
+                            Label(Keywords.shown(keyword), systemImage: "plus").keywordChip(.quaternary.opacity(0.4))
                         }
                         .buttonStyle(.plain)
                         .hoverEffect()
@@ -41,6 +41,7 @@ struct KeywordEditor: View {
                     }
                 }
             }
+            KeywordSetBar(info: info, ids: ids)
         }
         .task(id: Question(typed: typed, keywords: info.keywords)) {
             // (not a question for every letter)
@@ -62,7 +63,7 @@ struct KeywordEditor: View {
                 Text(Keywords.shown(keyword.path))
                 if !all { Text("\(Int(keyword.photos))").foregroundStyle(.secondary).monospacedDigit() }
             }
-            .chip(all ? AnyShapeStyle(Color.accentColor.opacity(0.35)) : AnyShapeStyle(.quaternary))
+            .keywordChip(all ? AnyShapeStyle(Color.accentColor.opacity(0.35)) : AnyShapeStyle(.quaternary))
         }
         .buttonStyle(.plain)
         .hoverEffect()
@@ -76,9 +77,9 @@ struct KeywordEditor: View {
     }
 }
 
-private extension View {
+extension View {
     /// Looks like a chip, 32 points high, and is touched on 44.
-    func chip(_ fill: some ShapeStyle) -> some View {
+    func keywordChip(_ fill: some ShapeStyle) -> some View {
         font(.subheadline).lineLimit(1).padding(.horizontal, 12).frame(minHeight: 32).background(fill, in: .capsule).frame(minHeight: Design.row)
             .contentShape(.rect)
     }

@@ -18,15 +18,17 @@ struct SidebarView: View {
     }
 
     private var shown: Binding<PhotoSource?> {
-        Binding { PhotoSource(library.state) } set: {
+        Binding { router.place == .photos ? PhotoSource(library.state) : nil } set: {
             guard let source = $0 else { return }
             router.path = []
+            router.place = .photos
             if source != PhotoSource(library.state) { library.run(.show(source)) }
         }
     }
 
     var body: some View {
         List(selection: shown) {
+            SidebarPlaces()
             Section {
                 row(.all, "All Photos", "photo.on.rectangle.angled")
                 row(.recentlyAdded, "Recently Added", "clock")

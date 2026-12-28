@@ -19,7 +19,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use lightcraft_engine::activity::{Cancel, TaskGuard, Unit};
+use lightcraft_engine::activity::{Activity, Cancel, TaskGuard, Unit};
 use lightcraft_engine::catalog::{Source, safe_file};
 use lightcraft_engine::{Session, disk_space, guard};
 use lightcraft_preview::{Hash128, Hasher128};
@@ -27,7 +27,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::import::{ImportFailure, with_progress};
 use crate::library::{self, set_library_aside};
-use crate::{Changes, Core, CoreError};
+use crate::{BackgroundTask, Changes, Core, CoreError};
 
 const FOLDER: &str = "LightCraft Backup";
 const MANIFEST: &str = "backup.json";
@@ -562,8 +562,6 @@ impl Core {
     /// Replace the open library by the backup in `folder`. The library that was open is kept under another name.
     /// Until the last moment, and after an error, the open library stays as it is. Give it a thread of its own.
     pub fn restore_backup(&self, folder: String) -> Result<RestoreSummary, CoreError> {
-        let backup = backup_in(Path::new(&folder));
-        let manifest = read_manifest(&backup)?.ok_or_else(|| error("There is no LightCraft backup in this folder."))?;
         let cancel = Arc::new(AtomicBool::new(false));
         let (dir, task) = {
             let s = self.lock();
@@ -575,43 +573,101 @@ impl Core {
             let dir = dir.ok_or_else(|| error("This library is not saved on the iPad and can't be replaced."))?;
             (dir, s.activity.start("restore", "Restoring", Cancel::Flag(cancel.clone())))
         };
-        task.set_unit(Unit::Bytes);
-        let Some(documents) = dir.parent() else { return Err(error("The library has no folder of its own.")) };
-
-        let staged = library::beside(&dir, "restoring");
-        let ready = library::beside(&dir, library::RESTORED);
-        for leftover in [&staged, &ready] {
-            if leftover.exists() {
-                std::fs::remove_dir_all(leftover).map_err(cannot("remove", leftover))?;
-            }
-        }
-        need_space(documents, manifest.files.iter().map(|f| f.size).sum())?;
-
-        let mut made = Vec::new();
-        let result = guard::catch("the restore", || {
-            let failed = match stage(&backup, &manifest, &staged, documents, &task, &cancel, &mut made) {
-                Ok(failed) => failed,
-                Err(CopyError::Cancelled) => return Ok(RestoreSummary { cancelled: true, ..Default::default() }),
-                Err(CopyError::From(why) | CopyError::To(why)) => return Err(error(why)),
-            };
-            task.set_cancellable(false);
-            check(&staged, manifest.photos)?;
-            std::fs::rename(&staged, &ready).map_err(cannot("rename", &staged))?;
-            let set_aside = self.change(|s| (swap(s, &ready), None))?;
-            Ok(RestoreSummary { photos: manifest.photos, failed, set_aside, cancelled: false })
-        })
-        .map_err(CoreError::Library)
-        .and_then(|r| r);
+        let result = bring_back(Path::new(&folder), &dir, &task, &cancel, |ready| self.change(|s| (swap(s, ready), None)));
         if result.as_ref().is_ok_and(|r| !r.cancelled) {
             self.tell(Changes { grid: true, photos: vec![], all_photos: true, selection: true, develop: true, history: true, renders: true });
-        } else {
-            for path in [&staged, &ready] {
-                let _ = std::fs::remove_dir_all(path);
-            }
-            for file in made {
-                let _ = std::fs::remove_file(file);
-            }
         }
         result
+    }
+}
+
+/// Copy the backup in `folder` beside the library folder `dir`, check it, and let `swap` put it in its place.
+fn bring_back(
+    folder: &Path,
+    dir: &Path,
+    task: &TaskGuard,
+    cancel: &AtomicBool,
+    swap: impl FnOnce(&Path) -> Result<String, CoreError>,
+) -> Result<RestoreSummary, CoreError> {
+    let backup = backup_in(folder);
+    let manifest = read_manifest(&backup)?.ok_or_else(|| error("There is no LightCraft backup in this folder."))?;
+    task.set_unit(Unit::Bytes);
+    let Some(documents) = dir.parent() else { return Err(error("The library has no folder of its own.")) };
+
+    let staged = library::beside(dir, "restoring");
+    let ready = library::beside(dir, library::RESTORED);
+    for leftover in [&staged, &ready] {
+        if leftover.exists() {
+            std::fs::remove_dir_all(leftover).map_err(cannot("remove", leftover))?;
+        }
+    }
+    need_space(documents, manifest.files.iter().map(|f| f.size).sum())?;
+
+    let mut made = Vec::new();
+    let result = guard::catch("the restore", || {
+        let failed = match stage(&backup, &manifest, &staged, documents, task, cancel, &mut made) {
+            Ok(failed) => failed,
+            Err(CopyError::Cancelled) => return Ok(RestoreSummary { cancelled: true, ..Default::default() }),
+            Err(CopyError::From(why) | CopyError::To(why)) => return Err(error(why)),
+        };
+        task.set_cancellable(false);
+        check(&staged, manifest.photos)?;
+        std::fs::rename(&staged, &ready).map_err(cannot("rename", &staged))?;
+        let set_aside = swap(&ready)?;
+        Ok(RestoreSummary { photos: manifest.photos, failed, set_aside, cancelled: false })
+    })
+    .map_err(CoreError::Library)
+    .and_then(|r| r);
+    if result.as_ref().map_or(true, |r| r.cancelled) {
+        for path in [&staged, &ready] {
+            let _ = std::fs::remove_dir_all(path);
+        }
+        for file in made {
+            let _ = std::fs::remove_file(file);
+        }
+    }
+    result
+}
+
+/// Bringing a backup back while no library is open, because the one on the iPad does not open.
+#[derive(Default, uniffi::Object)]
+pub struct Rescue {
+    activity: Activity,
+}
+
+#[uniffi::export]
+impl Rescue {
+    #[uniffi::constructor]
+    pub fn new() -> Arc<Self> {
+        Arc::default()
+    }
+
+    /// Put the backup in `folder` in the place of the library folder `dir`, which is kept under another name. After an error
+    /// or a cancel `dir` is as it was. Give it a thread of its own, and open `dir` afterwards.
+    pub fn restore(&self, folder: String, dir: String) -> Result<RestoreSummary, CoreError> {
+        let cancel = Arc::new(AtomicBool::new(false));
+        let task = self.activity.start("restore", "Restoring", Cancel::Flag(cancel.clone()));
+        let dir = Path::new(&dir);
+        bring_back(Path::new(&folder), dir, &task, &cancel, |ready| {
+            let aside = if dir.exists() { set_library_aside(dir.to_string_lossy().into_owned())? } else { String::new() };
+            std::fs::rename(ready, dir).map_err(|e| {
+                if !aside.is_empty() {
+                    let _ = std::fs::rename(&aside, dir);
+                }
+                cannot("rename", ready)(e)
+            })?;
+            Ok(aside)
+        })
+    }
+
+    /// The restore while it runs.
+    pub fn task(&self) -> Option<BackgroundTask> {
+        self.activity.list().into_iter().next().map(Into::into)
+    }
+
+    pub fn cancel(&self) {
+        if let Some(task) = self.activity.list().first() {
+            let _ = self.activity.cancel(task.id);
+        }
     }
 }

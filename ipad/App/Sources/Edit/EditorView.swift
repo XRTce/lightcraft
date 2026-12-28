@@ -74,7 +74,7 @@ struct EditorView: View {
                 if editor.isComparing, editor.compare == .sideBySide {
                     BeforePicture(editor: editor).clipped().overlay(alignment: .topLeading) { Text("Before").badge() }
                 }
-                stage
+                stage.overlay(alignment: .top) { OfflineNotice(photo: editor.photo ?? photo) }
             }
         }
     }

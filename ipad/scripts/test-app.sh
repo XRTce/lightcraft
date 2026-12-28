@@ -9,7 +9,7 @@ rm -rf build/tests.xcresult build/screenshots
 status=0
 xcodebuild test -project App/LightCraftPad.xcodeproj -scheme LightCraftPad \
   -destination "platform=iOS Simulator,name=$device" -derivedDataPath build/DerivedData \
-  -resultBundlePath build/tests.xcresult CODE_SIGNING_ALLOWED=NO -quiet || status=$?
+  -resultBundlePath build/tests.xcresult CODE_SIGN_IDENTITY=- -quiet || status=$?
 xcrun xcresulttool get test-results summary --path build/tests.xcresult --compact || true # says how many ran
 xcrun xcresulttool export attachments --path build/tests.xcresult --output-path build/screenshots || true
 exit $status

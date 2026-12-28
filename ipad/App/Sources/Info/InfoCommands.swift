@@ -29,4 +29,24 @@ nonisolated extension Call {
     static let downloadPlaceNames = Call("metadata.downloadPlaceNames")
     static func fillPlaceNames(of ids: [UInt64]) -> Call { Call("metadata.reverseGeocode", ["ids": JSON(ids)]) }
     static func allInfo(of id: UInt64) -> Call { Call("photo.allMetadata", ["id": JSON(id)]) }
+
+    // MARK: Files beside the photos
+
+    static func saveInfoToFiles(of ids: [UInt64]) -> Call { Call("photo.saveMetadataToFile", ["ids": JSON(ids)]) }
+    static func readInfoFromFiles(of ids: [UInt64]) -> Call { Call("photo.readMetadataFromFile", ["ids": JSON(ids), "wait": true]) }
+    static let sidecarSettings = Call("library.xmpPreferences")
+    static func setSidecars(_ key: String, to value: JSON) -> Call { Call("library.xmpPreferences", [key: value]) }
+    /// Those whose folder was away or full.
+    static let writeWaitingSidecars = Call("library.retrySidecars")
+    /// Without `ids`: every photo not looked at yet.
+    static let readFocusPoints = Call("photo.readFocusPoints")
+
+    // MARK: Places
+
+    /// Of all photos in the grid. Goes on with ``Call/fillPlacesStep``, and changes nothing before ``Call/saveFilledPlaces(_:)``.
+    static let fillPlaces = Call("metadata.fillLocations")
+    static let fillPlacesStep = Call("metadata.pumpLocations")
+    static func saveFilledPlaces(_ job: Int) -> Call { Call("metadata.applyLocations", ["job": JSON(job)]) }
+    /// Names from the list on this iPad, or coordinates as people write them.
+    static func findPlace(_ text: String) -> Call { Call("map.search", ["query": JSON(text)]) }
 }

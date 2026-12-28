@@ -20,6 +20,7 @@ struct ServersView: View {
                             Text(server.address).font(.caption).foregroundStyle(.secondary)
                         }
                     }
+                    .accessibilityIdentifier("server")
                     .contextMenu {
                         Button("New Key…", systemImage: "key") { newKey = server }
                         Button("Remove", systemImage: "trash", role: .destructive) { removing = server }
@@ -32,6 +33,7 @@ struct ServersView: View {
             }
         }
         .navigationTitle("Photo Servers")
+        .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $adding) { ServerForm(server: nil).environment(model) }
         .sheet(item: $newKey) { ServerForm(server: $0).environment(model) }
         .confirmationDialog("Remove This Server?", isPresented: Binding { removing != nil } set: { if !$0 { removing = nil } }, titleVisibility: .visible, presenting: removing) { server in
@@ -138,6 +140,7 @@ private struct ServerAlbumsView: View {
             }
         }
         .navigationTitle(server.name)
+        .navigationBarTitleDisplayMode(.inline)
         .task(id: attempt) {
             problem = nil
             do {
@@ -237,8 +240,8 @@ private struct ServerPhotosView: View {
     }
 
     static func summary(_ result: ImportSummary) -> String {
-        var lines = [String(localized: "\(result.imported.count) photos imported.")]
-        if result.duplicates > 0 { lines.append(String(localized: "\(Int(result.duplicates)) were in the library already.")) }
+        var lines = [counted("Imported: ^[\(result.imported.count) photo](inflect: true).")]
+        if result.duplicates > 0 { lines.append(String(localized: "In the library already: \(Int(result.duplicates)).")) }
         if !result.failed.isEmpty { lines.append(String(localized: "\(result.failed.count) failed: \(result.failed.prefix(3).map { "\($0.path): \($0.reason)" }.joined(separator: "; "))")) }
         if result.cancelled { lines.append(String(localized: "You stopped it before the last photo.")) }
         if let stopped = result.stopped { lines.append(String(localized: "It ended early: \(stopped)")) }

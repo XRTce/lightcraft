@@ -89,7 +89,7 @@ struct LibraryView: View {
         let missing = Set(storage.offline.map(\.id))
         return PhotoGrid.Contents(
             engine: library.engine, photos: library.photos, groups: library.groups, selection: library.state.selection, source: PhotoSource(library.state),
-            version: { all + each[$0, default: 0] }, missing: missing, orderedAlbum: library.ordinaryAlbum, style: style, size: size,
+            version: { all + each[$0, default: 0] }, missing: missing, standIns: storage.standIns, orderedAlbum: library.ordinaryAlbum, style: style, size: size,
             isSelecting: isSelecting, bars: covered)
     }
 
