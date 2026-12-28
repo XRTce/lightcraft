@@ -5,7 +5,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use lightcraft_engine::activity::Cancel;
 use lightcraft_engine::catalog::PhotoId;
-use lightcraft_engine::export::{Destination, Disk, ExportOptions, prepare_batch, run_batch, write_file_durable};
+use lightcraft_engine::export::{
+    Destination, Disk, ExportOptions, Resize, output_size, prepare_batch, prepare_export, run_batch, write_file_durable,
+};
 use lightcraft_engine::guard;
 use serde_json::Value;
 
@@ -29,14 +31,57 @@ pub struct ExportSummary {
     pub cancelled: bool,
 }
 
+/// What an export will be like.
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct ExportSample {
+    /// The first photo as it will be exported, at most [`SAMPLE_EDGE`] pixels long; empty when files are only copied.
+    pub file: Vec<u8>,
+    /// About what all the files will take. Rather too much than too little.
+    pub bytes: u64,
+}
+
+const SAMPLE_EDGE: usize = 1600;
+
+fn export_options(params: &str) -> Result<ExportOptions, CoreError> {
+    let params: Value = serde_json::from_str(params).map_err(|e| CoreError::Command(format!("bad export settings: {e}")))?;
+    ExportOptions::from_params(&params).map_err(|e| CoreError::Command(e.to_string()))
+}
+
 #[uniffi::export]
 impl Core {
+    /// Render the first of photos `ids` small, with the settings of [`Core::export_photos`], and tell from it how large
+    /// the export will be. Takes a second or more: give it a thread of its own.
+    pub fn export_sample(&self, ids: Vec<u64>, params: String) -> Result<ExportSample, CoreError> {
+        let options = export_options(&params)?;
+        let first = *ids.first().ok_or_else(|| CoreError::Command("no photos to export".into()))?;
+        let (item, sizes, sampled) = {
+            let mut s = self.lock();
+            let photos: Vec<_> = ids.iter().filter_map(|id| s.catalog.photo(PhotoId(*id))).collect();
+            if !options.format.is_rendered() {
+                return Ok(ExportSample { file: Vec::new(), bytes: photos.iter().map(|p| p.file_size).sum() });
+            }
+            let pixels = |(w, h): (usize, usize)| w as f64 * h as f64;
+            let sizes: Vec<f64> = photos.iter().map(|p| pixels(output_size(p, &options))).collect();
+            let mut small = ExportOptions { limit_kb: None, ..options.clone() };
+            let photo = s.catalog.photo(PhotoId(first)).ok_or(CoreError::NoPhoto(first))?;
+            let (w, h) = output_size(photo, &small);
+            if w.max(h) > SAMPLE_EDGE {
+                small.resize = Some(Resize::long_edge(SAMPLE_EDGE as u32));
+            }
+            let sampled = pixels(output_size(photo, &small));
+            (prepare_export(&mut s, PhotoId(first), &small, 1).map_err(CoreError::Command)?, sizes, sampled)
+        };
+        let file = guard::catch("the export preview", || item.run()).and_then(|r| r).map_err(CoreError::Command)?.bytes;
+        let limit = options.limit_kb.map_or(f64::MAX, |kb| f64::from(kb) * 1024.0);
+        let per_pixel = file.len() as f64 / sampled.max(1.0);
+        Ok(ExportSample { bytes: sizes.iter().map(|px| (px * per_pixel).min(limit)).sum::<f64>() as u64, file })
+    }
+
     /// Export photos `ids` into `folder`. `params` are those of the `app.export` command (JSON), without the target.
     /// A file appears under its name only when it is complete. Returns when the last one is written, so give it a
     /// thread of its own; everything else goes on meanwhile. Cancel it through its task.
     pub fn export_photos(&self, ids: Vec<u64>, params: String, folder: String) -> Result<ExportSummary, CoreError> {
-        let params: Value = serde_json::from_str(&params).map_err(|e| CoreError::Command(format!("bad export settings: {e}")))?;
-        let options = ExportOptions::from_params(&params).map_err(|e| CoreError::Command(e.to_string()))?;
+        let options = export_options(&params)?;
         if !std::path::Path::new(&folder).is_dir() {
             return Err(CoreError::Command(format!("The folder to export to is not there: {folder}")));
         }

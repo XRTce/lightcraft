@@ -1,3 +1,4 @@
+import AppIntents
 import SwiftUI
 
 @main
@@ -6,6 +7,8 @@ struct LightCraftPadApp: App {
     @State private var importer: ImportModel
     @State private var backup: BackupModel
     @State private var storage: StorageModel
+    @State private var exporter: ExportModel
+    @State private var merger: MergeModel
     @Environment(\.scenePhase) private var phase
 
     init() {
@@ -15,6 +18,12 @@ struct LightCraftPadApp: App {
         _importer = State(initialValue: ImportModel(library: model))
         _backup = State(initialValue: BackupModel(library: model))
         _storage = State(initialValue: StorageModel(library: model))
+        let exporter = ExportModel(library: model)
+        _exporter = State(initialValue: exporter)
+        _merger = State(initialValue: MergeModel(library: model))
+        Staging.removeAll()
+        AppDependencyManager.shared.add(dependency: model)
+        AppDependencyManager.shared.add(dependency: exporter)
     }
 
     var body: some Scene {
@@ -33,6 +42,8 @@ struct LightCraftPadApp: App {
             }
             .task(id: phase) { if phase == .active { await storage.watch() } }
             .debugOverlay()
+            .environment(exporter)
+            .environment(merger)
             .followsLifecycle(of: model, phase: phase)
         }
     }

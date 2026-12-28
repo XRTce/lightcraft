@@ -82,7 +82,7 @@ struct DataTests {
         let file = try #require(CGImageDestinationCreateWithURL(shot as CFURL, "public.png" as CFString, 1, nil))
         CGImageDestinationAddImage(file, picture, nil)
         #expect(CGImageDestinationFinalize(file))
-        #expect(try await engine.importPhotos(ImportOptions(paths: [shot.path(percentEncoded: false)])).imported.count == 1)
+        #expect(try await engine.importPhotos(["paths": JSON([shot.path(percentEncoded: false)]), "mode": "copy"]).imported.count == 1)
 
         let backup = BackupModel(library: library)
         await backup.backUp(to: drive)

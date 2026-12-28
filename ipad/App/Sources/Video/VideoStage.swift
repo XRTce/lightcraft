@@ -103,7 +103,7 @@ struct VideoStage: View {
             await library.report {
                 let made = try await make(file)
                 defer { try? FileManager.default.removeItem(at: made.deletingLastPathComponent()) }
-                let summary = try await engine.importPhotos(ImportOptions(paths: [made.path(percentEncoded: false)]))
+                let summary = try await engine.importPhotos(["paths": JSON([made.path(percentEncoded: false)]), "mode": "copy"])
                 if let failure = summary.failed.first { throw CoreError.Command(message: failure.reason) }
                 if let stopped = summary.stopped { throw CoreError.Command(message: stopped) }
                 saved = summary.imported.isEmpty ? String(localized: "The library has this already.") : String(localized: "Saved to the library.")

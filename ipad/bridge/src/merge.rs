@@ -72,6 +72,12 @@ impl Core {
 
 #[uniffi::export]
 impl Core {
+    /// The exposure brackets among photos `ids`: stacks, and photos taken right after each other at different exposures.
+    pub fn bracket_sets(&self, ids: Vec<u64>) -> Vec<Vec<u64>> {
+        let ids: Vec<_> = ids.into_iter().map(PhotoId).collect();
+        self.lock().catalog.bracket_sets(&ids).into_iter().map(|set| set.into_iter().map(|p| p.0).collect()).collect()
+    }
+
     /// Merge photos `ids` into a new DNG beside the first one and select it. `command` is `merge.hdr`,
     /// `merge.panorama` or `merge.hdrPanorama`, `params` its parameters (JSON); `available_memory` in bytes, 0 when
     /// unknown. Returns the new photo. Takes long: give it a thread of its own; cancel it through its task.

@@ -8,6 +8,9 @@ final class Router {
     var sidebar = NavigationSplitViewVisibility.automatic
     /// Metadata beside the grid.
     var showsInfo = false
+    /// Export, print or merge, over the window.
+    var output: OutputSheet?
+    var slideshow: Slideshow?
 
     func edit(_ photo: UInt64) { path = [photo] }
 }
@@ -26,7 +29,9 @@ struct ShellView: View {
                     .navigationDestination(for: UInt64.self) { EditorView(photo: $0, library: library) }
             }
         }
+        .outputsPhotos(router)
         .environment(router)
+        .task(id: library.albums) { if library.engine != nil { await Spotlight.show(library.albums) } }
         .onChange(of: router.path.isEmpty) { _, isGrid in router.sidebar = isGrid ? .automatic : .detailOnly }
         .alert("Something went wrong", isPresented: Binding { library.failure != nil } set: { if !$0 { library.failure = nil } }) {
             Button("OK") {}
