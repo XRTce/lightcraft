@@ -140,6 +140,7 @@ pub struct Core {
     session: Mutex<Session>,
     /// Lock order: `session` before `watch`.
     watch: Mutex<Option<Watch>>,
+    stages: view::Stages,
 }
 
 struct Watch {
@@ -151,7 +152,7 @@ struct Watch {
 impl Core {
     fn new(session: Session) -> Arc<Self> {
         surface::offer_device();
-        Arc::new(Self { session: Mutex::new(session), watch: Mutex::new(None) })
+        Arc::new(Self { session: Mutex::new(session), watch: Mutex::new(None), stages: view::Stages::default() })
     }
 
     /// Run `f` on the session, then tell the listener what it changed, with no lock held.
@@ -226,7 +227,21 @@ impl Core {
 
     /// Call on a memory warning: empties the caches.
     pub fn free_memory(&self) {
+        self.stages.clear();
         library::free_memory(&mut self.lock());
+    }
+
+    /// Let go of what only the next slider step needs: the editor was closed, or the app goes to the background.
+    pub fn free_stages(&self) {
+        self.stages.clear();
+    }
+
+    /// Most of what the engine may keep in memory. Its own guess, a quarter of the memory, does not know iPadOS and assumes a
+    /// large machine there. `available`: what the system lets this app have.
+    pub fn limit_memory(&self, physical: u64, available: u64) {
+        let bytes = |v: u64| usize::try_from(v).unwrap_or(usize::MAX);
+        let most = memory::default_budget().min(bytes(physical) / 4);
+        self.lock().set_memory_budget(if available == 0 { most } else { most.min(bytes(available) / 3) });
     }
 
     /// What opening the library had to repair or could not read, in words for the person. Each is told once.
@@ -257,6 +272,7 @@ impl Core {
     /// Keep background work going: starts waiting tasks and takes in finished work. Call it about four times a
     /// second while it returns `true`, else every second or two.
     pub fn tick(&self, pace: Pace) -> Result<bool, CoreError> {
+        self.stages.rest(std::time::Instant::now());
         self.change(|s| match tasks::pump(s, pace) {
             Ok((pictures, busy)) => (Ok(busy), Some(pictures)),
             Err(e) => (Err(CoreError::Command(e.to_string())), None),
@@ -301,6 +317,12 @@ impl Core {
         let mut s = self.lock();
         let (_, ids) = s.visible_shared();
         ids.iter().filter_map(|id| s.catalog.photo(*id)).map(|p| GridPhoto::of(p, &s.catalog)).collect()
+    }
+
+    /// These photos as [`Core::grid`] has them: after an edit, which leaves the view and its order as they were.
+    pub fn grid_photos(&self, ids: Vec<u64>) -> Vec<GridPhoto> {
+        let s = self.lock();
+        ids.iter().filter_map(|id| s.catalog.photo(PhotoId(*id))).map(|p| GridPhoto::of(p, &s.catalog)).collect()
     }
 
     /// A photo's thumbnail with its current edits, from the thumbnail cache when it has one.

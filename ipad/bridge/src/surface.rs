@@ -82,6 +82,8 @@ pub struct ViewFrame {
     pub histogram: Vec<f32>,
     /// The part this really is: the one asked for, widened to whole pixels.
     pub part: Option<Part>,
+    /// As in [`Core::view_key`], of what this really shows.
+    pub key: u64,
 }
 
 #[uniffi::export]
@@ -154,7 +156,7 @@ impl Core {
     /// [`Core::view`] for the screen. `hdr`: what an HDR edit has above white too, unless an overlay lies over it.
     pub fn frame(&self, request: ViewRequest, hdr: bool) -> Result<ViewFrame, CoreError> {
         let result = self.render(&request, true, hdr)?;
-        let (histogram, part) = (result.histogram, result.part);
+        let (histogram, part, key) = (result.histogram, result.part, result.key);
         let (width, height, content) = if let Some(frame) = result.frame {
             // (another queue of the device reads it next, which does not wait for this one)
             if let Some((device, _)) = DEVICE.get().and_then(Option::as_ref) {
@@ -171,7 +173,7 @@ impl Core {
             let image = result.rendered.image;
             (image.width, image.height, Content::Rgba8(image.data))
         };
-        Ok(ViewFrame { frame: Arc::new(Frame { width: width as u32, height: height as u32, content }), histogram, part })
+        Ok(ViewFrame { frame: Arc::new(Frame { width: width as u32, height: height as u32, content }), histogram, part, key })
     }
 }
 

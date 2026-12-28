@@ -10,7 +10,15 @@ struct DenoiseModelsView: View {
     @Environment(LibraryModel.self) private var library
     @Environment(\.dismiss) private var dismiss
 
-    private nonisolated struct Listing: Decodable, Sendable { let models: [JSON]; let dir: String? }
+    private nonisolated struct Listing: Decodable, Sendable { let models: [JSON]; let dir: String?; let auto: Bool?; let cacheGb: Int? }
+    private nonisolated struct Status: Decodable, Sendable {
+        nonisolated struct Cache: Decodable, Sendable { let files: Int; let bytes: Int64 }
+        let cache: Cache
+    }
+    @State private var makesByItself = true
+    @State private var limit = 20
+    @State private var kept: Status.Cache?
+    @State private var isEmptying = false
     @State private var hasLibraryFolder = true
 
     var body: some View {
@@ -26,6 +34,7 @@ struct DenoiseModelsView: View {
                 }
                 if hasLibraryFolder {
                     InstallModelButton(inspect: Call.inspectDenoiseModel, install: Call.installDenoiseModel) { await load() }
+                    pictures
                 }
             }
             .navigationTitle("Denoise Models")
@@ -41,6 +50,30 @@ struct DenoiseModelsView: View {
             }
         }
         .task { await watch() }
+    }
+
+    private var pictures: some View {
+        Section {
+            Toggle("Denoise Open Photos by Itself", isOn: Binding { makesByItself } set: { makesByItself = $0; change(.denoiseSettings(["auto": JSON($0)])) })
+                .accessibilityIdentifier("denoise-auto")
+            Picker("Keep at Most", selection: Binding { limit } set: { limit = $0; change(.denoiseSettings(["cacheGb": JSON($0)])) }) {
+                ForEach(Set([2, 5, 10, 20, 50, limit]).sorted(), id: \.self) { Text(Int64($0 << 30).formatted(.byteCount(style: .memory))).tag($0) }
+            }
+            if let kept {
+                LabeledContent("Stored Now", value: kept.bytes.formatted(.byteCount(style: .memory)))
+                Button("Delete Denoised Pictures…", role: .destructive) { isEmptying = true }
+                    .disabled(kept.files == 0)
+                    .confirmationDialog("Delete Denoised Pictures?", isPresented: $isEmptying, titleVisibility: .visible) {
+                        Button("Delete", role: .destructive) { change(.clearDenoised) }
+                    } message: {
+                        Text("Your photos and edits stay. The pictures are made again when they are needed, which takes time and battery.")
+                    }
+            }
+        } header: {
+            Text("Denoised Pictures")
+        } footer: {
+            Text("A model's result is stored, so a photo is denoised only once. Turned off, photos are denoised when you ask for it or export them.")
+        }
     }
 
     private func row(_ model: ModelTerms) -> some View {
@@ -88,6 +121,8 @@ struct DenoiseModelsView: View {
         guard let listing = await library.ask(.denoiseModels, as: Listing.self) else { return }
         models = listing.models.map(ModelTerms.init)
         hasLibraryFolder = listing.dir != nil
+        (makesByItself, limit) = (listing.auto ?? makesByItself, listing.cacheGb ?? limit)
+        if hasLibraryFolder { kept = await library.ask(.denoiseUse, as: Status.self)?.cache }
     }
 
     private func watch() async {

@@ -135,3 +135,91 @@ fn preset_groups_stay_while_empty_and_can_be_favorites() {
     let groups = core.preset_groups();
     assert_eq!((groups.created, groups.favorites), (vec!["Weddings".to_owned()], vec!["Weddings".to_owned()]));
 }
+
+/// Every step of a slider reuses what came before it; the picture is the one a fresh start would give. The key says when a
+/// picture is still right.
+#[test]
+fn reused_stages_give_the_same_picture_as_fresh_ones() {
+    use crate::view::{Overlay, Part, ViewRequest};
+    let (core, photo) = editing();
+    let part = Some(Part { x: 0.25, y: 0.25, width: 0.25, height: 0.25 });
+    let whole = ViewRequest {
+        photo,
+        max_width: 400,
+        max_height: 400,
+        draft: false,
+        cropped: true,
+        before: false,
+        overlay: Overlay::None,
+        part: None,
+        proof: None,
+    };
+    let requests = [whole.clone(), ViewRequest { part, max_width: 1600, max_height: 1600, ..whole.clone() }];
+    let mut last = 0;
+    for (command, params) in [
+        ("develop.set", json!({"control": "light.exposure", "value": 0.7})),
+        ("develop.set", json!({"control": "effects.clarity", "value": 40})),
+        ("develop.set", json!({"control": "grain.amount", "value": 30})),
+        ("mask.add", json!({"kind": "radial", "values": {"exposure": 1.0}})),
+        ("develop.set", json!({"control": "color.vibrance", "value": 20})),
+        ("crop.set", json!({"rect": [0.1, 0.1, 0.9, 0.8]})),
+        ("develop.treatment", json!({"bw": true})),
+    ] {
+        run(&core, command, params);
+        for request in &requests {
+            let reused = core.view(request.clone()).unwrap();
+            core.stages.clear();
+            assert!(reused.pixels.rgba == core.view(request.clone()).unwrap().pixels.rgba, "{command}");
+        }
+        let key = core.view_key(whole.clone(), false).unwrap();
+        assert_ne!(key, last, "{command}");
+        assert_eq!(key, core.view(whole.clone()).unwrap().key);
+        last = key;
+    }
+    run(&core, "photo.rate", json!({"ids": [photo], "rating": 3}));
+    assert_eq!(core.view_key(whole.clone(), false).unwrap(), last, "stars are not in the picture");
+    assert_ne!(core.view_key(ViewRequest { draft: true, ..whole }, false).unwrap(), last);
+}
+
+/// After an edit the app reads only the edited photos' rows. They are what the whole grid would say, and an edit is told apart
+/// from a change of the grid.
+#[test]
+fn an_edit_changes_one_row() {
+    let (core, id) = editing();
+    let before = core.grid();
+    core.set_control("light.contrast".into(), 30.0).unwrap();
+    let (rows, after) = (core.grid_photos(vec![id, u64::MAX]), core.grid());
+    assert_eq!(rows.len(), 1);
+    let changed: Vec<_> = before.iter().zip(&after).filter(|(a, b)| format!("{a:?}") != format!("{b:?}")).map(|(_, b)| format!("{b:?}")).collect();
+    assert_eq!(changed, [format!("{:?}", rows[0])]);
+}
+
+/// What makes sliders fast is kept only as long as somebody edits, and within the memory there is.
+#[test]
+fn stages_go_when_nobody_needs_them() {
+    use std::time::{Duration, Instant};
+    let (core, photo) = editing();
+    core.set_control("effects.clarity".into(), 40.0).unwrap();
+    let request = crate::view::ViewRequest {
+        photo,
+        max_width: 600,
+        max_height: 600,
+        draft: false,
+        cropped: true,
+        before: false,
+        overlay: crate::view::Overlay::None,
+        part: None,
+        proof: None,
+    };
+    core.view(request.clone()).unwrap();
+    let kept = core.stages.bytes();
+    assert!(kept > 0);
+    core.stages.rest(Instant::now() + Duration::from_secs(20));
+    assert_eq!(core.stages.bytes(), kept, "a pause between two sliders");
+    core.stages.rest(Instant::now() + Duration::from_secs(600));
+    assert_eq!(core.stages.bytes(), 0);
+    core.view(request).unwrap();
+    assert!(core.stages.bytes() > 0, "and they come back");
+    core.free_stages();
+    assert_eq!(core.stages.bytes(), 0);
+}

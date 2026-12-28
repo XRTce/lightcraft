@@ -2,12 +2,14 @@ import LightCraftBridge
 import SwiftUI
 
 /// A slider of the engine's.
-struct ControlSlider: View {
+struct ControlSlider: View, Equatable {
     let editor: EditorModel
     let control: DevelopControl
     var title: String?
     /// While it is dragged, show what the slider looks at (edges for Masking…) instead of the photo.
     @AppStorage("edit.showsHelp") private var showsHelp = false
+
+    nonisolated static func == (a: Self, b: Self) -> Bool { a.editor === b.editor && a.control == b.control && a.title == b.title }
 
     private var library: LibraryModel { editor.library }
     /// Kelvin is the only scale that is not even.
@@ -48,7 +50,7 @@ struct ControlList: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             if let title { PartTitle(title) }
-            ForEach(develop.controls(section, part), id: \.id) { ControlSlider(editor: editor, control: $0) }
+            ForEach(develop.controls(section, part), id: \.id) { ControlSlider(editor: editor, control: $0).equatable() }
         }
     }
 }
