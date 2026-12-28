@@ -56,7 +56,7 @@ final class ToolTourTests: XCTestCase {
         field.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.7))
             .press(forDuration: 0.05, thenDragTo: field.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.4)))
         keep("pencil-settings")
-        app.swipeUp()
+        app.reveal(app.staticTexts["Your Pencil"].firstMatch)
         XCTAssertTrue(app.staticTexts["Squeeze"].firstMatch.waitForExistence(timeout: 10))
         keep("pencil-skills")
     }
@@ -96,6 +96,7 @@ final class ToolTourTests: XCTestCase {
         keep("mask-radial")
         // Its colour is off while an effect is judged, and there again while its edge is changed.
         keep("mask-feather-live") { app.sliders["Feather"].drag(by: -0.35, holding: 2) }
+        Thread.sleep(forTimeInterval: 3)
         keep("mask-feather-after")
         app.buttons["mask-effects"].tap()
         app.buttons["effect-save"].tap()
