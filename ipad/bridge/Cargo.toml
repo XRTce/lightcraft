@@ -19,7 +19,7 @@ name = "lightcraft_ipad"
 crate-type = ["staticlib", "cdylib", "lib"]
 
 [dependencies]
-lightcraft-engine = { path = "../../crates/engine", features = ["denoise"] }
+lightcraft-engine = { path = "../../crates/engine", features = ["denoise", "rawnind-model"] }
 lightcraft-color = { path = "../../crates/color" }
 lightcraft-film = { path = "../../crates/film" }
 lightcraft-geom = { path = "../../crates/geom" }
