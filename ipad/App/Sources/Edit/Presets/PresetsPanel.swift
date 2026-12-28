@@ -7,12 +7,13 @@ struct PresetsPanel: View {
     let editor: EditorModel
     @State private var presets: [LookItem] = []
     @State private var profiles: [LookItem] = []
+    @State private var presetGroups = PresetGroups(created: [], favorites: [])
     @State private var search = ""
     @State private var applied: AppliedPreset?
     @State private var sheet: Sheet?
     @State private var isImporting = false
     @State private var imported: String?
-    @State private var renaming: Renaming?
+    @State private var naming: Naming?
     @State private var newName = ""
     @State private var deleting: Deleting?
     @State private var exported: URL?
@@ -22,7 +23,17 @@ struct PresetsPanel: View {
     private var looks: [LookItem] { showsProfiles ? profiles : presets }
 
     private enum Sheet: Identifiable { case create; var id: Int { 0 } }
-    private enum Renaming { case preset(LookItem), profile(LookItem), group(String) }
+    /// What the name being typed is for.
+    private enum Naming {
+        case preset(LookItem), profile(LookItem), group(String), newGroup, groupFor(LookItem)
+        var title: LocalizedStringKey {
+            switch self {
+            case .preset, .profile: "Rename"
+            case .group: "Rename Group"
+            case .newGroup, .groupFor: "New Group"
+            }
+        }
+    }
     private enum Deleting {
         case preset(LookItem), profile(LookItem), group(LookGroup)
         var name: String {
@@ -48,14 +59,20 @@ struct PresetsPanel: View {
             .padding(.top, 8)
             ScrollView {
                 LazyVStack(spacing: 0) {
-                    TextField("Search", text: $search).textFieldStyle(.roundedBorder).padding(Design.margin)
-                    ForEach(LookGroup.groups(of: looks, favorites: String(localized: "Favorites"), matching: search)) { group in
+                    searchField
+                    ForEach(groups) { group in
                         PanelSection(translated(group.name), id: "looks.\(showsProfiles).\(group.name)", isOpen: true) {
-                            grid(group.looks)
+                            if group.looks.isEmpty {
+                                Text("Nothing in this group yet. Hold a preset to move it here.").font(.footnote).foregroundStyle(.secondary)
+                            } else {
+                                grid(group.looks)
+                            }
                         } accessory: {
-                            if !showsProfiles, group.looks.allSatisfy(\.isOwnPreset), group.name == group.looks.first?.group { groupMenu(group) }
+                            if group.isFavorite { Image(systemName: "star.fill").font(.caption).foregroundStyle(.secondary).accessibilityLabel("Favorite") }
+                            if !group.isFavorites { groupMenu(group) }
                         }
                     }
+                    if groups.isEmpty, !search.isEmpty { ContentUnavailableView.search(text: search) }
                 }
                 .padding(.bottom, 24)
             }
@@ -68,13 +85,36 @@ struct PresetsPanel: View {
             NewPresetView(groups: ownGroups) { name, group, settings in change(.createPreset(name, in: group, settings)) }
         }
         .modifier(LookDialogs(
-            isImporting: $isImporting, imported: $imported, isRenaming: Binding { renaming != nil } set: { if !$0 { renaming = nil } }, newName: $newName,
-            deleting: Binding { deleting?.name } set: { if $0 == nil { deleting = nil } }, exported: $exported, onImport: importFiles, onRename: rename,
+            isImporting: $isImporting, imported: $imported, naming: naming?.title, isNaming: Binding { naming != nil } set: { if !$0 { naming = nil } }, newName: $newName,
+            deleting: Binding { deleting?.name } set: { if $0 == nil { deleting = nil } }, exported: $exported, onImport: importFiles, onName: named,
             onDelete: delete))
     }
 
+    private var groups: [LookGroup] {
+        LookGroup.groups(
+            of: looks, favorites: String(localized: "Favorites"), matching: search, starred: showsProfiles ? [] : Set(presetGroups.favorites),
+            empty: showsProfiles ? [] : presetGroups.created)
+    }
+
+    /// The groups the person's own presets or profiles can go to.
     private var ownGroups: [String] {
-        presets.filter(\.isOwnPreset).map(\.group).reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
+        let own = showsProfiles ? profiles.filter(\.isMovable) : presets.filter(\.isOwnPreset)
+        return (own.map(\.group) + (showsProfiles ? [] : presetGroups.created)).reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
+    }
+
+    private var searchField: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            TextField("Search", text: $search, prompt: Text("Search").foregroundStyle(Color(.secondaryLabel))).textFieldStyle(.plain).submitLabel(.search)
+                .autocorrectionDisabled().accessibilityIdentifier("looks-search")
+            if !search.isEmpty {
+                Button("Clear", systemImage: "xmark.circle.fill") { search = "" }.labelStyle(.iconOnly).buttonStyle(PanelIconStyle())
+            }
+        }
+        .padding(.leading, 12)
+        .frame(height: Design.row)
+        .background(Design.raised, in: .rect(cornerRadius: 10))
+        .padding(Design.margin)
     }
 
     // MARK: Looks
@@ -107,36 +147,58 @@ struct PresetsPanel: View {
         }
         if showsProfiles {
             if look.imported == true {
-                Button("Rename…", systemImage: "pencil") { newName = look.name; renaming = .profile(look) }
+                Button("Rename…", systemImage: "pencil") { newName = look.name; naming = .profile(look) }
+                if look.isMovable { moveMenu(look) { .moveProfile(look.id, to: $0) } }
                 Button("Delete…", systemImage: "trash", role: .destructive) { deleting = .profile(look) }
             }
         } else {
             Button("Export…", systemImage: "square.and.arrow.up") { export(name: look.name) { .exportPresets(ids: [look.id], to: $0) } }
             if look.isOwnPreset {
                 Button("Update with Current Settings", systemImage: "arrow.triangle.2.circlepath") { change(.updatePreset(look.id)) }
-                Button("Rename…", systemImage: "pencil") { newName = look.name; renaming = .preset(look) }
-                Menu("Move to Group", systemImage: "folder") {
-                    ForEach(ownGroups.filter { $0 != look.group }, id: \.self) { group in Button(group) { change(.movePreset(look.id, to: group)) } }
-                }
+                Button("Rename…", systemImage: "pencil") { newName = look.name; naming = .preset(look) }
+                moveMenu(look) { .movePreset(look.id, to: $0) }
                 Button("Delete…", systemImage: "trash", role: .destructive) { deleting = .preset(look) }
             }
         }
     }
 
-    private func groupMenu(_ group: LookGroup) -> some View {
-        Menu {
-            Button("Rename Group…", systemImage: "pencil") { newName = group.name; renaming = .group(group.name) }
-            Button("Export Group…", systemImage: "square.and.arrow.up") { export(name: group.name) { .exportPresets(group: group.name, to: $0) } }
-            Button("Delete Group…", systemImage: "trash", role: .destructive) { deleting = .group(group) }
-        } label: {
-            Image(systemName: "ellipsis").foregroundStyle(.secondary).frame(width: Design.row, height: Design.row).contentShape(.rect)
+    private func moveMenu(_ look: LookItem, _ move: @escaping (String) -> Call) -> some View {
+        Menu("Move to Group", systemImage: "folder") {
+            ForEach(ownGroups.filter { $0 != look.group }, id: \.self) { group in Button(group) { change(move(group)) } }
+            Button("New Group…", systemImage: "folder.badge.plus") { newName = ""; naming = .groupFor(look) }
         }
-        .accessibilityLabel(Text("\(group.name) Options"))
+    }
+
+    @ViewBuilder private func groupMenu(_ group: LookGroup) -> some View {
+        let isOwn = showsProfiles ? !group.looks.isEmpty && group.looks.allSatisfy(\.isMovable) : group.looks.allSatisfy(\.isOwnPreset)
+        if isOwn || !showsProfiles {
+            Menu {
+                if !showsProfiles {
+                    Button(group.isFavorite ? "Remove Group from Favorites" : "List Group First", systemImage: group.isFavorite ? "star.slash" : "star") {
+                        change(.favoritePresetGroup(group.name, !group.isFavorite))
+                    }
+                }
+                if isOwn {
+                    Button("Rename Group…", systemImage: "pencil") { newName = group.name; naming = .group(group.name) }
+                    if !showsProfiles, !group.looks.isEmpty {
+                        Button("Export Group…", systemImage: "square.and.arrow.up") { export(name: group.name) { .exportPresets(group: group.name, to: $0) } }
+                    }
+                    Button("Delete Group…", systemImage: "trash", role: .destructive) { deleting = .group(group) }
+                }
+            } label: {
+                Image(systemName: "ellipsis").foregroundStyle(.secondary).frame(width: Design.row, height: Design.row).contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("\(translated(group.name)) Options"))
+        }
     }
 
     private var addMenu: some View {
         Menu {
-            if !showsProfiles { Button("New Preset…", systemImage: "plus") { sheet = .create } }
+            if !showsProfiles {
+                Button("New Preset…", systemImage: "plus") { sheet = .create }
+                Button("New Group…", systemImage: "folder.badge.plus") { newName = ""; naming = .newGroup }
+            }
             Button(showsProfiles ? "Import Profiles…" : "Import Presets…", systemImage: "square.and.arrow.down") { isImporting = true }
         } label: {
             Image(systemName: "plus").frame(width: Design.row, height: Design.row).contentShape(.rect)
@@ -166,6 +228,7 @@ struct PresetsPanel: View {
     private func load() async {
         presets = await library.ask(.presets) ?? presets
         profiles = await library.ask(.profiles) ?? profiles
+        if let groups = try? await library.engine?.presetGroups() { presetGroups = groups }
     }
 
     private func change(_ call: Call) {
@@ -175,11 +238,14 @@ struct PresetsPanel: View {
         }
     }
 
-    private func rename() {
-        switch renaming {
+    private func named() {
+        let asProfiles = showsProfiles
+        switch naming {
         case .preset(let look): change(.renamePreset(look.id, newName))
         case .profile(let look): change(.renameProfile(look.id, newName))
-        case .group(let name): change(.renamePresetGroup(name, newName))
+        case .group(let name): change(asProfiles ? .renameProfileGroup(name, newName) : .renamePresetGroup(name, newName))
+        case .newGroup: change(.createPresetGroup(newName))
+        case .groupFor(let look): change(asProfiles ? .moveProfile(look.id, to: newName) : .movePreset(look.id, to: newName))
         case nil: break
         }
     }
@@ -188,7 +254,7 @@ struct PresetsPanel: View {
         switch deleting {
         case .preset(let look): change(.deletePreset(look.id))
         case .profile(let look): change(.deleteProfile(look.id))
-        case .group(let group): change(.deletePresetGroup(group.name, holding: group.looks.map(\.id)))
+        case .group(let group): change(showsProfiles ? .deleteProfileGroup(group.name) : .deletePresetGroup(group.name, holding: group.looks.map(\.id)))
         case nil: break
         }
     }
@@ -219,12 +285,13 @@ struct PresetsPanel: View {
 private struct LookDialogs: ViewModifier {
     @Binding var isImporting: Bool
     @Binding var imported: String?
-    @Binding var isRenaming: Bool
+    let naming: LocalizedStringKey?
+    @Binding var isNaming: Bool
     @Binding var newName: String
     @Binding var deleting: String?
     @Binding var exported: URL?
     let onImport: ([URL]) -> Void
-    let onRename: () -> Void
+    let onName: () -> Void
     let onDelete: () -> Void
     @Environment(LibraryModel.self) private var library
 
@@ -244,10 +311,10 @@ private struct LookDialogs: ViewModifier {
             } message: {
                 Text(imported ?? "")
             }
-            .alert("Rename", isPresented: $isRenaming) {
+            .alert(naming ?? "Rename", isPresented: $isNaming) {
                 TextField("Name", text: $newName)
                 Button("Cancel", role: .cancel) {}
-                Button("Rename", action: onRename).disabled(newName.isEmpty)
+                Button("Save", action: onName).disabled(newName.isEmpty)
             }
             .confirmationDialog("Delete “\(deleting ?? "")”?", isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } }, titleVisibility: .visible) {
                 Button("Delete", role: .destructive, action: onDelete)

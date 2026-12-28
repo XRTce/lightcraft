@@ -11,11 +11,12 @@ struct AdjustPanel: View {
             GeometryReader { panel in
                 let roomy = panel.size.height > 520
                 VStack(spacing: 0) {
-                    if roomy { HistogramView(editor: editor, develop: develop).padding(Design.margin) }
+                    if roomy { HistogramView(editor: editor, develop: develop).staysWhileHeld("histogram").padding(Design.margin) }
                     ScrollView {
                         VStack(spacing: 0) {
-                            if !roomy { HistogramView(editor: editor, develop: develop).padding(Design.margin) }
+                            if !roomy { HistogramView(editor: editor, develop: develop, height: 52).staysWhileHeld("histogram").padding(Design.margin) }
                             AdjustActions(editor: editor, develop: develop, edits: edits)
+                            AdjustNotices(editor: editor, develop: develop)
                             if let why = develop.previewOnly {
                                 Label(translated(why), systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.secondary)
                                     .padding(Design.margin)
@@ -68,6 +69,11 @@ private struct AdjustActions: View {
                         .disabled(!library.state.clipboard)
                     Button("Paste from Previous Photo", systemImage: "arrow.uturn.left.square") { library.run(.pastePrevious([develop.photo])) }
                 }
+                if library.state.selection.ids.count > 1 {
+                    Section {
+                        Toggle("Edit Together", systemImage: "slider.horizontal.2.square.on.square", isOn: Binding { develop.autoSync } set: { library.run(.autoSync($0)) })
+                    }
+                }
                 Section {
                     Button("Auto Fix", systemImage: "wand.and.stars.inverse") { library.run(.autoFix) }
                     Toggle("Help View While Dragging", systemImage: "eye", isOn: $showsHelp)
@@ -78,6 +84,7 @@ private struct AdjustActions: View {
             } label: {
                 Image(systemName: "ellipsis").frame(width: Design.row, height: Design.row).contentShape(.rect)
             }
+            .buttonStyle(.plain)
             .accessibilityLabel("More")
             .accessibilityIdentifier("adjust-more")
         }
@@ -85,6 +92,43 @@ private struct AdjustActions: View {
         .sheet(isPresented: $isChoosing) {
             SettingsChecklist(title: "Copy Settings", action: "Copy") { library.run(.copySettings($0)) }
         }
+    }
+}
+
+/// What the person should know before editing: that other photos change too, and that a newer process exists.
+private struct AdjustNotices: View {
+    let editor: EditorModel
+    let develop: Develop
+    private var library: LibraryModel { editor.library }
+
+    var body: some View {
+        let others = library.state.selection.ids.count - 1
+        VStack(spacing: 8) {
+            if develop.autoSync, others > 0 {
+                notice("Edits also change \(others) other selected photos.", "slider.horizontal.2.square.on.square", action: "Stop") { library.run(.autoSync(false)) }
+                    .accessibilityIdentifier("auto-sync-notice")
+            }
+            if develop.outdatedProcess {
+                notice(
+                    "This photo was edited with an older version of the processing. Updating can change its look a little.", "clock.badge.exclamationmark",
+                    action: "Update"
+                ) { library.run(.updateProcess([develop.photo])) }
+            }
+        }
+        .padding(.horizontal, Design.margin)
+    }
+
+    private func notice(_ text: LocalizedStringKey, _ symbol: String, action: LocalizedStringKey, _ perform: @escaping () -> Void) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: symbol).foregroundStyle(Color.accentColor)
+            Text(text).font(.footnote)
+            Spacer(minLength: 4)
+            Button(action, action: perform).font(.footnote.bold()).frame(minWidth: Design.row, minHeight: Design.row)
+        }
+        .padding(.horizontal, 12)
+        .background(Design.raised, in: .rect(cornerRadius: 10))
+        .padding(.top, 8)
+        .accessibilityElement(children: .contain)
     }
 }
 
@@ -180,6 +224,7 @@ private struct AdjustSectionView: View {
             Image(systemName: isOn ? "ellipsis" : "eye.slash").foregroundStyle(.secondary).frame(width: Design.row, height: Design.row)
                 .contentShape(.rect)
         }
+        .buttonStyle(.plain)
         .accessibilityLabel(Text("\(section.title) Options"))
         .accessibilityIdentifier("section-\(section.rawValue)")
     }

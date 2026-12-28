@@ -27,8 +27,24 @@ pub enum Look {
     },
 }
 
+/// What `presets.list` does not tell about the groups of presets.
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct PresetGroups {
+    /// Made by name; they stay while they are empty.
+    pub created: Vec<String>,
+    pub favorites: Vec<String>,
+}
+
 #[uniffi::export]
 impl Core {
+    pub fn preset_groups(&self) -> PresetGroups {
+        let s = self.lock();
+        PresetGroups {
+            created: s.presets.created_groups().iter().cloned().collect(),
+            favorites: s.presets.favorite_groups().iter().cloned().collect(),
+        }
+    }
+
     /// The photo as it would be with `look`, fitting `max_width` x `max_height`, in Display P3. Changes nothing.
     pub fn try_look(&self, photo: u64, look: Look, max_width: u32, max_height: u32) -> Result<Pixels, CoreError> {
         let id = PhotoId(photo);

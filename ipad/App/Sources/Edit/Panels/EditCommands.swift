@@ -18,6 +18,7 @@ nonisolated extension Call {
     static func resetSection(_ name: String) -> Call { Call("develop.resetSection", ["section": JSON(name)]) }
     static func section(_ name: String, on: Bool) -> Call { Call("develop.sectionEnabled", ["section": JSON(name), "enabled": JSON(on)]) }
     static let autoFix = Call("develop.autoFix")
+    static func updateProcess(_ photos: [UInt64]) -> Call { Call("develop.updateProcess", ["ids": JSON(photos)]) }
 
     static func hdr(_ on: Bool) -> Call { Call("develop.hdr", ["enabled": JSON(on)]) }
     static func infrared(_ on: Bool) -> Call { Call("develop.infrared", ["enabled": JSON(on)]) }
@@ -39,6 +40,8 @@ nonisolated extension Call {
     static let swapRedAndBlue = Call("develop.mixerSwapRB")
 
     static func negative(_ parameters: [String: JSON]) -> Call { Call("develop.negative", parameters) }
+    /// Measure the selected frames together, so that a roll of film gets one look.
+    static let measureRoll = Call("develop.negativeRoll")
     /// `base` or `gray`.
     static func pickFilm(_ target: String, _ p: Position) -> Call { Call("develop.negativePick", at(p, ["target": JSON(target)])) }
 
@@ -54,10 +57,15 @@ nonisolated extension Call {
         more.merging(["x": JSON(p.x), "y": JSON(p.y)]) { $1 }
     }
 
+    /// `{ids}` of the new virtual copy.
+    static func proofCopy(_ photo: UInt64, name: String) -> Call { Call("photo.virtualCopy", ["ids": JSON([photo]), "name": JSON(name)]) }
+
     // MARK: Versions, history, compare
 
     static let photoHistory = Call("history.list")
     static func goTo(step: Int) -> Call { Call("history.restore", ["index": JSON(step)]) }
+    static let stepBack = Call("history.previous")
+    static let stepForward = Call("history.next")
     static let clearHistory = Call("history.clear")
     static func createVersion(_ name: String) -> Call { Call("version.create", ["name": JSON(name)]) }
     static func restoreVersion(_ index: Int) -> Call { Call("version.restore", ["index": JSON(index)]) }
@@ -66,7 +74,10 @@ nonisolated extension Call {
     static func deleteVersion(_ index: Int) -> Call { Call("version.delete", ["index": JSON(index)]) }
 
     /// What Before shows, until the app closes.
-    static let beforeIsImport = Call("beforeAfter.setBefore", ["source": "import"])
-    static let beforeIsNow = Call("beforeAfter.setBefore", ["source": "current"])
+    static let beforeIsImport = Call("beforeAfter.resetBefore")
+    static let beforeIsNow = Call("beforeAfter.copyAfterToBefore")
+    /// The photo gets the settings Before shows.
+    static let applyBefore = Call("beforeAfter.copyBeforeToAfter")
+    static let swapBeforeAndAfter = Call("beforeAfter.swap")
     static func beforeIsVersion(_ name: String) -> Call { Call("beforeAfter.setBefore", ["source": "version", "name": JSON(name)]) }
 }

@@ -23,6 +23,7 @@ mod look;
 mod merge;
 mod output;
 mod people;
+mod proof;
 mod segment;
 mod server;
 mod storage;
@@ -40,9 +41,10 @@ pub use facets::FacetValue;
 pub use import::{Candidate, CandidateState, ImportFailure, ImportReview, ImportSummary};
 pub use info::{InfoField, InfoKeyword, KeywordMarks, PhotoInfo, Place, TrackLine};
 pub use library::{CatalogSummary, set_library_aside};
-pub use look::Look;
+pub use look::{Look, PresetGroups};
 pub use output::{Slide, SlideMotion, name_example, slide_motion};
 pub use people::{FaceBox, Person};
+pub use proof::{ProofProfile, SoftProof};
 pub use segment::{Coverage, FoundKind};
 pub use server::{PhotoServer, ServerAlbum, ServerError, ServerPage, ServerPhoto};
 pub use storage::DrivePhoto;
@@ -327,5 +329,7 @@ impl Core {
 mod tests;
 #[cfg(test)]
 mod tests_data;
+#[cfg(test)]
+mod tests_edit;
 #[cfg(test)]
 mod tests_inout;

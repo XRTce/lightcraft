@@ -20,6 +20,7 @@ struct ColorSection: View {
                     if develop.whiteBalance == "custom" { Text("Custom").tag("custom") }
                 }
                 .labelsHidden()
+                .fixedSize()
                 .accessibilityIdentifier("white-balance")
                 AimButton(editor: editor, aim: .whiteBalance, title: "Pick a Neutral Spot", symbol: "eyedropper")
                     .keyboardShortcut("w", modifiers: [])
@@ -151,7 +152,7 @@ struct PointColorView: View {
                 showsRange = false
                 library.run(.deletePointColor(index))
             }
-            .labelStyle(.iconOnly).frame(width: Design.row, height: Design.row)
+            .labelStyle(.iconOnly).buttonStyle(PanelIconStyle())
         }
     }
 
