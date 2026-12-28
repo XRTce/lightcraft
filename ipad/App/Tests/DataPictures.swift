@@ -41,6 +41,13 @@ struct DataPictures {
         let id = try #require(try await engine.importPhotos(["paths": JSON([file.path(percentEncoded: false)]), "mode": "add"]).imported.first)
         let recipe = try await engine.ask(.filmRecipe(of: id), as: FilmRecipe.self)
         #expect(recipe.present && recipe.text?.contains("Classic Chrome") == true && recipe.lines?.isEmpty == false)
+        // (it is empty until the engine has answered, and must ask although it is)
+        let section = UIHostingController(rootView: RecipeSection(photo: id).environment(library))
+        let window = UIWindow(windowScene: try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first))
+        window.rootViewController = section
+        window.isHidden = false
+        defer { window.isHidden = true }
+        try await TestMedia.wait { section.sizeThatFits(in: CGSize(width: 340, height: 5000)).height > 100 }
         await library.run(.select([id])).value
         try await keep(InfoPanel().background(Design.panel).environment(\.colorScheme, .dark), library, "info-recipe", CGSize(width: 340, height: 1700))
     }

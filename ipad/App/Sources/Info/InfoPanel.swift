@@ -314,13 +314,14 @@ nonisolated struct FilmRecipe: Decodable, Equatable, Sendable {
 }
 
 /// The film simulation and what else was set in a Fujifilm camera. Nothing for other photos.
-private struct RecipeSection: View {
+struct RecipeSection: View {
     let photo: UInt64
     @Environment(LibraryModel.self) private var library
     @State private var recipe: FilmRecipe?
 
     var body: some View {
-        Group {
+        // (a stack, not a group: an empty group has nothing the task below could run on)
+        VStack(spacing: 0) {
             if let recipe, let lines = recipe.lines {
                 PanelSection(String(localized: "Fujifilm Recipe"), id: "info.recipe", isOpen: true) {
                     ForEach(lines, id: \.tag) { line in
