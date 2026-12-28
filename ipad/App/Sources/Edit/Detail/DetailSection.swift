@@ -132,7 +132,7 @@ private struct DenoiseView: View {
 
     private var cancel: some View {
         Button("Cancel", systemImage: "xmark.circle.fill") { library.run(.denoise(develop.photo, on: false)); library.run(.cancelDenoise(develop.photo)) }
-            .labelStyle(.iconOnly).foregroundStyle(.secondary).frame(width: Design.row, height: Design.row)
+            .labelStyle(.iconOnly).buttonStyle(PanelIconStyle())
     }
 
     private func note(_ text: LocalizedStringKey) -> some View { Text(text).font(.footnote).foregroundStyle(.secondary) }

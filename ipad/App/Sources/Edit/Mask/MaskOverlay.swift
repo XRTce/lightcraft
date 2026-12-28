@@ -14,15 +14,18 @@ struct MaskOverlay: View {
             Group {
                 if tool.hand != .brush { marks }
                 if let area = tool.area { AreaMark(from: editor.onScreen(area.from), to: editor.onScreen(area.to)) }
-                if tool.hand == .brush, tool.palette == nil, let tip = tool.painter.tip ?? editor.hover {
+                if tool.hand == .brush, tool.palette == nil, !tool.preview.isShown, let tip = tool.painter.tip ?? editor.hover {
                     BrushRing(
                         at: tip, radius: (tool.painter.isPainting ? tool.painter.size : tool.brush.size) * editor.longEdgeOnScreen,
                         feather: tool.brush.feather, erases: tool.erases)
                 }
+                BrushPreviewMark(
+                    preview: tool.preview, editor: editor, brush: tool.brush, painter: tool.painter, palette: tool.palette, display: tool.display,
+                    erases: tool.erases)
             }
             .allowsHitTesting(false)
             if let palette = tool.palette {
-                PencilPalette(at: palette, brush: $tool.brush, erases: $tool.erases, close: { tool.palette = nil }) { maskMenu }
+                PencilPalette(at: palette, brush: $tool.brush, erases: $tool.erases, preview: tool.preview, close: { tool.palette = nil }) { maskMenu }
             }
         }
         .animation(.snappy(duration: 0.15), value: tool.palette)
@@ -32,6 +35,7 @@ struct MaskOverlay: View {
             editor.grabs = { [weak tool] in tool?.grabs($0) ?? false }
             editor.onTouch = { [weak tool] in tool?.touch($0) }
             editor.pencil.onAction = { [weak tool] in tool?.act($0, at: $1) }
+            editor.pencil.onLatePressure = { [weak tool] in tool?.painter.correct($0, $1) }
             editor.overlay = tool.overlay
         }
         .onChange(of: tool.overlay) { editor.overlay = tool.overlay }

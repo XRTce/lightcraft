@@ -123,6 +123,7 @@ struct GridOverlay: View {
 struct ViewMenu: View {
     let editor: EditorModel
     @AppStorage("edit.grid") private var grid = GuideGrid.none
+    @AppStorage("edit.showsFocus") private var showsFocus = false
 
     var body: some View {
         @Bindable var editor = editor
@@ -135,8 +136,14 @@ struct ViewMenu: View {
             Menu("Before Shows", systemImage: "clock.arrow.circlepath") {
                 Button("The Photo as Imported") { setBefore(.beforeIsImport) }
                 Button("The Photo as It Is Now") { setBefore(.beforeIsNow) }
+                Section {
+                    Button("Go Back to Before", systemImage: "arrow.left") { setBefore(.applyBefore) }
+                    Button("Swap Before and After", systemImage: "arrow.left.arrow.right") { setBefore(.swapBeforeAndAfter) }
+                }
             }
             Toggle("Show Clipping", systemImage: "exclamationmark.triangle", isOn: Binding { editor.adjust.showsClipping } set: { editor.showClipping($0) })
+            Toggle("Show Focus Point", systemImage: "viewfinder", isOn: $showsFocus)
+            Toggle("Soft Proof", systemImage: "printer", isOn: $editor.isProofing)
             Picker("Grid", systemImage: "grid", selection: $grid) {
                 ForEach(GuideGrid.allCases) { Text($0.title).tag($0) }
             }

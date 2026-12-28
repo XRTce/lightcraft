@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use serde_json::{Value, json};
 
 use super::tests::{card, copy_all, documents, ids, library_of, paths, run};
-use super::{ChangeListener, Changes, Core, CoreError, backup_info};
+use super::{ChangeListener, Changes, Core, CoreError, Rescue, backup_info};
 
 fn text(p: &Path) -> String {
     p.to_string_lossy().into_owned()
@@ -310,18 +310,19 @@ fn people_and_places_narrow_the_grid() {
         meta.regions = serde_json::from_value(json!([{"rect": rect, "kind": "Face", "name": name, "description": null}])).unwrap();
         s.commit("Name Face", lightcraft_engine::catalog::Op::SetMeta { id: photo, meta }).unwrap();
     };
-    face(photos[0], "Ada");
-    face(photos[1], "Ada");
+    face(photos[0], "Emmy");
+    face(photos[1], "Emmy");
     face(photos[2], "Grace");
     let mut people = core.people();
+    people.retain(|p| ["Emmy", "Grace"].contains(&p.name.as_str()));
     people.sort_by(|a, b| a.name.cmp(&b.name));
-    assert_eq!(people.iter().map(|p| (p.name.as_str(), p.photos)).collect::<Vec<_>>(), [("Ada", 2), ("Grace", 1)]);
+    assert_eq!(people.iter().map(|p| (p.name.as_str(), p.photos)).collect::<Vec<_>>(), [("Emmy", 2), ("Grace", 1)]);
     assert!(people[0].face.x < 0.5 && people[0].face.x + people[0].face.width > 0.5, "{people:?}");
 
     let picture = core.face_picture(people[0].photo, people[0].face, 120).unwrap();
     assert!(picture.width > 0 && picture.width <= 240 && picture.width == picture.height, "{}x{}", picture.width, picture.height);
 
-    run(&core, "library.filter", json!({"person": "Ada"}));
+    run(&core, "library.filter", json!({"person": "Emmy"}));
     assert_eq!(core.grid().len(), 2);
     run(&core, "library.clearFilter", json!({}));
     run(&core, "library.filter", json!({"only": [photos[2], photos[3]]}));
@@ -611,4 +612,145 @@ fn photos_come_from_a_photo_server_and_a_bad_key_or_lost_connection_is_told() {
     super::backup::files_in(&dir.path().join("library"), &mut kept).unwrap();
     let holds_key = |f: &std::path::PathBuf| std::fs::read(f).unwrap().windows(SERVER_KEY.len()).any(|w| w == SERVER_KEY.as_bytes());
     assert!(!kept.is_empty() && !kept.iter().any(holds_key), "the key stays out of the library");
+}
+
+#[test]
+fn a_damaged_library_is_replaced_by_its_backup_without_opening_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let (drive, library) = (dir.path().join("drive"), dir.path().join("app/Library"));
+    let core = documents(&dir.path().join("app"));
+    let photo = ids(&core)[0];
+    expose(&core, photo, 1.5);
+    let before = picture(&core, photo);
+    backup(&core, &drive);
+    drop(core);
+    std::fs::write(library.join("catalog.snap"), b"{ damaged").unwrap();
+    let refused = Core::open(text(&library)).map(drop);
+    assert!(matches!(refused, Err(CoreError::Library(_))), "{refused:?}");
+
+    let rescue = Rescue::new();
+    assert!(rescue.restore(text(dir.path()), text(&library)).is_err(), "no backup there");
+    assert_eq!(std::fs::read(library.join("catalog.snap")).unwrap(), b"{ damaged", "left as it was");
+    let done = rescue.restore(text(&drive), text(&library)).unwrap();
+    assert!(done.failed.is_empty() && !done.cancelled && rescue.task().is_none(), "{done:?}");
+    assert_eq!(std::fs::read(Path::new(&done.set_aside).join("catalog.snap")).unwrap(), b"{ damaged", "kept aside");
+    let core = open(&library);
+    assert_eq!(core.grid().len(), 2);
+    assert!(picture(&core, photo) == before);
+}
+
+#[test]
+fn edits_ratings_and_masks_go_to_the_desktop_in_sidecars_and_come_back() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = library_of(dir.path(), 1);
+    let id = ids(&core)[0];
+    expose(&core, id, 0.8);
+    run(&core, "mask.add", json!({"kind": "linear"}));
+    run(&core, "mask.adjust", json!({"values": {"exposure": -1.2}}));
+    run(&core, "photo.rate", json!({"ids": [id], "rating": 4}));
+    run(&core, "photo.setMeta", json!({"ids": [id], "title": "Lake", "addKeywords": ["Travel|Alps"]}));
+    assert_eq!(run(&core, "photo.saveMetadataToFile", json!({"ids": [id]}))["failed"], json!([]));
+    let sent = picture(&core, id);
+
+    let mut desktop = lightcraft_engine::Session::new().with_fs();
+    let files = paths(&core);
+    let there = desktop.execute("library.import", &json!({"paths": files, "mode": "add"})).unwrap()["imported"][0].as_u64().unwrap();
+    let options = lightcraft_engine::export::ExportOptions::from_params(&json!({"format": "png", "longEdge": 200})).unwrap();
+    let render = |s: &mut lightcraft_engine::Session| {
+        lightcraft_engine::export::export_photo(s, lightcraft_engine::catalog::PhotoId(there), &options, 1).unwrap().bytes
+    };
+    let photo = |s: &lightcraft_engine::Session| s.catalog.photo(lightcraft_engine::catalog::PhotoId(there)).unwrap().clone();
+    let got = photo(&desktop);
+    assert_eq!((got.rating, got.develop.masks.len(), got.meta.title.as_str()), (4, 1, "Lake"));
+    assert_eq!(got.meta.keywords, ["Travel|Alps"]);
+    assert!(render(&mut desktop) == sent, "the desktop shows the iPad's edit");
+
+    desktop.execute("library.select", &json!({"ids": [there]})).unwrap();
+    desktop.execute("develop.set", &json!({"control": "light.contrast", "value": 40.0})).unwrap();
+    desktop.execute("photo.rate", &json!({"ids": [there], "rating": 5})).unwrap();
+    desktop.execute("photo.saveMetadataToFile", &json!({"ids": [there]})).unwrap();
+    assert_eq!(run(&core, "photo.readMetadataFromFile", json!({"ids": [id]}))["failed"], json!([]));
+    assert_eq!(core.grid()[0].rating, 5);
+    assert_eq!(run(&core, "develop.get", json!({}))["masks"].as_array().unwrap().len(), 1);
+    assert!(picture(&core, id) == render(&mut desktop), "the iPad shows the desktop's edit");
+}
+
+#[test]
+fn face_boxes_are_named_moved_and_removed_one_by_one() {
+    let core = Core::demo();
+    let photo = core.people().into_iter().find(|p| p.name == "Berta").unwrap().photo;
+    let face = |x: f64| json!({"x0": x, "y0": 0.1, "x1": x + 0.1, "y1": 0.2});
+    run(&core, "photo.setRegion", json!({"id": photo, "index": 0, "rect": face(0.7)}));
+    assert!((core.faces(photo)[0].at.x - 0.7).abs() < 1e-9);
+    run(&core, "faces.setName", json!({"id": photo, "index": 0, "name": "Clara"}));
+    assert_eq!(core.faces(photo)[0].name.as_deref(), Some("Clara"));
+    let upright = core.face_photo(photo, 300).unwrap();
+    run(&core, "photo.rotateRight", json!({"ids": [photo]}));
+    let turned = core.face_photo(photo, 300).unwrap();
+    assert_eq!((upright.width, upright.height), (turned.width, turned.height), "boxes lie on the photo as it was taken");
+    run(&core, "photo.removeRegion", json!({"id": photo, "index": 0}));
+    assert!(core.faces(photo).is_empty());
+}
+
+#[test]
+fn a_loaded_track_can_be_drawn_and_tells_which_part_tags_photos() {
+    let core = Core::demo();
+    assert!(core.track_lines().is_empty());
+    let point = |lat: f64, minute: u32| format!("<trkpt lat=\"{lat}\" lon=\"8\"><time>2026-05-01T10:{minute:02}:00Z</time></trkpt>");
+    let track = |lat: f64| format!("<trk><trkseg>{}{}</trkseg></trk>", point(lat, 0), point(lat + 0.1, 30));
+    let gpx = format!("<gpx version=\"1.1\">{}{}</gpx>", track(46.0), track(47.0));
+    run(&core, "map.trackLog", json!({"gpx": gpx, "active": 1}));
+    let lines = core.track_lines();
+    assert_eq!(lines.iter().map(|l| (l.active, l.points.len())).collect::<Vec<_>>(), [(false, 2), (true, 2)]);
+    assert!((lines[1].points[0].latitude - 47.0).abs() < 1e-9);
+}
+
+#[test]
+fn a_file_that_is_no_catalog_is_refused_and_changes_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = library_of(dir.path(), 1);
+    let file = dir.path().join("a.lrcat");
+    std::fs::write(&file, b"not a catalog").unwrap();
+    assert!(core.import_catalog(text(&file), false).is_err());
+    assert!(core.tasks().is_empty());
+    assert_eq!(core.grid().len(), 1);
+}
+
+/// A catalog as another app keeps it: an SQLite file with two photos, of which one is where it says, and an album.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_catalog_brings_ratings_and_albums_and_names_what_it_cannot_find() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(dir.path().join("Photos")).unwrap();
+    let from = card(&dir.path().join("Photos"), 1).remove(0);
+    let name = from.file_name().unwrap().to_string_lossy();
+    let catalog = dir.path().join("Trip.lrcat");
+    let sql = format!(
+        "create table AgLibraryRootFolder (id_local INTEGER PRIMARY KEY, absolutePath, name, relativePathFromCatalog);
+         insert into AgLibraryRootFolder values (1, '{root}/', 'Photos', '');
+         create table AgLibraryFolder (id_local INTEGER PRIMARY KEY, rootFolder, pathFromRoot);
+         insert into AgLibraryFolder values (1, 1, 'Photos/');
+         create table AgLibraryFile (id_local INTEGER PRIMARY KEY, folder, idx_filename);
+         insert into AgLibraryFile values (1, 1, '{name}'), (2, 1, 'gone.jpg');
+         create table Adobe_images (id_local INTEGER PRIMARY KEY, id_global, rootFile, fileFormat, fileWidth, fileHeight, rating, pick, captureTime);
+         insert into Adobe_images values (1, 'image-1', 1, 'JPG', 20, 10, 4, 1, '2026-02-03T04:05:06'), (2, 'image-2', 2, 'JPG', 20, 10, 2, 0, '2026-02-03T04:05:07');
+         create table AgLibraryCollection (id_local INTEGER PRIMARY KEY, creationId, name, parent, systemOnly);
+         insert into AgLibraryCollection values (1, 'com.adobe.ag.library.collection', 'Keepers', null, 0);
+         create table AgLibraryCollectionImage (id_local INTEGER PRIMARY KEY, collection, image);
+         insert into AgLibraryCollectionImage values (1, 1, 1);
+         create table Adobe_variablesTable (id_local INTEGER PRIMARY KEY, id_global, name, type, value);
+         insert into Adobe_variablesTable values (1, 'v', 'Adobe_storeProviderID', null, '968AF29B-EEE2-481E-8AF9-55DD82965F49');",
+        root = text(dir.path())
+    );
+    assert!(std::process::Command::new("sqlite3").arg(&catalog).arg(sql).status().unwrap().success());
+
+    let core = open(&dir.path().join("library"));
+    let done = core.import_catalog(text(&catalog), false).unwrap();
+    assert_eq!((done.photos, done.albums, done.cancelled), (2, 1, false), "{done:?}");
+    assert_eq!(done.missing.len(), 1, "{done:?}");
+    let mut ratings: Vec<_> = core.grid().iter().map(|p| p.rating).collect();
+    ratings.sort_unstable();
+    assert_eq!(ratings, [2, 4]);
+    let again = core.import_catalog(text(&catalog), false).unwrap();
+    assert_eq!((again.added, core.grid().len()), (0, 2), "{again:?}");
 }

@@ -151,11 +151,14 @@ struct DeliveryTests {
 
     @Test func aRefusedCameraSaysWhereToAllowIt() async throws {
         final class Refused: CameraFinder {
-            func start(_ found: @escaping (any Camera) -> Void, _ lost: @escaping (any Camera) -> Void) async -> Bool { false }
-            func stop() {}
+            let access = CameraAccess.denied
+            func ask() async {}
+            func start(_ found: @escaping (any Camera) -> Void, _ lost: @escaping (any Camera) -> Void) {}
         }
         let library = LibraryModel(folder: nil)
-        let view = CameraView(finder: Refused()).environment(library).environment(ImportModel(library: library))
+        let importer = ImportModel(library: library, cameras: ConnectedCameras(finder: Refused()))
+        importer.cameras.look()
+        let view = ImportSourcesView { _ in }.environment(importer)
         Attachment.record(try await TestMedia.shot(view), named: "camera-denied")
         #expect(UIApplication.shared.canOpenURL(try #require(URL(string: UIApplication.openSettingsURLString))))
     }

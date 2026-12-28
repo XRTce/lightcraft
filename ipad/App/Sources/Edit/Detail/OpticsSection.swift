@@ -135,7 +135,7 @@ private struct DefringeView: View {
                 .disabled(!isOn && status?.hasModel != true)
             if let status, !status.hasModel {
                 Text("AI Defringe needs a model file (ONNX), which this app does not come with.").font(.footnote).foregroundStyle(.secondary)
-                InstallModelButton(inspect: Call.inspectDefringeModel, install: Call.installDefringeModel) { await load() }.frame(minHeight: Design.row)
+                InstallModelButton(inspect: Call.inspectDefringeModel, install: Call.installDefringeModel) { await load() }.font(.subheadline).frame(minHeight: Design.row)
             }
             ForEach(develop.controls(.optics, .defringe).filter { isOn || $0.id != "optics.aiDefringe" }, id: \.id) {
                 ControlSlider(editor: editor, control: $0, title: $0.id == "optics.aiDefringe" ? String(localized: "AI Defringe Amount") : nil)

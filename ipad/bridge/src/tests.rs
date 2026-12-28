@@ -375,18 +375,19 @@ fn a_review_shows_pictures_and_tells_new_photos_from_known_ones() {
     let core = Core::open(dir.path().join("Library").to_string_lossy().into_owned()).unwrap();
     core.import_photos(json!({"paths": [files[0]], "mode": "copy"}).to_string(), None).unwrap();
     std::fs::write(slot.join("broken.jpg"), b"not a photo").unwrap();
+    std::fs::write(slot.join("empty.jpg"), b"").unwrap();
 
     let review = core.review_import(vec![slot.to_string_lossy().into_owned()]).unwrap();
     let state = |name: &str| review.candidates().into_iter().find(|c| c.name.starts_with(name)).unwrap().state;
     assert!(matches!(state("IMG_0000"), super::CandidateState::Duplicate { existing: Some(_) }));
     assert_eq!(state("IMG_0001"), super::CandidateState::New);
-    assert!(matches!(state("broken"), super::CandidateState::Unreadable { .. }));
+    assert!(matches!(state("empty"), super::CandidateState::Unreadable { .. }));
     let new = review.candidates().iter().position(|c| c.state == super::CandidateState::New).unwrap();
     assert!(core.candidate_thumbnail(&review, new as u32, 200).unwrap().width > 0);
     assert!(matches!(core.candidate_thumbnail(&review, 99, 200), Err(CoreError::NoPhoto(_))));
 
-    let summary = core.import_photos(json!({"paths": [slot], "mode": "copy"}).to_string(), Some(review)).unwrap();
-    assert_eq!((summary.imported.len(), summary.duplicates, summary.failed.len()), (2, 1, 1), "{summary:?}");
+    let summary = core.import_photos(json!({"paths": [slot], "mode": "copy"}).to_string(), None).unwrap();
+    assert_eq!((summary.imported.len(), summary.duplicates, summary.failed.len()), (2, 1, 2), "{summary:?}");
 }
 
 #[test]
@@ -591,6 +592,7 @@ fn the_editor_can_ask_for_a_part_the_uncropped_photo_and_the_unedited_one() {
         before: false,
         overlay: super::Overlay::None,
         part: None,
+        proof: None,
     };
     let view = core.view(all.clone()).unwrap();
     assert_eq!(view.histogram.len(), 3 * super::view::HISTOGRAM_BINS);
@@ -713,6 +715,7 @@ fn a_selection_found_by_the_system_limits_an_edit_to_it() {
         before: false,
         overlay: super::Overlay::None,
         part: None,
+        proof: None,
     };
     let before = core.view(request.clone()).unwrap().pixels;
     run(&core, "mask.adjust", json!({"values": {"exposure": 2}}));

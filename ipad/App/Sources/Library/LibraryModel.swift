@@ -37,7 +37,7 @@ final class LibraryModel {
     /// Slows background work down when the battery is low or the iPad is hot.
     var limitPace: (Pace) -> Pace = { $0 }
 
-    private let folder: URL?
+    let folder: URL?
 
     init(folder: URL? = Engine.libraryFolder) { self.folder = folder }
 
@@ -183,26 +183,42 @@ final class LibraryModel {
 
     /// A slider or handle is being dragged: renders are drafts, and all changes make one undo step.
     private(set) var isDragging = false
+    /// Between ``beginDrag()`` and ``endDrag()``; ``isDragging`` lasts until the engine has taken in the end.
+    private var isHeld = false
     /// Not yet sent. A slider that moves faster than the engine answers skips values instead of queueing them.
-    @ObservationIgnored private var waiting: [String: Double] = [:]
-    @ObservationIgnored private var sending: Task<Void, Never>?
+    /// Each drag has its own, so a value never slips into the drag before it.
+    private final class Values {
+        var waiting: [String: Double] = [:]
+        var sending: Task<Void, Never>?
+    }
+    @ObservationIgnored private var values = Values()
 
     /// The grid and the sidebar were not brought up to date during the drag.
     @ObservationIgnored private var libraryIsStale = false
 
     @discardableResult
     func beginDrag() -> Task<Void, Never> {
-        guard !isDragging else { return Task {} }
-        isDragging = true
+        guard !isHeld else { return Task {} }
+        (isHeld, isDragging) = (true, true)
         return run(.beginInteraction)
     }
 
     @discardableResult
     func endDrag() -> Task<Void, Never> {
-        guard isDragging else { return Task {} }
+        guard isHeld else { return Task {} }
+        isHeld = false
+        // (in line like any command, so a drag that follows at once begins after this one's end)
+        let previous = last, values = values, engine = engine
+        self.values = Values()
+        let end = Task {
+            await previous?.value
+            await values.sending?.value
+            await report { try await engine?.run(.endInteraction) }
+        }
+        last = end
         return Task {
-            await sending?.value
-            await run(.endInteraction).value
+            await end.value
+            guard !isHeld else { return }
             isDragging = false
             guard libraryIsStale, let engine else { return }
             libraryIsStale = false
@@ -212,13 +228,17 @@ final class LibraryModel {
 
     /// Move a develop slider.
     func set(_ control: String, to value: Double) {
-        waiting[control] = value
-        guard sending == nil else { return }
-        sending = Task {
-            while let (id, value) = waiting.popFirst() {
+        let values = values
+        values.waiting[control] = value
+        guard values.sending == nil else { return }
+        let begun = last
+        values.sending = Task {
+            // (not before the drag it belongs to has begun, or the first value is an undo step of its own)
+            await begun?.value
+            while let (id, value) = values.waiting.popFirst() {
                 await report { try await engine?.setControl(id, to: value) }
             }
-            sending = nil
+            values.sending = nil
         }
     }
 
@@ -285,7 +305,13 @@ final class LibraryModel {
 /// An error in words for the person.
 nonisolated func text(of error: any Error) -> String {
     switch error as? CoreError {
-    case .Library(let message), .LibraryInUse(let message), .Command(let message), .Render(let message), .NoPhoto(let message): message
+    case .Library(let message), .LibraryInUse(let message), .Command(let message), .Render(let message), .NoPhoto(let message): readable(message)
     case nil: error.localizedDescription
     }
+}
+
+/// The engine's reason without the command it names first: `invalid parameters for `keyword.create`: invalid: …`.
+nonisolated func readable(_ message: String) -> String {
+    let reason = message.replacing(/^(invalid parameters for `[^`]*`: |command `[^`]*` is not available right now: )?(invalid: )?/, with: "", maxReplacements: 1)
+    return reason.isEmpty ? message : reason.prefix(1).uppercased() + reason.dropFirst()
 }

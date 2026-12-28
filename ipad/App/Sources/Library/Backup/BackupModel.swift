@@ -28,7 +28,10 @@ final class BackupModel {
         destination = UserDefaults.standard.data(forKey: Self.key).flatMap { try? JSONDecoder().decode(Destination.self, from: $0) }
     }
 
-    var task: BackgroundTask? { library.tasks.first { $0.kind == "backup" || $0.kind == "restore" } }
+    var task: BackgroundTask? { rescueTask ?? library.tasks.first { $0.kind == "backup" || $0.kind == "restore" } }
+    /// Restores while the library does not open: then no engine runs that could.
+    private var rescue: Rescue?
+    private var rescueTask: BackgroundTask?
 
     func backUpAgain() async {
         guard let destination else { return }
@@ -41,7 +44,8 @@ final class BackupModel {
     }
 
     func backUp(to folder: URL) async {
-        await run(folder) { engine in
+        guard let engine = library.engine else { return }
+        await run(folder) {
             let done = try await engine.backUp(to: folder)
             if done.cancelled { return String(localized: "The backup was stopped. The next one goes on from there.") }
             // (the bookmark is made while the folder is open)
@@ -52,7 +56,7 @@ final class BackupModel {
 
     /// Read what a folder holds, to ask before the library is replaced.
     func look(in folder: URL) async {
-        await run(folder) { _ in
+        await run(folder) {
             let path = folder.path(percentEncoded: false)
             let info = try await Task.detached { try backupInfo(folder: path) }.value
             guard let info else { return String(localized: "There is no LightCraft backup in “\(folder.lastPathComponent)”.") }
@@ -62,19 +66,37 @@ final class BackupModel {
     }
 
     func restore(_ found: Found) async {
-        await run(found.folder) { engine in try await engine.restoreBackup(from: found.folder).message }
+        if let engine = library.engine { return await run(found.folder) { try await engine.restoreBackup(from: found.folder).message } }
+        guard let library = library.folder else { return }
+        await run(found.folder) {
+            let rescue = Rescue()
+            self.rescue = rescue
+            let watch = Task {
+                while !Task.isCancelled {
+                    rescueTask = rescue.task()
+                    try? await Task.sleep(for: .milliseconds(250))
+                }
+            }
+            defer {
+                watch.cancel()
+                (self.rescue, rescueTask) = (nil, nil)
+            }
+            let (from, to) = (found.folder.path(percentEncoded: false), library.path(percentEncoded: false))
+            return try await Task.detached { try rescue.restore(folder: from, dir: to) }.value.message
+        }
     }
 
     func stop() {
+        rescue?.cancel()
         guard let task, let engine = library.engine else { return }
         Task { await library.report { try await engine.cancelTask(task.id) } }
     }
 
-    private func run(_ folder: URL, _ work: (Engine) async throws -> String?) async {
-        guard !isRunning, let engine = library.engine else { return }
+    private func run(_ folder: URL, _ work: () async throws -> String?) async {
+        guard !isRunning else { return }
         isRunning = true
         let opened = folder.startAccessingSecurityScopedResource()
-        await library.report { outcome = try await work(engine) }
+        await library.report { outcome = try await work() }
         if opened { folder.stopAccessingSecurityScopedResource() }
         isRunning = false
     }
@@ -87,19 +109,19 @@ final class BackupModel {
 
 nonisolated extension BackupSummary {
     var message: String {
-        var lines = [String(localized: "\(Int(photos)) photos are backed up. \(Int(copied)) files were new.")]
+        var lines = [counted("Backed up: ^[\(Int(photos)) photo](inflect: true). New files: \(Int(copied)).")]
         if withoutOriginal > 0 {
-            lines.append(String(localized: "The originals of \(Int(withoutOriginal)) photos are on other drives or missing. The backup has only their edits."))
+            lines.append(counted("On other drives or missing: the originals of ^[\(Int(withoutOriginal)) photo](inflect: true). The backup has only their edits."))
         }
-        return (lines + problems(failed, String(localized: "\(failed.count) files could not be read:"))).joined(separator: "\n")
+        return (lines + problems(failed, String(localized: "Could not be read (\(failed.count)):"))).joined(separator: "\n")
     }
 }
 
 nonisolated extension RestoreSummary {
     var message: String {
         if cancelled { return String(localized: "Nothing was restored. Your library is as it was.") }
-        var lines = [String(localized: "\(Int(photos)) photos were restored.")]
-        lines += problems(failed, String(localized: "\(failed.count) originals could not be restored:"))
+        var lines = [counted("Restored: ^[\(Int(photos)) photo](inflect: true).")]
+        lines += problems(failed, String(localized: "Originals that could not be restored (\(failed.count)):"))
         let name = URL(filePath: setAside).lastPathComponent
         lines.append(String(localized: "The library you had before is in the Files app as “\(name)”. Delete it there when you no longer need it."))
         return lines.joined(separator: "\n")

@@ -15,39 +15,74 @@ nonisolated struct LookItem: Decodable, Equatable, Identifiable, Sendable {
     var note: String?
 
     var isOwnPreset: Bool { builtin == false }
+    /// An imported profile that can change its group and name; camera profiles stay where they are.
+    var isMovable: Bool { imported == true && !id.hasPrefix("dcp:") }
 }
 
 nonisolated struct LookGroup: Equatable, Identifiable, Sendable {
     let name: String
     let looks: [LookItem]
-    var id: String { name }
+    /// Starred, so it is listed before the others.
+    var isFavorite = false
+    /// Not a real group: the favourites of all of them.
+    var isFavorites = false
+    var id: String { isFavorites ? "favorites" : "group.\(name)" }
 
-    /// In the engine's order; favourites are repeated in a group of their own at the top.
-    static func groups(of looks: [LookItem], favorites: String, matching search: String = "") -> [LookGroup] {
+    /// In the engine's order, starred groups first; favourites are repeated in a group of their own at the top. `empty`: groups
+    /// that are there without looks.
+    static func groups(
+        of looks: [LookItem], favorites: String, matching search: String = "", starred: Set<String> = [], empty: [String] = []
+    ) -> [LookGroup] {
         let shown = search.isEmpty ? looks : looks.filter { $0.name.localizedStandardContains(search) || $0.group.localizedStandardContains(search) }
         var names: [String] = []
         for look in shown where !names.contains(look.group) { names.append(look.group) }
-        let starred = shown.filter(\.favorite)
-        return (starred.isEmpty ? [] : [LookGroup(name: favorites, looks: starred)]) + names.map { name in LookGroup(name: name, looks: shown.filter { $0.group == name }) }
+        if search.isEmpty { names += empty.filter { !names.contains($0) } }
+        names = names.filter(starred.contains) + names.filter { !starred.contains($0) }
+        let favorite = shown.filter(\.favorite)
+        return (favorite.isEmpty ? [] : [LookGroup(name: favorites, looks: favorite, isFavorites: true)])
+            + names.map { name in LookGroup(name: name, looks: shown.filter { $0.group == name }, isFavorite: starred.contains(name)) }
     }
 }
 
 /// `preset.import` and `profile.import`.
 nonisolated struct LookImport: Decodable, Sendable {
     let imported: [JSON]
-    var skipped: [JSON]?
+    /// Presets: how many are there already. Profiles: `[[file, why]]`.
+    var skipped: JSON?
     var failed: [[JSON]]?
     /// Local adjustments, which became mask effects.
     var effects: [JSON]?
     /// Profiles found among presets.
     var lookProfiles: [JSON]?
+    /// `[[file, why]]`
+    var lookProfilesSkipped: [[JSON]]?
+    /// The mask effects are there, but could not be written to disk.
+    var notSaved: String?
+
+    /// Settings of the presets that LightCraft has nothing like, by the names their files use.
+    var leftOut: [String] { Set(imported.flatMap { $0["unmapped"].array.compactMap(\.string) }).sorted() }
+
+    /// (only their import looks for profiles)
+    var isOfPresets: Bool { lookProfiles != nil }
+
+    /// What was chosen for Presets or Profiles, sorted by what it is: files of either kind end in `.xmp`, and the engine tells
+    /// them apart only among presets.
+    static func calls(for paths: [String], asProfiles: Bool) -> [Call] {
+        guard asProfiles else { return [.importPresets(paths)] }
+        let isPreset = { (path: String) in ["xmp", "lrtemplate", "lcpreset"].contains(URL(filePath: path).pathExtension.lowercased()) }
+        let presets = paths.filter(isPreset), others = paths.filter { !isPreset($0) }
+        return (presets.isEmpty ? [] : [.importPresets(presets)]) + (others.isEmpty ? [] : [.importProfiles(others)])
+    }
 
     /// What to tell the person: how many arrived, and every file that did not.
     var report: String {
         var lines = [String(localized: "\(imported.count) imported.")]
-        if let n = lookProfiles?.count, n > 0 { lines.append(String(localized: "\(n) of the files were profiles; they are under Profiles.")) }
+        if let n = lookProfiles?.count, n > 0 { lines.append(String(localized: "Profiles, listed under Profiles: \(n).")) }
         if let n = effects?.count, n > 0 { lines.append(String(localized: "\(n) became mask effects.")) }
-        let left = (failed ?? []) + (skipped ?? []).map { $0.array.isEmpty ? [$0] : $0.array }
+        if let n = skipped?.double, n > 0 { lines.append(String(localized: "\(Int(n)) were already there.")) }
+        let left = (failed ?? []) + (skipped?.array ?? []).map(\.array) + (lookProfilesSkipped ?? [])
+        if !leftOut.isEmpty { lines.append(String(localized: "Without a counterpart here and left out: \(leftOut.formatted()).")) }
+        if let notSaved { lines.append(notSaved) }
         if !left.isEmpty { lines.append(String(localized: "Not imported:") + "\n" + failures(left)) }
         return lines.joined(separator: "\n")
     }
@@ -68,6 +103,8 @@ nonisolated extension Call {
     static func movePreset(_ id: String, to group: String) -> Call { Call("preset.move", ["id": JSON(id), "group": JSON(group)]) }
     static func deletePreset(_ id: String) -> Call { Call("preset.delete", ["id": JSON(id)]) }
     static func favoritePreset(_ id: String, _ on: Bool) -> Call { Call("preset.favorite", ["id": JSON(id), "favorite": JSON(on)]) }
+    static func createPresetGroup(_ name: String) -> Call { Call("preset.createGroup", ["name": JSON(name)]) }
+    static func favoritePresetGroup(_ name: String, _ on: Bool) -> Call { Call("preset.favoriteGroup", ["name": JSON(name), "favorite": JSON(on)]) }
     static func renamePresetGroup(_ name: String, _ new: String) -> Call { Call("preset.renameGroup", ["name": JSON(name), "to": JSON(new)]) }
     static func deletePresetGroup(_ name: String, holding ids: [String]) -> Call { Call("preset.deleteGroup", ["name": JSON(name), "expect": JSON(ids)]) }
     static func importPresets(_ paths: [String]) -> Call { Call("preset.import", ["paths": JSON(paths)]) }
@@ -83,4 +120,8 @@ nonisolated extension Call {
     static func importProfiles(_ paths: [String]) -> Call { Call("profile.import", ["paths": JSON(paths)]) }
     static func renameProfile(_ id: String, _ name: String) -> Call { Call("profile.renameImported", ["id": JSON(id), "name": JSON(name)]) }
     static func deleteProfile(_ id: String) -> Call { Call("profile.deleteImported", ["id": JSON(id)]) }
+    /// A new name makes a new group.
+    static func moveProfile(_ id: String, to group: String) -> Call { Call("profile.moveImported", ["id": JSON(id), "group": JSON(group)]) }
+    static func renameProfileGroup(_ name: String, _ new: String) -> Call { Call("profile.renameGroup", ["group": JSON(name), "name": JSON(new)]) }
+    static func deleteProfileGroup(_ name: String) -> Call { Call("profile.deleteGroup", ["group": JSON(name)]) }
 }

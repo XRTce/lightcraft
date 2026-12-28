@@ -99,6 +99,10 @@ pub struct Develop {
     /// `off`, `auto`, `guided`, `level`, `vertical` or `full`.
     pub upright: String,
     pub constrain_crop: bool,
+    /// The photo was edited with an older version of the engine's processing, which `develop.updateProcess` replaces.
+    pub outdated_process: bool,
+    /// Edits also change the other selected photos (`develop.autoSync`).
+    pub auto_sync: bool,
 }
 
 /// What Undo and Redo would do, or `None` for nothing.
@@ -177,6 +181,8 @@ pub(crate) fn develop(s: &Session) -> Option<Develop> {
         preview_only: p.preview_only.clone(),
         upright: id_of(d.geometry.upright),
         constrain_crop: d.geometry.constrain_crop,
+        outdated_process: d.process.is_outdated(),
+        auto_sync: s.auto_sync,
     })
 }
 

@@ -188,8 +188,17 @@ mod tests {
         core.execute("library.select".into(), json!({"ids": [photo]}).to_string()).unwrap();
         core.execute("develop.set".into(), json!({"control": "light.exposure", "value": 1.0}).to_string()).unwrap();
         gpu::wait_warm_up(std::time::Duration::from_secs(60));
-        let request =
-            ViewRequest { photo, max_width: 500, max_height: 400, draft: false, cropped: true, before: false, overlay: Overlay::None, part: None };
+        let request = ViewRequest {
+            photo,
+            max_width: 500,
+            max_height: 400,
+            draft: false,
+            cropped: true,
+            before: false,
+            overlay: Overlay::None,
+            part: None,
+            proof: None,
+        };
         (core, request)
     }
 

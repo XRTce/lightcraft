@@ -171,16 +171,21 @@ nonisolated final class Engine: Sendable {
         try await on(imports) { [core] in try core.reviewImport(paths: paths) }
     }
 
+    /// Files a camera lists, as an import offers them.
+    func lookUp(_ files: [ListedFile]) async throws -> [Candidate] {
+        try await on(imports) { [core] in core.lookUp(files: files) }
+    }
+
     func candidateThumbnail(_ review: ImportReview, _ index: Int, longEdge: Int) async throws -> CGImage {
         try await whileWanted { [core] in try core.candidateThumbnail(review: review, index: UInt32(index), longEdge: UInt32(longEdge)).cgImage() }
     }
 
     /// Returns when the last file is done; photos join the grid as they arrive. Cancel it through its task.
-    /// `options` are `library.import`'s; videos may be among its `paths`.
-    func importPhotos(_ options: JSON, from review: ImportReview? = nil) async throws -> ImportSummary {
+    /// `options` are `library.import`'s; videos may be among its `paths`. `source` brings files that are not here yet.
+    func importPhotos(_ options: JSON, from source: (any ImportSupply)? = nil) async throws -> ImportSummary {
         let options = await VideoFrames.apart(options)
         let json = String(decoding: try JSONEncoder().encode(options), as: UTF8.self)
-        return try await on(imports) { [core] in try core.importPhotos(params: json, review: review) }
+        return try await on(imports) { [core] in try core.importPhotos(params: json, source: source) }
     }
 
     /// The editor's picture of a photo, in Display P3.
@@ -229,6 +234,21 @@ nonisolated final class Engine: Sendable {
     /// Where points of a photo's picture are on the photo, as its crop and geometry are now.
     func photoMap(_ photo: UInt64, cropped: Bool) async throws -> PhotoMap {
         try await on(commands) { [core] in try core.photoMap(photo: photo, cropped: cropped) }
+    }
+
+    /// Where the camera focused, on the cropped picture.
+    func focusArea(_ photo: UInt64) async throws -> Part? {
+        try await on(commands) { [core] in core.focusArea(photo: photo) }
+    }
+
+    /// Read a printer's ICC profile for ``ViewRequest/proof``.
+    func loadProofProfile(_ file: URL, relative: Bool, paper: Bool) async throws -> ProofProfile {
+        let path = file.path(percentEncoded: false)
+        return try await on(output) { [core] in try core.loadProofProfile(path: path, relative: relative, paper: paper) }
+    }
+
+    func presetGroups() async throws -> PresetGroups {
+        try await on(commands) { [core] in core.presetGroups() }
     }
 
     /// Returns when the last file is written. `options` are `app.export`'s (docs/control-protocol.md) without a target.
@@ -298,6 +318,28 @@ nonisolated final class Engine: Sendable {
                 done.resume(with: Result { try core.facePicture(photo: photo, face: face, edge: UInt32(edge)).cgImage() })
             }
         }
+    }
+
+    /// The faces and pets marked in a photo, and the picture their boxes lie on.
+    func faces(in photo: UInt64) async throws -> [FaceBox] {
+        try await on(commands) { [core] in core.faces(photo: photo) }
+    }
+
+    func facePhoto(_ photo: UInt64, longEdge: Int) async throws -> CGImage {
+        try await on(output) { [core] in try core.facePhoto(photo: photo, longEdge: UInt32(longEdge)).cgImage() }
+    }
+
+    func trackLines() async throws -> [TrackLine] {
+        try await on(commands) { [core] in core.trackLines() }
+    }
+
+    func keywordMarks() async throws -> KeywordMarks {
+        try await on(commands) { [core] in core.keywordMarks() }
+    }
+
+    /// Returns when the last photo of the other app's catalog is in the library. Cancel it through its task.
+    func importCatalog(_ file: URL, replacingEdits: Bool) async throws -> CatalogSummary {
+        try await on(imports) { [core] in try core.importCatalog(path: file.path(percentEncoded: false), replaceEdits: replacingEdits) }
     }
 
     /// Photos whose originals are on drives, or missing.

@@ -55,7 +55,7 @@ nonisolated enum VideoFrames {
     }
 
     /// (a video the system cannot read is kept like any other, only without these)
-    private static func facts(of file: URL) async -> JSON {
+    static func facts(of file: URL) async -> JSON {
         var facts: [String: JSON] = ["path": JSON(file.path(percentEncoded: false))]
         let asset = AVURLAsset(url: file)
         if let track = try? await asset.loadTracks(withMediaType: .video).first,

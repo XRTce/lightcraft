@@ -45,7 +45,8 @@ final class DeliveryTests: XCTestCase {
         let app = try start(card: card)
         let any = app.descendants(matching: .any)
 
-        XCTAssertTrue(app.buttons["Import 7"].waitForExistence(timeout: 90))
+        // (that one of them is broken shows when it is read)
+        XCTAssertTrue(app.buttons["Import 8"].waitForExistence(timeout: 90))
         XCTAssertTrue(app.buttons["HDR_0.jpg"].waitForExistence(timeout: 30))
         keep("import-review", both: true)
         app.buttons["import-options"].tap()
@@ -56,7 +57,8 @@ final class DeliveryTests: XCTestCase {
         app.swipeUp()
         keep("import-options-end")
         app.navigationBars["Import Options"].buttons["Done"].tap()
-        importAll(app, 7)
+        importAll(app, 8)
+        XCTAssertTrue(app.alerts["Import"].staticTexts.containing(NSPredicate(format: "label CONTAINS 'BROKEN.JPG'")).firstMatch.exists)
         keep("import-result")
 
         app.alerts.buttons["Merge HDR Bracket…"].tap()
@@ -71,12 +73,50 @@ final class DeliveryTests: XCTestCase {
 
         XCTAssertTrue(app.buttons["test-card"].waitForExistence(timeout: 30))
         app.buttons["test-card"].tap()
-        XCTAssertTrue(app.buttons["Import 0"].waitForExistence(timeout: 60), "the same card offers nothing again")
+        XCTAssertTrue(app.buttons["Import 1"].waitForExistence(timeout: 60), "the same card offers only what did not come")
         keep("import-again")
         app.buttons["Show Imported"].firstMatch.exists ? app.buttons["Show Imported"].firstMatch.tap() : app.switches["Show Imported"].firstMatch.tap()
         XCTAssertTrue(app.buttons["HDR_0.jpg"].waitForExistence(timeout: 30))
         keep("import-known")
         app.buttons["Cancel"].tap()
+    }
+
+    /// A plugged-in camera, played by a folder: noticed, listed, chosen from, imported, followed.
+    @MainActor
+    func testAConnectedCameraIsOfferedAndFollowed() throws {
+        let camera = try folder("Camera")
+        for n in 0..<30 { try TestMedia.photo(n, in: camera) }
+        let app = XCUIApplication()
+        let home = try folder("Home")
+        app.launchArguments = ["-testLibrary", home.appending(path: "Library").path(percentEncoded: false), "-testCamera", camera.path(percentEncoded: false)]
+        app.launch()
+        let any = app.descendants(matching: .any)
+
+        XCTAssertTrue(app.buttons["camera-import"].waitForExistence(timeout: 90), "told in the library")
+        keep("camera-notice", both: true)
+        app.buttons["import"].tap()
+        XCTAssertTrue(any["camera-source"].firstMatch.waitForExistence(timeout: 30))
+        keep("import-sources", both: true)
+        any["camera-source"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["import-start"].waitForExistence(timeout: 30))
+        keep("camera-listing")
+        XCTAssertTrue(app.buttons["Import 30"].waitForExistence(timeout: 60))
+        keep("camera-chooser", both: true)
+        app.buttons["import-choose-all"].firstMatch.tap()
+        app.buttons["IMG_1001.jpeg"].firstMatch.tap()
+        importAll(app, 1)
+        app.alerts.buttons["OK"].tap()
+
+        app.buttons["import"].tap()
+        XCTAssertTrue(any["camera-source"].firstMatch.waitForExistence(timeout: 30))
+        any["camera-source"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Import 29"].waitForExistence(timeout: 60), "one is known by now")
+        app.buttons["import-follow"].tap()
+        app.buttons["Start"].tap()
+        XCTAssertTrue(any["following"].firstMatch.waitForExistence(timeout: 30))
+        keep("camera-following", both: true)
+        any["following"].firstMatch.buttons["Stop"].tap()
+        XCTAssertTrue(app.alerts["Import"].waitForExistence(timeout: 30))
     }
 
     @MainActor
