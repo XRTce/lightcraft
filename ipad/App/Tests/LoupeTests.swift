@@ -233,6 +233,104 @@ struct ToolPlacementTests {
         try await wait { tool.mask?.components.first?.shape == before }
     }
 
+    /// Seen on screen, a mask turns the way the barrel is rolled, also where the photo is shown turned or mirrored.
+    @Test func aMaskTurnsWithThePencil() async throws {
+        let (editor, photo) = try await editor()
+        let library = editor.library, tool = editor.masks
+        await library.run(.addMask(.linear(start: Position(x: 0.45, y: 0.4), end: Position(x: 0.55, y: 0.6)), op: nil)).value
+        try await wait { tool.gradient != nil }
+
+        /// Degrees clockwise on screen from the gradient's start to its end.
+        func direction() throws -> Double {
+            let gradient = try #require(tool.gradient), handles = tool.handles(of: gradient)
+            let a = try #require(handles.first { $0.handle == .start }).at, b = try #require(handles.first { $0.handle == .end }).at
+            return atan2(b.y - a.y, b.x - a.x) * 180 / .pi
+        }
+        func check(_ what: String) async throws {
+            // (angles are only right in the picture's own proportions)
+            editor.frame = CGRect(x: 20, y: 30, width: 500 * (try #require(editor.map).aspect()), height: 500)
+            for rolled in [40.0, -40] {
+                try await wait { !library.isDragging }
+                let gradient = try #require(tool.gradient), before = try direction()
+                let at = try #require(tool.handles(of: gradient).first { $0.handle == .body }).at
+                func touch(_ phase: LoupeTouch.Phase, _ degrees: Double) {
+                    let sample = LoupeTouch.Sample(position: editor.onPicture(at), pressure: 0.3, altitude: 1, azimuth: 0, roll: degrees * .pi / 180)
+                    tool.touch(LoupeTouch(phase: phase, location: at, samples: [sample], predicted: [], isPencil: true))
+                }
+                touch(.began, 170) // (over the seam)
+                for part in 1...4 { touch(.moved, remainder(170 + rolled * Double(part) / 4, 360)) }
+                let turned = remainder(try direction() - before, 360)
+                #expect(turned * rolled > 0 && abs(turned) > 25 && abs(turned) < 45, "\(what): \(turned) for \(rolled)")
+                touch(.ended, remainder(170 + rolled, 360))
+                try await Task.sleep(for: .milliseconds(300))
+            }
+        }
+        func change(_ call: Call) async throws {
+            let before = editor.map
+            await library.run(call).value
+            editor.invalidate()
+            try await wait { editor.map !== before && editor.map != nil }
+        }
+        try await check("as it was")
+        try await change(.flipHorizontal(photo))
+        try await check("mirrored")
+        try await change(.rotateRight(photo))
+        try await check("mirrored and turned")
+        try await change(.flipHorizontal(photo))
+        try await check("turned")
+    }
+
+    /// While a slider changes where a mask works, one sees where; afterwards only if one wants to.
+    @Test func theSelectionShowsWhileItIsChanged() async throws {
+        let (editor, _) = try await editor()
+        let library = editor.library, tool = editor.masks
+        await library.run(.addMask(.radial(.init(center: Position(x: 0.45, y: 0.5), rx: 0.15, ry: 0.1)), op: nil)).value
+        try await wait { tool.gradient != nil }
+        tool.showsTint = true
+        let shown = tool.overlay
+        #expect(shown != .none)
+        tool.showsTint = false
+        #expect(tool.overlay == .none)
+        tool.drag(true, tintStays: true)
+        tool.set("feather", 80)
+        #expect(tool.overlay == shown)
+        try await Task.sleep(for: .seconds(1.5))
+        #expect(tool.overlay == shown, "as long as the finger is down")
+        tool.drag(false, tintStays: true)
+        #expect(tool.overlay == shown)
+        try await wait { tool.overlay == .none }
+        // A typed number has no drag around it.
+        tool.set("feather", 20)
+        #expect(tool.overlay == shown)
+        // What the mask does is judged without the colour.
+        tool.drag(true)
+        #expect(tool.overlay == .none)
+        tool.drag(false)
+        tool.showsTint = true
+        tool.drag(true, tintStays: true)
+        tool.drag(false, tintStays: true)
+        try await Task.sleep(for: .seconds(1.5))
+        #expect(tool.overlay == shown, "who has it on keeps it")
+    }
+
+    @Test func aBrushShowsItselfWhileItsSettingsChange() async throws {
+        let (editor, _) = try await editor()
+        let tool = editor.masks
+        tool.hand = .brush
+        #expect(!tool.preview.isShown)
+        tool.preview.hold(true)
+        tool.brush.size = tool.brush.size == 0.1 ? 0.05 : 0.1
+        try await Task.sleep(for: .seconds(1.5))
+        #expect(tool.preview.isShown, "as long as the finger is down")
+        tool.preview.hold(false)
+        #expect(tool.preview.isShown)
+        try await wait { !tool.preview.isShown }
+        tool.brush.feather = tool.brush.feather == 10 ? 20 : 10
+        #expect(tool.preview.isShown, "also for a key or a typed number")
+        editor.remover.brush.size = 0.03
+        #expect(editor.remover.preview.isShown)
+    }
+
     @Test func aSpotsSourceCanBeGrabbedAtEveryZoom() async throws {
         let (editor, _) = try await editor()
         let tool = editor.remover

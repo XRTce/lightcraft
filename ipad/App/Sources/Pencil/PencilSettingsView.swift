@@ -6,9 +6,12 @@ struct PencilSettingsView: View {
     /// `nil` outside the editor.
     var pencil: PencilControl?
     @AppStorage(PencilSettings.firmnessKey) private var firmness = 0.0
+    @AppStorage(PencilSettings.amountKey) private var amount = PencilSettings.usualAmount
     @AppStorage(PencilSettings.tiltKey) private var tiltWidens = false
     @AppStorage(PencilSettings.rollKey) private var rollTurns = true
     @State private var onlyPencil = PencilSettings.onlyPencilDraws
+    /// Another number, another empty field.
+    @State private var sheet = 0
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -22,15 +25,27 @@ struct PencilSettingsView: View {
                     Text("One finger moves the photo while a brush is in use. Off: one finger paints, two move the photo.")
                 }
                 Section {
-                    PressureGraph(curve: PressureCurve(firmness: firmness)).frame(height: 120)
-                    Slider(value: $firmness, in: -1...1, step: 0.1) { Text("Pressure") } minimumValueLabel: { Text("Light") } maximumValueLabel: { Text("Firm") }
-                        .accessibilityIdentifier("pencil-pressure")
+                    TryOutField(curve: curve, tiltWidens: tiltWidens).id(sheet).frame(height: 150).listRowInsets(EdgeInsets())
+                        .overlay(alignment: .topLeading) { Text("Try It Here").font(.footnote).foregroundStyle(.secondary).padding(10).allowsHitTesting(false) }
+                        .overlay(alignment: .topTrailing) { Button("Clear") { sheet += 1 }.buttonStyle(.borderless).font(.footnote).padding(10) }
+                    PressureGraph(curve: curve).frame(height: 90)
+                    VStack(alignment: .leading) {
+                        Text("Pressure Changes the Brush")
+                        Slider(value: $amount, in: 0...1, step: 0.1) { Text("Pressure Changes the Brush") } minimumValueLabel: { Text("Off") } maximumValueLabel: { Text("Full") }
+                            .accessibilityIdentifier("pencil-amount")
+                    }
+                    VStack(alignment: .leading) {
+                        Text("Hand")
+                        Slider(value: $firmness, in: -1...1, step: 0.1) { Text("Hand") } minimumValueLabel: { Text("Light") } maximumValueLabel: { Text("Firm") }
+                            .disabled(amount == 0)
+                            .accessibilityIdentifier("pencil-pressure")
+                    }
                     Toggle("Tilt Widens the Brush", isOn: $tiltWidens)
                     Toggle("Roll Turns Gradients", isOn: $rollTurns)
                 } header: {
                     Text("Pressure, Tilt and Roll")
                 } footer: {
-                    Text("Move the slider until your hand paints fully without effort.")
+                    Text("Pressure changes how wide and how strongly a mask's brush paints. The Remove brush and a finger always paint fully.")
                 }
                 Section {
                     LabeledContent("Double-Tap", value: name(UIPencilInteraction.preferredTapAction))
@@ -69,6 +84,8 @@ struct PencilSettingsView: View {
         }
     }
 
+    private var curve: PressureCurve { PressureCurve(firmness: firmness, amount: amount) }
+
     private func title(_ skill: PencilControl.Skill) -> LocalizedStringKey {
         switch skill {
         case .pressure: "Pressure"
@@ -89,6 +106,7 @@ struct PencilSettingsView: View {
     }
 }
 
+/// How wide the brush is, from no pressure on the left to all on the right.
 private struct PressureGraph: View {
     let curve: PressureCurve
 
@@ -96,7 +114,7 @@ private struct PressureGraph: View {
         Canvas { context, size in
             var line = Path()
             for step in 0...60 {
-                let x = Double(step) / 60, p = CGPoint(x: x * size.width, y: (1 - curve(x)) * (size.height - 4) + 2)
+                let x = Double(step) / 60, p = CGPoint(x: x * size.width, y: (1 - Brush.radius(1, pressure: curve.paint(x))) * (size.height - 4) + 2)
                 if step == 0 { line.move(to: p) } else { line.addLine(to: p) }
             }
             context.stroke(line, with: .color(.accentColor), style: StrokeStyle(lineWidth: 3, lineCap: .round))
