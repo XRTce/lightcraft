@@ -139,8 +139,51 @@ final class LibraryActionsTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["1 Selected"].firstMatch.waitForExistence(timeout: 10))
         cells.element(boundBy: 2).press(forDuration: 0.6, thenDragTo: cells.element(boundBy: 4), withVelocity: .slow, thenHoldForDuration: 0.3)
         XCTAssertTrue(app.staticTexts["4 Selected"].firstMatch.waitForExistence(timeout: 10))
-        cells.element(boundBy: 0).press(forDuration: 0.05, thenDragTo: cells.element(boundBy: 1), withVelocity: .slow, thenHoldForDuration: 0.3)
-        XCTAssertTrue(app.staticTexts["3 Selected"].firstMatch.waitForExistence(timeout: 10))
+        // (chosen are 0, 2, 3 and 4)
+        cells.element(boundBy: 3).press(forDuration: 0.05, thenDragTo: cells.element(boundBy: 4), withVelocity: .slow, thenHoldForDuration: 0.3)
+        XCTAssertTrue(app.staticTexts["2 Selected"].firstMatch.waitForExistence(timeout: 10), "from a chosen photo it takes out")
+        cells.element(boundBy: 3).press(forDuration: 0.05, thenDragTo: cells.element(boundBy: 4), withVelocity: .slow, thenHoldForDuration: 0.3)
+        XCTAssertTrue(app.staticTexts["4 Selected"].firstMatch.waitForExistence(timeout: 10), "from another one it chooses")
+        // Within one photo.
+        let photo = cells.element(boundBy: 1)
+        photo.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).press(
+            forDuration: 0.05, thenDragTo: photo.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        XCTAssertTrue(app.staticTexts["5 Selected"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertEqual(selected(app), 5)
+        keep("sweep-sideways")
+    }
+
+    /// Scrolling, pinching and the menu stay what they are, also after a hold that ended in the menu.
+    @MainActor
+    func testScrollingPinchingAndMenuBesideTheSweep() {
+        let app = launch(["-photos", "200"])
+        XCTAssertTrue(app.staticTexts["200 photos"].firstMatch.waitForExistence(timeout: 60))
+        let grid = app.collectionViews["photo-grid"]
+        let first = grid.cells.element(boundBy: 0)
+        func scrolls(_ when: String) {
+            let name = first.label, top = first.frame.minY
+            grid.swipeUp()
+            XCTAssertTrue(!first.exists || first.label != name || first.frame.minY < top - 50, "scrolls \(when)")
+            for _ in 0..<3 { grid.swipeDown(velocity: .fast) }
+        }
+        scrolls("at first")
+        grid.cells.element(boundBy: 1).press(forDuration: 1.3)
+        XCTAssertTrue(app.buttons["Color Label"].firstMatch.waitForExistence(timeout: 10), "the menu opens")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.6)).tap()
+        XCTAssertTrue(app.buttons["Color Label"].firstMatch.waitForNonExistence(timeout: 10))
+        scrolls("after the menu")
+
+        app.buttons["select"].firstMatch.tap()
+        first.tap()
+        XCTAssertTrue(app.staticTexts["1 Selected"].firstMatch.waitForExistence(timeout: 10))
+        scrolls("while choosing")
+        XCTAssertTrue(app.staticTexts["1 Selected"].firstMatch.exists, "scrolling chooses nothing")
+        let height = first.frame.height
+        grid.pinch(withScale: 1.8, velocity: 1)
+        XCTAssertTrue(app.staticTexts["1 Selected"].firstMatch.exists, "nor does a pinch")
+        XCTAssertGreaterThan(grid.cells.firstMatch.frame.height, height)
+        scrolls("after a pinch")
+        keep("beside-the-sweep")
     }
 
     /// At the lower edge the grid moves on under the finger.
@@ -175,6 +218,7 @@ final class LibraryActionsTests: XCTestCase {
         cells.element(boundBy: 1).tap()
         cells.element(boundBy: 2).tap()
         XCTAssertTrue(app.staticTexts["2 Selected"].firstMatch.waitForExistence(timeout: 10))
+        app.collectionViews["Sidebar"].firstMatch.swipeUp()
         cells.element(boundBy: 2).press(forDuration: 1, thenDragTo: album)
         let filled = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'album-Swept' AND (label CONTAINS '2' OR value CONTAINS '2')"))
         XCTAssertTrue(filled.firstMatch.waitForExistence(timeout: 10), "both photos are in the album: \(album.debugDescription)")

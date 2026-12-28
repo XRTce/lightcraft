@@ -23,6 +23,8 @@ final class PhotoCell: UICollectionViewCell {
     private var loading: Task<Void, Never>?
     private var requested: (photo: UInt64, version: Int, edge: Int)?
     private var onStack: ((UInt64) -> Void)?
+    /// `false`: the drag that begins on it carries nothing, so the photo does not look taken away.
+    var dimsWhileDragged = true
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -138,6 +140,10 @@ final class PhotoCell: UICollectionViewCell {
         accessibilityValue = parts.joined(separator: ", ")
         accessibilityCustomActions = contents.isStacked
             ? [UIAccessibilityCustomAction(name: String(localized: "Expand or collapse the stack")) { [weak self] _ in self?.toggleStack(); return true }] : nil
+    }
+
+    override func dragStateDidChange(_ dragState: UICollectionViewCell.DragState) {
+        if dimsWhileDragged || dragState == .none { super.dragStateDidChange(dragState) }
     }
 
     override func updateConfiguration(using state: UICellConfigurationState) {
