@@ -28,7 +28,7 @@ struct AssistedCullingView: View {
                         LabeledContent("Rejected", value: found.rejected, format: .number)
                         if found.failed > 0 { LabeledContent("Could not be read", value: found.failed, format: .number) }
                     } footer: {
-                        Text("Undo takes this back in steps of a few photos.")
+                        Text("Undo takes this back in steps of a few photos.").foregroundStyle(Design.quiet)
                     }
                 } else if work != nil {
                     ProgressView(value: Double(done), total: Double(max(photos.count, 1))) { Text("Looking at \(done) of \(photos.count) photos").monospacedDigit() }
@@ -44,7 +44,7 @@ struct AssistedCullingView: View {
                             }
                         }
                     } footer: {
-                        Text("Every photo gets a focus score from 0 to 100, which filters and smart albums can use. Flags can be undone.")
+                        Text("Every photo gets a focus score from 0 to 100, which filters and smart albums can use. Flags can be undone.").foregroundStyle(Design.quiet)
                     }
                 }
             }

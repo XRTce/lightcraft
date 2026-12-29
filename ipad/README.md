@@ -4,11 +4,14 @@ A native iPadOS app on LightCraft's Rust engine: SwiftUI, UIKit and Metal on top
 raw decoding, HDR merge, masking and export, and adds what a browser cannot do: reading SD cards and cameras, writing to
 Files, drives and Photos, Apple Pencil, background work, and HDR display.
 
-**Status: walking skeleton.** It opens the demo library, shows a grid and edits exposure. There is no import yet.
+**Status: works in the simulator, little tested on real iPads.** Import from cards, cameras, Files and Photos; albums, search,
+rating and culling; the engine's sliders, masks, crop, retouching and presets; merge, export, print and backup.
+What only a device can show is listed as open `[device]` boxes in the tasks.
 
 | Read | For |
 |---|---|
 | [PLAN.md](PLAN.md) | Goal, architecture, decisions, risks, milestones |
+| [DESIGN.md](DESIGN.md) | How the screens are built and what they share |
 | [AGENTS.md](AGENTS.md) | How agents pick up, do and hand over work |
 | `scripts/board.py` | Live progress: done, in flight, ready to start |
 | [tasks/](tasks/) | One file per work package |

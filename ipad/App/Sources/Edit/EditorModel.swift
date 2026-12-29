@@ -83,6 +83,9 @@ final class EditorModel {
     @ObservationIgnored private(set) lazy var masks = MaskTool(editor: self)
     @ObservationIgnored private(set) lazy var remover = RemoveTool(editor: self)
 
+    /// Set by the loupe: zoom as the menu bar asks.
+    @ObservationIgnored var onZoom: ((ZoomStep) -> Void)?
+
     /// The Pencil over the glass without touching, in the loupe's coordinates.
     var hover: CGPoint?
 
@@ -133,12 +136,25 @@ final class EditorModel {
     func show(_ photo: UInt64) {
         guard photo != self.photo else { return }
         self.photo = photo
-        picture = nil
+        trial = nil
+        asked = .now
+        if let kept = plainKey.flatMap({ library.rendered.picture($0, version: library.version(of: photo)) }) {
+            (picture, histogram, isWholePhoto) = (kept.picture, kept.histogram, false)
+            map = kept.map
+            shown = (kept.key, nil, nil, nil)
+            arrived()
+        } else {
+            // (the photo before stays a moment: most pictures are there before an empty screen would be noticed)
+            map = nil
+            shown = (nil, nil, nil, nil)
+            blank = Task {
+                try? await Task.sleep(for: .milliseconds(250))
+                if !Task.isCancelled, map == nil, photo == self.photo { picture = nil }
+            }
+        }
         detail = nil
         before = nil
         beforeDetail = nil
-        trial = nil
-        map = nil
         failure = nil
         let selection = library.state.selection
         if !selection.ids.contains(photo) {
@@ -155,6 +171,7 @@ final class EditorModel {
         guard let photo, let index = library.photos.firstIndex(where: { $0.id == photo }),
             library.photos.indices.contains(index + by)
         else { return }
+        isGoingBack = by < 0
         show(library.photos[index + by].id)
     }
 
@@ -190,7 +207,25 @@ final class EditorModel {
 
     // MARK: Rendering
 
+    /// What the picture is of when it is one that can be kept: whole, with all edits and nothing drawn on it.
+    private var plainKey: RenderedPictures.Key? {
+        guard let photo, pixels.width > 0, !isCropping, !showsBefore, trial == nil, proof == nil, overlay == .none else { return nil }
+        return .init(photo: photo, pixels: pixels, hdr: showsHDR)
+    }
+    /// When the photo was asked for, until its picture is there.
+    @ObservationIgnored private var asked: ContinuousClock.Instant?
+    @ObservationIgnored private var blank: Task<Void, Never>?
+    /// How long the last change to another photo took, until its settled picture was handed to the screen.
+    @ObservationIgnored private(set) var switching: Duration?
+
+    private func arrived() {
+        blank?.cancel()
+        if let asked { switching = .now - asked }
+        asked = nil
+    }
+
     @ObservationIgnored private var stale = false
+    @ObservationIgnored private var isGoingBack = false
     @ObservationIgnored private var rendering: Task<Void, Never>?
 
     /// What the pictures on screen were made from. Many changes leave the picture as it was: a rating, the end of a pan, a value
@@ -212,6 +247,7 @@ final class EditorModel {
                 if isDraft, stale { try? await Task.sleep(until: start + .seconds(1 / Self.drafts.perSecond), clock: .continuous) }
             }
             rendering = nil
+            if let key = plainKey, !library.isDragging, picture != nil, map != nil { library.ahead.prepare(around: key, backward: isGoingBack, library) }
         }
     }
 
@@ -246,16 +282,29 @@ final class EditorModel {
             // which only the whole has, is made from a small one.
             let isCovered = draft && visible != nil && detail != nil && picture != nil
             let whole = request(scale: isCovered ? min(1, 640 / max(pixels.width, pixels.height)) : 1)
+            let plain = draft ? nil : plainKey, version = library.version(of: photo)
             let key = try await engine.viewKey(whole, hdr: hdr)
-            if key != shown.whole || picture == nil {
-                let made = try await engine.frame(whole, hdr: hdr, asImage: !cropped)
-                count(made.picture.size)
+            if key != shown.whole || picture == nil || self.map == nil {
+                let made: (picture: LoupePicture, histogram: [Float], key: UInt64)
+                if let plain, let kept = library.rendered.picture(plain, version: version), kept.key == key {
+                    made = (kept.picture, kept.histogram, key)
+                } else {
+                    let new = try await engine.frame(whole, hdr: hdr, asImage: !cropped)
+                    count(new.picture.size)
+                    made = (new.picture, new.histogram, new.key)
+                    if let plain { library.rendered.keep(.init(picture: new.picture, histogram: new.histogram, map: map, key: new.key), as: plain, version: version) }
+                }
                 guard photo == self.photo, cropped == !isCropping else { return }
                 (histogram, failure, shown.whole) = (made.histogram, nil, made.key)
                 self.map = map
                 if !isCovered { (isWholePhoto, picture) = (!cropped, made.picture) }
-            } else if failure != nil {
-                failure = nil
+                arrived()
+            } else {
+                if failure != nil { failure = nil }
+                // (a rating makes the kept one look old)
+                if let plain, let picture, library.rendered.picture(plain, version: version) == nil {
+                    library.rendered.keep(.init(picture: picture, histogram: histogram, map: map, key: key), as: plain, version: version)
+                }
             }
             // (a drag changes only the edited side)
             if isComparing, !draft || before == nil {
@@ -286,7 +335,7 @@ final class EditorModel {
                 if photo == self.photo, part == visible { (beforeDetail, shown.beforeDetail) = ((image, real), made.key) }
             }
         } catch {
-            if photo == self.photo { failure = text(of: error) }
+            if photo == self.photo { blank?.cancel(); picture = map == nil ? nil : picture; failure = text(of: error) }
         }
     }
 }

@@ -5,6 +5,7 @@ nonisolated struct PhotoAction: Identifiable, Equatable, Sendable {
     enum Effect: Equatable, Sendable {
         case run([Call])
         case edit(UInt64)
+        case openWindow(UInt64)
         /// The selected photos side by side.
         case compare
         /// Ask for the settings first.
@@ -22,17 +23,9 @@ nonisolated struct PhotoAction: Identifiable, Equatable, Sendable {
         case editTogether(UInt64)
     }
 
-    struct Keys: Equatable, Sendable {
-        var key: Character
-        var command = true
-        var shift = false
-        var option = false
-    }
-
     let title: String
     let symbol: String
     let effect: Effect
-    var keys: Keys?
     var isDestructive = false
     var isOn = false
     var id: String { title }
@@ -118,7 +111,11 @@ nonisolated enum PhotoActions {
             ? [
                 PhotoAction(title: String(localized: "Compare"), symbol: "rectangle.split.2x1", effect: .compare),
                 PhotoAction(title: String(localized: "Edit Together"), symbol: "slider.horizontal.2.square.on.square", effect: .editTogether(t.active)),
-            ] : [PhotoAction(title: String(localized: "Edit"), symbol: "slider.horizontal.3", effect: .edit(t.active))]
+            ]
+            : [
+                PhotoAction(title: String(localized: "Edit"), symbol: "slider.horizontal.3", effect: .edit(t.active)),
+                PhotoAction(title: String(localized: "Open in New Window"), symbol: "macwindow.badge.plus", effect: .openWindow(t.active)),
+            ]
         return [PhotoActionSection(actions: actions, id: "open")]
     }
 
@@ -143,31 +140,29 @@ nonisolated enum PhotoActions {
     private static func settings(_ t: PhotoTarget) -> [PhotoActionSection] {
         var actions = [
             PhotoAction(
-                title: String(localized: "Copy Settings"), symbol: "doc.on.doc", effect: .run(selected(t, .copySettings())), keys: .init(key: "c")),
+                title: String(localized: "Copy Settings"), symbol: "doc.on.doc", effect: .run(selected(t, .copySettings()))),
         ]
         // (the sheet copies from the active photo, so a menu for another photo has to select it first)
         if t.ids == nil {
             actions.append(
                 PhotoAction(
-                    title: String(localized: "Copy Chosen Settings…"), symbol: "checklist", effect: .chooseSettings(.copy), keys: .init(key: "c", shift: true)))
+                    title: String(localized: "Copy Chosen Settings…"), symbol: "checklist", effect: .chooseSettings(.copy)))
         }
         if t.canPaste {
             actions.append(
-                PhotoAction(title: String(localized: "Paste Settings"), symbol: "doc.on.clipboard", effect: .run([.pasteSettings(t.ids)]), keys: .init(key: "v")))
+                PhotoAction(title: String(localized: "Paste Settings"), symbol: "doc.on.clipboard", effect: .run([.pasteSettings(t.ids)])))
         }
         if t.count > 1, t.ids == nil {
             actions += [
-                PhotoAction(title: String(localized: "Sync Settings…"), symbol: "arrow.triangle.2.circlepath", effect: .chooseSettings(.sync), keys: .init(key: "s", shift: true)),
+                PhotoAction(title: String(localized: "Sync Settings…"), symbol: "arrow.triangle.2.circlepath", effect: .chooseSettings(.sync)),
                 PhotoAction(title: String(localized: "Match Exposure"), symbol: "sun.max", effect: .run([.matchExposure(t.ids)])),
             ]
         }
         actions += [
             PhotoAction(
-                title: String(localized: "Auto Adjust"), symbol: "wand.and.sparkles", effect: .run([.autoSettings(t.ids)]),
-                keys: .init(key: "a", command: false, shift: true)),
+                title: String(localized: "Auto Adjust"), symbol: "wand.and.sparkles", effect: .run([.autoSettings(t.ids)])),
             PhotoAction(
-                title: String(localized: "Reset Settings"), symbol: "arrow.counterclockwise", effect: .run([.resetSettings(t.ids)]),
-                keys: .init(key: "r", shift: true), isDestructive: true),
+                title: String(localized: "Reset Settings"), symbol: "arrow.counterclockwise", effect: .run([.resetSettings(t.ids)]), isDestructive: true),
         ]
         return [PhotoActionSection(title: String(localized: "Settings"), symbol: "slider.horizontal.3", actions: actions, id: "settings")]
     }
@@ -177,8 +172,8 @@ nonisolated enum PhotoActions {
             PhotoActionSection(
                 title: String(localized: "Rotate and Flip"), symbol: "rotate.right",
                 actions: [
-                    PhotoAction(title: String(localized: "Rotate Left"), symbol: "rotate.left", effect: .run([.rotate(right: false, t.ids)]), keys: .init(key: "[")),
-                    PhotoAction(title: String(localized: "Rotate Right"), symbol: "rotate.right", effect: .run([.rotate(right: true, t.ids)]), keys: .init(key: "]")),
+                    PhotoAction(title: String(localized: "Rotate Left"), symbol: "rotate.left", effect: .run([.rotate(right: false, t.ids)])),
+                    PhotoAction(title: String(localized: "Rotate Right"), symbol: "rotate.right", effect: .run([.rotate(right: true, t.ids)])),
                     PhotoAction(
                         title: String(localized: "Flip Horizontal"), symbol: "arrow.left.and.right.righttriangle.left.righttriangle.right",
                         effect: .run([.flip(vertically: false, t.ids)])),
@@ -189,7 +184,7 @@ nonisolated enum PhotoActions {
             PhotoActionSection(
                 actions: [
                     PhotoAction(
-                        title: String(localized: "Create Virtual Copy"), symbol: "plus.square.on.square", effect: .run([.virtualCopy(t.ids)]), keys: .init(key: "'"))
+                        title: String(localized: "Create Virtual Copy"), symbol: "plus.square.on.square", effect: .run([.virtualCopy(t.ids)]))
                 ], id: "copy"),
         ]
     }
@@ -199,20 +194,19 @@ nonisolated enum PhotoActions {
         if t.count > 1 {
             actions.append(
                 PhotoAction(
-                    title: String(localized: "Group into Stack"), symbol: "square.stack.3d.up", effect: .run(selected(t, .stack(t.ids))), keys: .init(key: "g")))
+                    title: String(localized: "Group into Stack"), symbol: "square.stack.3d.up", effect: .run(selected(t, .stack(t.ids)))))
         }
         if t.isStacked {
             actions += [
                 PhotoAction(
-                    title: String(localized: "Expand or Collapse"), symbol: "rectangle.expand.vertical", effect: .run([.toggleStack(t.ids)]),
-                    keys: .init(key: "s", command: false)),
+                    title: String(localized: "Expand or Collapse"), symbol: "rectangle.expand.vertical", effect: .run([.toggleStack(t.ids)])),
                 PhotoAction(title: String(localized: "Move to Top"), symbol: "arrow.up.to.line", effect: .run(selected(t, .topOfStack))),
                 PhotoAction(title: String(localized: "Move Up"), symbol: "arrow.up", effect: .run(selected(t, .moveUpInStack))),
                 PhotoAction(title: String(localized: "Move Down"), symbol: "arrow.down", effect: .run(selected(t, .moveDownInStack))),
                 PhotoAction(title: String(localized: "Split Here"), symbol: "scissors", effect: .run(selected(t, .splitStack))),
                 PhotoAction(title: String(localized: "Remove from Stack"), symbol: "minus.square", effect: .run([.takeOutOfStack(t.ids)])),
                 PhotoAction(
-                    title: String(localized: "Ungroup"), symbol: "square.stack.3d.up.slash", effect: .run([.unstack(t.ids)]), keys: .init(key: "g", shift: true)),
+                    title: String(localized: "Ungroup"), symbol: "square.stack.3d.up.slash", effect: .run([.unstack(t.ids)])),
             ]
         }
         return actions.isEmpty ? [] : [PhotoActionSection(title: String(localized: "Stack"), symbol: "square.stack.3d.up", actions: actions, id: "stack")]
@@ -269,11 +263,9 @@ nonisolated enum PhotoActions {
                     actions: [
                         PhotoAction(title: String(localized: "Use as Album Cover"), symbol: "photo.on.rectangle", effect: .run([.cover(t.active, ofAlbum: album)])),
                         PhotoAction(
-                            title: String(localized: "Move Earlier"), symbol: "arrow.left", effect: .run([.moveInAlbum(earlier: true, t.ids)]),
-                            keys: .init(key: "\u{F702}", shift: true)),
+                            title: String(localized: "Move Earlier"), symbol: "arrow.left", effect: .run([.moveInAlbum(earlier: true, t.ids)])),
                         PhotoAction(
-                            title: String(localized: "Move Later"), symbol: "arrow.right", effect: .run([.moveInAlbum(earlier: false, t.ids)]),
-                            keys: .init(key: "\u{F703}", shift: true)),
+                            title: String(localized: "Move Later"), symbol: "arrow.right", effect: .run([.moveInAlbum(earlier: false, t.ids)])),
                         PhotoAction(title: String(localized: "Remove from Album"), symbol: "rectangle.stack.badge.minus", effect: .run([.remove(t.ids, fromAlbum: album)])),
                     ], id: "this-album"))
         }
@@ -285,7 +277,7 @@ nonisolated enum PhotoActions {
             PhotoActionSection(
                 actions: [
                     PhotoAction(
-                        title: String(localized: "Delete"), symbol: "trash", effect: .run([.delete(t.ids)]), keys: .init(key: "\u{7F}", command: false), isDestructive: true)
+                        title: String(localized: "Delete"), symbol: "trash", effect: .run([.delete(t.ids)]), isDestructive: true)
                 ], id: "delete")
         ]
     }

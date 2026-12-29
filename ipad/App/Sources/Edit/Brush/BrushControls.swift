@@ -37,20 +37,6 @@ struct SizeSlider: View {
     }
 }
 
-extension View {
-    /// `[` and `]` change a brush's size.
-    func brushKeys(_ size: Binding<Double>) -> some View {
-        background {
-            Group {
-                Button("Smaller Brush") { size.wrappedValue = (size.wrappedValue / 1.15).clamped(to: Brush.sizes) }.keyboardShortcut("[", modifiers: [])
-                Button("Larger Brush") { size.wrappedValue = (size.wrappedValue * 1.15).clamped(to: Brush.sizes) }.keyboardShortcut("]", modifiers: [])
-            }
-            .opacity(0)
-            .accessibilityHidden(true)
-        }
-    }
-}
-
 extension UIColor {
     /// `0xRRGGBB`
     convenience init(hex: UInt32) {

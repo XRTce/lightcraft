@@ -10,6 +10,7 @@ struct CullStart: Identifiable {
 struct CullView: View {
     @Environment(LibraryModel.self) private var library
     @Environment(\.dismiss) private var dismiss
+    @Environment(Router.self) private var router
     @State private var cull: CullModel
     @AppStorage("cull.advance") private var advance = true
     @AppStorage("cull.hint") private var showsHint = true
@@ -46,8 +47,15 @@ struct CullView: View {
         .environment(\.colorScheme, .dark)
         .onChange(of: library.state.selection.active) { cull.follow() }
         .onChange(of: library.photos) { cull.follow() }
-        .onAppear { cull.start(); hasKeys = !showsHint }
-        .onDisappear { if cull.mode != .single { library.run(.select(cull.shown, active: cull.current)) } }
+        .onAppear {
+            cull.start()
+            router.cull = cull
+            hasKeys = !showsHint
+        }
+        .onDisappear {
+            router.cull = nil
+            if cull.mode != .single { library.run(.select(cull.shown, active: cull.current)) }
+        }
     }
 
     private var title: String {
@@ -66,7 +74,7 @@ struct CullView: View {
                 ForEach(0..<rows, id: \.self) { row in
                     HStack(spacing: 4) {
                         ForEach(shown.dropFirst(row * columns).prefix(columns), id: \.self) { id in
-                            CullPhoto(cull: cull, photo: id, size: size, isAlone: shown.count == 1, onFlag: flag)
+                            CullPhoto(cull: cull, photo: id, size: size, isAlone: shown.count == 1, onSwipe: swiped)
                         }
                     }
                 }
@@ -81,7 +89,9 @@ struct CullView: View {
     /// Next photo after a choice, in single view only: side by side the others are still to be judged.
     private var stepsOn: Bool { advance && cull.mode == .single }
 
-    private func flag(_ flag: String) { library.run(.flag(flag, cull.mode == .single ? nil : [cull.current], advance: stepsOn)) }
+    private func swiped(_ swipe: CullSwipe) {
+        if let call = swipe.call(cull.mode == .single ? nil : [cull.current], advance: stepsOn) { library.run(call) }
+    }
 
     @ViewBuilder
     private func bar(isCompact: Bool) -> some View {
@@ -110,7 +120,6 @@ struct CullView: View {
         ToolbarItemGroup(placement: .primaryAction) {
             Button("Undo", systemImage: "arrow.uturn.backward") { library.run(.undo) }
                 .disabled(library.history.undo == nil)
-                .keyboardShortcut("z")
             if cull.mode == .single {
                 Button("Compare", systemImage: "rectangle.split.2x1") { cull.compare() }
                     .keyboardShortcut("c", modifiers: [])
@@ -135,16 +144,14 @@ struct CullView: View {
     }
 
     private var keys: some View {
+        // (flags, stars and labels are in the menu bar)
         ZStack {
-            CullKeys(advance: stepsOn, photo: cull.mode == .single ? nil : cull.current)
-            ZStack {
-                Button("Previous Photo") { cull.step(-1) }.keyboardShortcut(.leftArrow, modifiers: [])
-                Button("Next Photo") { cull.step(1) }.keyboardShortcut(.rightArrow, modifiers: [])
-                Button("Zoom") { toggleZoom() }.keyboardShortcut("z", modifiers: [])
-                Button("Next Photo") { cull.step(1) }.keyboardShortcut(.space, modifiers: [])
-            }
-            .invisibleKeys()
+            Button("Previous Photo") { cull.step(-1) }.keyboardShortcut(.leftArrow, modifiers: [])
+            Button("Next Photo") { cull.step(1) }.keyboardShortcut(.rightArrow, modifiers: [])
+            Button("Zoom") { toggleZoom() }.keyboardShortcut("z", modifiers: [])
+            Button("Next Photo") { cull.step(1) }.keyboardShortcut(.space, modifiers: [])
         }
+        .invisibleKeys()
     }
 
     private func toggleZoom() {
@@ -157,7 +164,9 @@ private struct CullPhoto: View {
     let photo: UInt64
     let size: CGSize
     let isAlone: Bool
-    let onFlag: (String) -> Void
+    let onSwipe: (CullSwipe) -> Void
+    @AppStorage(CullSwipe.upKey) private var up = CullSwipe.pick
+    @AppStorage(CullSwipe.downKey) private var down = CullSwipe.reject
     @State private var pinched: Double?
     @State private var panned = CGSize.zero
     /// A swipe on the single photo, before it is decided.
@@ -241,18 +250,19 @@ private struct CullPhoto: View {
     /// What letting go will do.
     @ViewBuilder
     private var verdict: some View {
-        if let flag = decided(swipe) {
-            Label(flag == "pick" ? "Pick" : "Reject", systemImage: flag == "pick" ? "flag.fill" : "flag.slash.fill")
+        if let choice = decided(swipe) {
+            Label { Text(choice.title) } icon: { Image(systemName: choice.symbol) }
                 .font(.title2.bold())
                 .padding()
                 .background(.thinMaterial, in: .capsule)
-                .foregroundStyle(flag == "pick" ? Color.white : .red)
+                .foregroundStyle(choice == .reject ? Color.red : .primary)
         }
     }
 
-    private func decided(_ d: CGSize) -> String? {
+    private func decided(_ d: CGSize) -> CullSwipe? {
         guard abs(d.height) > 80, abs(d.height) > abs(d.width) * 1.5 else { return nil }
-        return d.height < 0 ? "pick" : "reject"
+        let choice = d.height < 0 ? up : down
+        return choice == .nothing ? nil : choice
     }
 
     private var magnify: some Gesture {
@@ -284,8 +294,8 @@ private struct CullPhoto: View {
                 let (d, wasSwipe) = (swipe, swipe != .zero)
                 withAnimation(.snappy) { swipe = .zero }
                 guard wasSwipe, !cull.zoom.isZoomed else { return }
-                if isAlone, let flag = decided(d) {
-                    onFlag(flag)
+                if isAlone, let choice = decided(d) {
+                    onSwipe(choice)
                 } else if abs(drag.predictedEndTranslation.width) > 120, abs(d.width) > abs(d.height) {
                     cull.step(d.width < 0 ? 1 : -1)
                 }
@@ -306,19 +316,21 @@ private struct CullPhoto: View {
 /// Shown once, and again from the menu.
 private struct CullHint: View {
     let onClose: () -> Void
+    @AppStorage(CullSwipe.upKey) private var up = CullSwipe.pick
+    @AppStorage(CullSwipe.downKey) private var down = CullSwipe.reject
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Go Through Your Photos").font(.title2.bold())
+            Text("Go Through Your Photos").font(.title2.bold()).fixedSize(horizontal: false, vertical: true)
             row("arrow.left.and.right", "Swipe left or right for the next photo", "← →")
-            row("arrow.up", "Swipe up to pick", "P")
-            row("arrow.down", "Swipe down to reject", "X")
+            if up != .nothing { row("arrow.up", "Swipe up: \(String(localized: up.title))", up == .pick ? "P" : "") }
+            if down != .nothing { row("arrow.down", "Swipe down: \(String(localized: down.title))", down == .reject ? "X" : "") }
             row("star", "Tap the stars, or press a number", "0–5")
             row("circle.hexagongrid", "Color labels", "6–9")
             row("plus.magnifyingglass", "Double-tap to see the full size", "Z")
             row("rectangle.split.2x1", "Compare two photos", "C")
             Button("Start", action: onClose)
-                .buttonStyle(.glassProminent)
+                .buttonStyle(.glassProminent).foregroundStyle(Design.onAccent)
                 .controlSize(.large)
                 .frame(maxWidth: .infinity)
                 .keyboardShortcut(.defaultAction)
@@ -335,9 +347,9 @@ private struct CullHint: View {
     private func row(_ symbol: String, _ text: LocalizedStringKey, _ keys: String) -> some View {
         HStack {
             Image(systemName: symbol).frame(width: 32)
-            Text(text)
+            Text(text).fixedSize(horizontal: false, vertical: true)
             Spacer()
-            Text(verbatim: keys).font(.callout.monospaced()).foregroundStyle(.secondary)
+            Text(verbatim: keys).font(.callout.monospaced()).foregroundStyle(Design.quiet)
         }
     }
 }

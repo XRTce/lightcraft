@@ -4,9 +4,16 @@
 import datetime
 import json
 import os
+import plistlib
+import re
 import sys
+import zipfile
 
 ipa, version, build, repo, tag = sys.argv[1:]
+with zipfile.ZipFile(ipa) as z:
+    info = plistlib.loads(z.read(next(n for n in z.namelist() if re.fullmatch(r"Payload/[^/]+\.app/Info\.plist", n))))
+# (AltStore compares what the source says the app may ask for with what the app holds)
+privacy = {key: text for key, text in info.items() if re.fullmatch(r"NS\w+UsageDescription", key)}
 print(json.dumps({
     "name": "LightCraft for iPad",
     "identifier": "io.github.xrtce.LightCraftPad.source",
@@ -24,6 +31,6 @@ print(json.dumps({
             "size": os.path.getsize(ipa),
             "minOSVersion": "26.0",
         }],
-        "appPermissions": {"entitlements": [], "privacy": {}},
+        "appPermissions": {"entitlements": [], "privacy": privacy},
     }],
 }, indent=2))

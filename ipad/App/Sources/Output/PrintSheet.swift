@@ -179,7 +179,7 @@ private struct PrintSetup: View {
         } header: {
             Text("Contact Sheet")
         } footer: {
-            if model.settings.captions { Text("Sheets with file names come in A4 and Letter. Without them, every paper and setting is there.") }
+            if model.settings.captions { Text("Sheets with file names come in A4 and Letter. Without them, every paper and setting is there.").foregroundStyle(Design.quiet) }
         }
     }
 
@@ -198,7 +198,7 @@ private struct PrintSetup: View {
             Button("Add a Page", systemImage: "doc.badge.plus") { model.addPage() }
             if !model.isEmpty { Button("Remove All", systemImage: "trash", role: .destructive) { model.removeAll() } }
         } footer: {
-            if model.settings.layout == .package, model.photos.count > 1 { Text("Every size shows the first of your photos. Use Free Placement for different ones.") }
+            if model.settings.layout == .package, model.photos.count > 1 { Text("Every size shows the first of your photos. Use Free Placement for different ones.").foregroundStyle(Design.quiet) }
         }
         if let frame = model.frame {
             Section("Chosen Photo") {
@@ -222,7 +222,7 @@ private struct PrintSetup: View {
                 Button("Remove", systemImage: "trash", role: .destructive) { model.remove(frame) }.accessibilityIdentifier("print-frame-remove")
             }
         } else if !model.isEmpty {
-            Section { Text("Tap a photo on the page to move, size or change it.").font(.footnote).foregroundStyle(.secondary) }
+            Section { Text("Tap a photo on the page to move, size or change it.").font(.footnote).foregroundStyle(Design.quiet) }
         }
     }
 
@@ -280,7 +280,7 @@ private struct PrintSetup: View {
         } header: {
             Text("Print Quality")
         } footer: {
-            Text("Brightness and contrast change only the print, for a paper that comes out too dark.")
+            Text("Brightness and contrast change only the print, for a paper that comes out too dark.").foregroundStyle(Design.quiet)
         }
     }
 

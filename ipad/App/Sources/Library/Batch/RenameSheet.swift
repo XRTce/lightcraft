@@ -45,7 +45,7 @@ struct RenameSheet: View {
                     }
                     if template.contains("{seq") { Stepper("First Number: \(start)", value: $start, in: 0...999_999) }
                 } footer: {
-                    Text("Text in braces is filled in for each photo. The file ending stays.")
+                    Text("Text in braces is filled in for each photo. The file ending stays.").foregroundStyle(Design.quiet)
                 }
                 if let failure { Label(failure, systemImage: "exclamationmark.triangle").foregroundStyle(.red) }
                 Section("Preview") {

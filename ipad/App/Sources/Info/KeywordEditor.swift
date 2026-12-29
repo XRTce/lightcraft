@@ -61,7 +61,7 @@ struct KeywordEditor: View {
         } label: {
             HStack(spacing: 4) {
                 Text(Keywords.shown(keyword.path))
-                if !all { Text("\(Int(keyword.photos))").foregroundStyle(.secondary).monospacedDigit() }
+                if !all { Text("\(Int(keyword.photos))").foregroundStyle(Design.quiet).monospacedDigit() }
             }
             .keywordChip(all ? AnyShapeStyle(Color.accentColor.opacity(0.35)) : AnyShapeStyle(.quaternary))
         }

@@ -31,7 +31,7 @@ struct LabelNamesView: View {
                         }
                     }
                 } footer: {
-                    Text("The names appear in menus and are written into metadata files. An empty name is the color's own.")
+                    Text("The names appear in menus and are written into metadata files. An empty name is the color's own.").foregroundStyle(Design.quiet)
                 }
                 Section("Sets") {
                     ForEach(sets.sets) { set in

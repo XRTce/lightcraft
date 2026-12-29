@@ -28,7 +28,7 @@ struct CropPanel: View {
                     aspects
                     angle
                     guides
-                    if let note = tool.note { Label(note, systemImage: "info.circle").font(.footnote).foregroundStyle(.secondary) }
+                    if let note = tool.note { Label(note, systemImage: "info.circle").font(.footnote).foregroundStyle(Design.quiet) }
                 }
                 .padding(Design.margin)
                 Divider()
@@ -98,18 +98,15 @@ struct CropPanel: View {
                 }
                 .accessibilityIdentifier("crop-lock")
                 Button("Turn Crop", systemImage: "rectangle.portrait.rotate") { library.run(.turnCrop) }
-                    .keyboardShortcut("x", modifiers: [])
                 Button("New Aspect…", systemImage: "plus") { newAspect = true }
             }
-            .labelStyle(.iconOnly)
+            .labelStyle(.iconOnly).buttonStyle(PanelIconStyle())
             .frame(minHeight: Design.row)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 86), spacing: 8)], spacing: 8) {
                 ForEach(tool.aspects) { aspect in
                     Button { library.run(.cropAspect(aspect.aspect)) } label: {
                         Text(aspect.builtin ? LocalizedStringKey(aspect.name) : "\(aspect.name)")
-                            .font(.subheadline).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 6)
-                            .frame(maxWidth: .infinity, minHeight: Design.row)
-                            .background(isCurrent(aspect) ? Color.accentColor : Design.raised, in: .rect(cornerRadius: 10))
+                            .choiceText().choice(isCurrent(aspect))
                     }
                     .buttonStyle(.plain)
                     .hoverEffect()
@@ -251,7 +248,7 @@ struct CropPanel: View {
                     .accessibilityAddTraits(tool.drawsGuides ? .isSelected : [])
             }
             if tool.drawsGuides {
-                Text("Draw two to four lines along edges that should be level or upright.").font(.footnote).foregroundStyle(.secondary)
+                Text("Draw two to four lines along edges that should be level or upright.").font(.footnote).foregroundStyle(Design.quiet)
                 HStack {
                     Button("Remove Lines") { library.run(.guides([])) }.disabled(library.edits?.geometry.guides.isEmpty ?? true)
                     Spacer()
@@ -282,9 +279,6 @@ struct CropPanel: View {
     }
 
     private func label(_ title: LocalizedStringKey, _ isOn: Bool) -> some View {
-        Text(title).font(.subheadline).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 6)
-            .frame(maxWidth: .infinity, minHeight: Design.row)
-            .background(isOn ? Color.accentColor : Design.raised, in: .rect(cornerRadius: 10))
-            .contentShape(.rect)
+        Text(title).choiceText().choice(isOn).contentShape(.rect)
     }
 }

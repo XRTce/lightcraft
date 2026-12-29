@@ -10,6 +10,7 @@ use lightcraft_engine::catalog::{Catalog, MediaKind, Photo, PhotoId};
 use lightcraft_engine::{Session, memory, undo_label_text};
 use serde_json::{Value, json};
 
+mod ahead;
 mod backup;
 mod changes;
 mod curve;
@@ -357,3 +358,5 @@ mod tests_data;
 mod tests_edit;
 #[cfg(test)]
 mod tests_inout;
+#[cfg(test)]
+mod tests_shell;

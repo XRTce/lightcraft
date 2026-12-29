@@ -44,7 +44,7 @@ struct MaskPanel: View {
                 } description: {
                     Text("A mask edits only a part of the photo.")
                 } actions: {
-                    Menu("New Mask") { kinds(nil) }.buttonStyle(.borderedProminent)
+                    Menu("New Mask") { kinds(nil) }.buttonStyle(.borderedProminent).foregroundStyle(Design.onAccent)
                 }
             }
         }
@@ -74,7 +74,6 @@ struct MaskPanel: View {
             Spacer()
             Toggle("Show Selection", systemImage: tool.showsTint ? "eye.circle.fill" : "eye.circle", isOn: $tool.showsTint)
                 .toggleStyle(.button).labelStyle(.iconOnly)
-                .keyboardShortcut("o", modifiers: [])
                 .accessibilityIdentifier("mask-tint")
             Menu("More", systemImage: "ellipsis.circle") {
                 Toggle("Show Photo Without Masks", systemImage: "eye.slash", isOn: $tool.hidesMasks).disabled(tool.masks.isEmpty)
@@ -85,7 +84,7 @@ struct MaskPanel: View {
             .labelStyle(.iconOnly)
             .accessibilityIdentifier("mask-more")
             .popover(isPresented: $showsDisplay) { SelectionDisplayView(display: $tool.display).preferredColorScheme(.dark) }
-            Menu("New Mask", systemImage: "plus") { kinds(nil) }.labelStyle(.iconOnly).accessibilityIdentifier("mask-add")
+            Menu("New Mask", systemImage: "plus") { kinds(nil) }.labelStyle(.iconOnly).menuStyle(.button).buttonStyle(PanelIconStyle()).accessibilityIdentifier("mask-add")
         }
         .font(.title3)
         .frame(minHeight: Design.row)
@@ -510,7 +509,7 @@ private struct SaveEffectView: View {
                     Toggle("Amount", isOn: $amount)
                     if brush != nil { Toggle("Brush Settings", isOn: $withBrush) }
                 } footer: {
-                    Text(all ? "Using the effect sets every slider." : "Using the effect leaves the other sliders as they are.")
+                    Text(all ? "Using the effect sets every slider." : "Using the effect leaves the other sliders as they are.").foregroundStyle(Design.quiet)
                 }
             }
             .navigationTitle("Save Effect")

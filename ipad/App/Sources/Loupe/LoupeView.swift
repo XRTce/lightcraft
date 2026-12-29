@@ -74,6 +74,7 @@ final class LoupeUIView: UIScrollView, UIScrollViewDelegate {
         addGestureRecognizer(tool)
         tool.onLatePressure = { [weak editor] in editor?.pencil.onLatePressure?($0, $1) }
         pencil = PencilGestures(editor.pencil, on: self)
+        editor.onZoom = { [weak self] in self?.zoom($0) }
 
         isAccessibilityElement = true
         accessibilityIdentifier = "loupe"
@@ -237,6 +238,24 @@ final class LoupeUIView: UIScrollView, UIScrollViewDelegate {
         guard zoom != zoomScale else { return false }
         setZoomScale(zoom, animated: false)
         return true
+    }
+
+    /// 100 %, but never so little that nothing seems to happen.
+    private var closeUp: CGFloat { geometry.closeUp(native: editor.map?.nativeLongEdge() ?? 0, displayScale: traitCollection.displayScale) }
+
+    /// By keyboard, around the middle.
+    private func zoom(_ step: ZoomStep) {
+        let to: CGFloat = switch step {
+        case .fit: 1
+        case .full: closeUp
+        case .toggle: zoomScale < 1.01 ? closeUp : 1
+        case .closer: min(zoomScale * 1.5, maximumZoomScale)
+        case .wider: max(zoomScale / 1.5, 1)
+        }
+        guard to != zoomScale else { return }
+        follow(true)
+        isAnimating = true
+        setZoomScale(to, animated: true)
     }
 
     /// Between fitting and 100 %, around the finger.

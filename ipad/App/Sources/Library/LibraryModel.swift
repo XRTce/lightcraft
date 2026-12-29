@@ -44,6 +44,11 @@ final class LibraryModel {
     /// Slows background work down when the battery is low or the iPad is hot.
     var limitPace: (Pace) -> Pace = { $0 }
 
+    /// Makes the next photos ready.
+    let ahead = Ahead()
+    /// The editor's pictures of the last photos.
+    let rendered = RenderedPictures()
+
     let folder: URL?
 
     init(folder: URL? = Engine.libraryFolder) { self.folder = folder }

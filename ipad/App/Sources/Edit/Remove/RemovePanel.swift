@@ -13,14 +13,13 @@ struct RemovePanel: View {
             HStack {
                 Text("Remove").font(.headline)
                 Spacer()
-                Button("Apple Pencil…", systemImage: "applepencil") { showsPencil = true }.labelStyle(.iconOnly).font(.title3)
-                    .frame(width: Design.row, height: Design.row, alignment: .trailing)
+                Button("Apple Pencil…", systemImage: "applepencil") { showsPencil = true }.labelStyle(.iconOnly).font(.title3).buttonStyle(PanelIconStyle())
             }
             .padding(.horizontal, Design.margin)
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     modes
-                    Text(hint).font(.footnote).foregroundStyle(.secondary)
+                    Text(hint).font(.footnote).foregroundStyle(Design.quiet)
                     if let note = tool.note { Label(note, systemImage: "info.circle").font(.footnote) }
                     if tool.mode.isEye { eyes } else { spot }
                     if !tool.mode.isEye {
@@ -38,9 +37,7 @@ struct RemovePanel: View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 90), spacing: 8)], spacing: 8) {
             ForEach(RemoveMode.allCases) { mode in
                 Button { tool.setMode(mode) } label: {
-                    Label(mode.title, systemImage: mode.symbol).font(.subheadline).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 6)
-                        .frame(maxWidth: .infinity, minHeight: Design.row)
-                        .background(tool.mode == mode ? Color.accentColor : Design.raised, in: .rect(cornerRadius: 10))
+                    Label(mode.title, systemImage: mode.symbol).choiceText().choice(tool.mode == mode)
                 }
                 .buttonStyle(.plain)
                 .hoverEffect()
@@ -83,7 +80,7 @@ struct RemovePanel: View {
                 BrushControls(brush: $tool.brush, paints: false, onDrag: tool.preview.hold)
                 slider("Opacity", tool.opacity, neutral: 100) { tool.opacity = $0 }
             }
-            Text("Spots: \(tool.spots.count)").font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+            Text("Spots: \(tool.spots.count)").font(.footnote).foregroundStyle(Design.quiet).frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("remove-count")
         }
     }
@@ -130,7 +127,7 @@ struct RemovePanel: View {
     // MARK: Eyes
 
     @ViewBuilder private var eyes: some View {
-        Text("Eyes: \(tool.eyes.count)").font(.footnote).foregroundStyle(.secondary)
+        Text("Eyes: \(tool.eyes.count)").font(.footnote).foregroundStyle(Design.quiet)
         if let index = tool.eye, tool.eyes.indices.contains(index) {
             if tool.eyes[index]["pet"].bool == true {
                 Toggle("Catchlight", isOn: Binding { tool.eyes[index]["catchlight"] != .null } set: { library.run(.catchlight(index, $0)) })

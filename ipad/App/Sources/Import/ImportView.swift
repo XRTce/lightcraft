@@ -25,7 +25,6 @@ private struct ImportModifier: ViewModifier {
                 ToolbarItem(placement: .primaryAction) {
                     Button("Import", systemImage: "square.and.arrow.down") { importer.showsSources = true }
                         .disabled(importer.isBusy || library.engine == nil)
-                        .keyboardShortcut("i", modifiers: [.command, .shift])
                         .accessibilityIdentifier("import")
                         .popover(isPresented: Bindable(importer).showsSources) {
                             ImportSourcesView { next = $0 }
@@ -33,6 +32,11 @@ private struct ImportModifier: ViewModifier {
                                 .onDisappear(perform: go)
                         }
                 }
+            }
+            .onChange(of: router.request, initial: true) {
+                if router.take(.importPhotos) { importer.showsSources = true }
+                if router.take(.importFromPhotos) { pickingPhotos = true }
+                if router.take(.importFromFiles) { picking = true }
             }
             .onChange(of: phase, initial: true) { if phase == .active { importer.cameras.look() } }
             .fileImporter(isPresented: $picking, allowedContentTypes: [.folder, .image, .rawImage, .movie], allowsMultipleSelection: true) { picked in
@@ -110,7 +114,7 @@ private struct CameraNotice: View {
             Label("“\(camera.name)” is connected", systemImage: camera.symbol).lineLimit(2)
             Spacer(minLength: 0)
             Button("Import…") { importer.open(camera) }
-                .buttonStyle(.borderedProminent).frame(minHeight: Design.row).accessibilityIdentifier("camera-import")
+                .buttonStyle(.borderedProminent).foregroundStyle(Design.onAccent).frame(minHeight: Design.row).accessibilityIdentifier("camera-import")
             Button("Not Now", systemImage: "xmark") { importer.cameras.answered() }
                 .labelStyle(.iconOnly).buttonStyle(.plain).frame(width: Design.row, height: Design.row).contentShape(.rect)
         }
@@ -134,7 +138,7 @@ private struct FollowingBar: View {
                 VStack(alignment: .leading) {
                     Text("New shots from “\(following.camera.name)” are added")
                     let count = following.summary.imported.count
-                    Text(count == 1 ? "1 so far" : "\(count) so far").font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                    Text(count == 1 ? "1 so far" : "\(count) so far").font(.caption).foregroundStyle(Design.quiet).monospacedDigit()
                 }
             } icon: {
                 if following.isWorking { ProgressView() } else { Image(systemName: following.camera.symbol) }

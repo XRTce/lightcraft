@@ -59,7 +59,7 @@ struct KeywordSetBar: View {
                     }
                 }
             } else if sets != nil {
-                Text("Keywords you add appear here, to use again.").font(.footnote).foregroundStyle(.secondary)
+                Text("Keywords you add appear here, to use again.").font(.footnote).foregroundStyle(Design.quiet)
             }
         }
         .background { keys }
@@ -124,7 +124,7 @@ struct KeywordSetsView: View {
                         }
                     }
                 } footer: {
-                    Text("A set holds nine keywords for one kind of work. In Info they are buttons, and with a keyboard Option-1 to Option-9. Option-0 goes to the next set.")
+                    Text("A set holds nine keywords for one kind of work. In Info they are buttons, and with a keyboard Option-1 to Option-9. Option-0 goes to the next set.").foregroundStyle(Design.quiet)
                 }
                 NavigationLink { KeywordSetForm(set: nil) { await load() } } label: { Label("New Set…", systemImage: "plus") }
                     .accessibilityIdentifier("keyword-set-new")
@@ -143,7 +143,7 @@ struct KeywordSetsView: View {
                 if set.name == sets?.current { Image(systemName: "checkmark").foregroundStyle(.tint).accessibilityLabel("In Use") }
             }
             let words = set.keywords.filter { !$0.isEmpty }.map(Keywords.shown)
-            Text(words.isEmpty ? String(localized: "Empty") : words.formatted()).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+            Text(words.isEmpty ? String(localized: "Empty") : words.formatted()).font(.footnote).foregroundStyle(Design.quiet).lineLimit(2)
         }
     }
 
@@ -171,13 +171,13 @@ private struct KeywordSetForm: View {
             Section {
                 ForEach(0..<9, id: \.self) { slot in
                     HStack {
-                        Text(slot + 1, format: .number).foregroundStyle(.secondary).monospacedDigit().accessibilityHidden(true)
+                        Text(slot + 1, format: .number).foregroundStyle(Design.quiet).monospacedDigit().accessibilityHidden(true)
                         TextField("Keyword", text: $keywords[slot]).autocorrectionDisabled().accessibilityLabel("Keyword \(slot + 1)")
                             .accessibilityIdentifier("keyword-slot-\(slot + 1)")
                     }
                 }
             } footer: {
-                Text("Travel > Alps puts Alps inside Travel.")
+                Text("Travel > Alps puts Alps inside Travel.").foregroundStyle(Design.quiet)
             }
         }
         .navigationTitle(set.map { $0.name } ?? String(localized: "New Set"))

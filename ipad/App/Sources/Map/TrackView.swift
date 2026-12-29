@@ -28,7 +28,7 @@ struct TrackView: View {
                     Section {
                         Button("Choose GPX File…", systemImage: "point.topleft.down.to.point.bottomright.curvepath") { picking = true }.accessibilityIdentifier("track-choose")
                     } footer: {
-                        Text("Record a track with your phone, watch or a logger while you photograph. LightCraft gives each photo the place where the track was when it was taken.")
+                        Text("Record a track with your phone, watch or a logger while you photograph. LightCraft gives each photo the place where the track was when it was taken.").foregroundStyle(Design.quiet)
                     }
                 }
             }
@@ -64,7 +64,7 @@ struct TrackView: View {
                 ForEach(offsets(track.offset), id: \.self) { Text(verbatim: $0 == "+00:00" ? "UTC" : "UTC\($0)").tag($0) }
             }
         } footer: {
-            Text("Tracks have world time. Say which time zone the camera’s clock was set to, unless the photos know it.")
+            Text("Tracks have world time. Say which time zone the camera’s clock was set to, unless the photos know it.").foregroundStyle(Design.quiet)
         }
         Section {
             Toggle("Also Photos That Have a Place", isOn: $replaces)

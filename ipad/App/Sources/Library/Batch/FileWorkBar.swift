@@ -10,7 +10,7 @@ struct FileWorkBar: View {
                 ProgressView(value: Double(min(work.done, work.total)), total: Double(work.total)) {
                     Text(work.title).font(.subheadline)
                 }
-                Text("\(work.done) of \(work.total)").font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
+                Text("\(work.done) of \(work.total)").font(.subheadline).monospacedDigit().foregroundStyle(Design.quiet)
                 Button("Stop", action: work.stop).frame(minHeight: Design.row)
             }
             .padding(.horizontal, 16)

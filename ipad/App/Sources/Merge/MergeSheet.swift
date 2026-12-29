@@ -101,7 +101,7 @@ struct MergeSheet: View {
                         Text("All \(photos.count) Photos into One").tag(false)
                     }
                 } footer: {
-                    Text("Your selection holds several exposure brackets. The preview shows the first.")
+                    Text("Your selection holds several exposure brackets. The preview shows the first.").foregroundStyle(Design.quiet)
                 }
             }
             if kind != .panorama {
@@ -139,7 +139,7 @@ struct MergeSheet: View {
                 Toggle("Adjust Light Automatically", isOn: $merger.options.autoSettings)
                 Toggle("Stack with Its Photos", isOn: $merger.options.stack)
             } footer: {
-                Text("The result is a new DNG beside the first photo. Your photos stay as they are.")
+                Text("The result is a new DNG beside the first photo. Your photos stay as they are.").foregroundStyle(Design.quiet)
             }
         }
         .formStyle(.grouped)

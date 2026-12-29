@@ -13,6 +13,8 @@ final class CropTool {
     var guide = CropGuide.thirds
     /// Lines for the perspective are drawn on the photo instead of cropping it.
     var drawsGuides = false
+    /// For the next time the tool is taken up.
+    @ObservationIgnored var startsWithGuides = false
     /// All of the photo is shown, and the next drag draws a new crop on it.
     var drawsBox = false
     /// Why the engine did less than asked, in its words.
@@ -46,7 +48,7 @@ final class CropTool {
 
     /// The tool is taken up, or another photo came into it.
     func enter() async {
-        (note, drawsGuides, drawsBox, entry) = (nil, false, false, nil)
+        (note, drawsGuides, startsWithGuides, drawsBox, entry) = (nil, startsWithGuides, false, false, nil)
         await loadAspects()
         guard let photo = editor.photo, let edits = library.edits, library.develop?.photo == photo,
             let history = await library.ask(.history, as: History.self), photo == editor.photo

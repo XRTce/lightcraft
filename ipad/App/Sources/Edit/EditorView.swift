@@ -6,7 +6,7 @@ struct EditorView: View {
     let photo: UInt64
     @State private var editor: EditorModel
     @Environment(LibraryModel.self) private var library
-    @Environment(\.dismiss) private var dismiss
+    @Environment(Router.self) private var router
     @AppStorage("edit.grid") private var grid = GuideGrid.none
     @AppStorage("edit.showsFocus") private var showsFocus = false
 
@@ -40,6 +40,7 @@ struct EditorView: View {
                         FilmstripView(editor: editor)
                     }
                     ToolPanel(editor: editor)
+                        .overlay { if !router.isKey, library.state.selection.active != editor.photo { ElsewhereView().background(Design.panel) } }
                         .frame(width: wide ? 340 : nil, height: wide ? nil : window.size.height * 0.46)
                     ToolRail(editor: editor, vertical: wide)
                 }
@@ -53,13 +54,19 @@ struct EditorView: View {
         // (the bar lies on the dark editor, whatever the rest of the app is)
         .toolbarColorScheme(.dark, for: .navigationBar)
         .task(id: photo) { editor.show(photo) }
-        .onAppear { library.editorAppeared() }
-        .onDisappear { library.editorDisappeared() }
         .background { PictureFollower(editor: editor) }
+        // (not in the menu, which would take these keys from a slider or curve that has them)
         .onKeyPress(.leftArrow) { step(-1) }
         .onKeyPress(.rightArrow) { step(1) }
-        .onKeyPress("y") { editor.compare = editor.compare == .sideBySide ? .off : .sideBySide; return .handled }
-        .onKeyPress("j") { editor.showClipping(!editor.adjust.showsClipping); return .handled }
+        .onAppear {
+            library.editorAppeared()
+            router.editor = editor
+            if let tool = router.wantedTool { (editor.tool, router.wantedTool) = (tool, nil) }
+        }
+        .onDisappear {
+            library.editorDisappeared()
+            if router.editor === editor { router.editor = nil }
+        }
     }
 
     private func step(_ by: Int) -> KeyPress.Result {

@@ -23,7 +23,6 @@ struct ColorSection: View {
                 .fixedSize()
                 .accessibilityIdentifier("white-balance")
                 AimButton(editor: editor, aim: .whiteBalance, title: "Pick a Neutral Spot", symbol: "eyedropper")
-                    .keyboardShortcut("w", modifiers: [])
             }
             ControlList(editor: editor, develop: develop, section: .color)
         }
@@ -122,7 +121,7 @@ struct PointColorView: View {
                     .accessibilityIdentifier("point-color-pick")
             }
             if samples.isEmpty {
-                Text("Pick a color in the photo to change only that color.").font(.footnote).foregroundStyle(.secondary)
+                Text("Pick a color in the photo to change only that color.").font(.footnote).foregroundStyle(Design.quiet)
             } else {
                 swatches
                 sliders

@@ -11,6 +11,7 @@ nonisolated final class Engine: Sendable {
     private let commands = DispatchQueue(label: "engine.commands", qos: .userInitiated)
     private let loupes = DispatchQueue(label: "engine.loupe", qos: .userInteractive)
     private let thumbnails = OperationQueue()
+    private let ahead = DispatchQueue(label: "engine.ahead", qos: .utility)
     /// Reading and importing a card takes minutes; everything else goes on meanwhile.
     private let exports = DispatchQueue(label: "engine.export", qos: .userInitiated)
     private let merges = DispatchQueue(label: "engine.merge", qos: .userInitiated)
@@ -26,19 +27,23 @@ nonisolated final class Engine: Sendable {
         let (events, continuation) = AsyncStream.makeStream(of: EngineEvent.self)
         self.events = events
         core.listen(listener: Listener(events: continuation))
+        core.setMemoryLimit(bytes: Memory.limit)
         thumbnails.maxConcurrentOperationCount = 3
         thumbnails.qualityOfService = .utility
     }
 
     /// The person's library, visible in Files. `nil` with `-demo` (UI tests, previews): a generated library in memory,
-    /// which photos cannot be copied into.
-    static var libraryFolder: URL? {
+    /// which photos cannot be copied into. With `-empty` (UI tests of the first launch): a new library.
+    static let libraryFolder: URL? = {
         #if DEBUG
         // (UI tests that import and export: a library of their own, on disk)
         if let folder = UserDefaults.standard.string(forKey: "testLibrary") { return URL(filePath: folder, directoryHint: .isDirectory) }
         #endif
-        return ProcessInfo.processInfo.arguments.contains("-demo") ? nil : URL.documentsDirectory.appending(path: "LightCraft Library")
-    }
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("-demo") { return nil }
+        if arguments.contains("-empty") { return URL.temporaryDirectory.appending(path: "Library \(UUID().uuidString)") }
+        return URL.documentsDirectory.appending(path: "LightCraft Library")
+    }()
 
     /// Where the engine keeps settings and downloaded models: its default is beside Documents, where iPadOS lets no app write.
     private static let settingsFolders: Void = {
@@ -204,6 +209,24 @@ nonisolated final class Engine: Sendable {
         try await on(loupes) { [core] in
             let view = try core.view(request: request)
             return (try view.pixels.cgImage(space: CGColorSpace.displayP3), view.histogram, view.key)
+        }
+    }
+
+    /// Decode the photos the person probably opens next, `most` of them. Returns those that are ready.
+    func prepareAhead(_ photo: UInt64, backward: Bool, most: Int, pixels: CGSize) async -> [UInt64] {
+        let ready = try? await on(ahead) { [core] in
+            core.prepareAhead(
+                photo: photo, backward: backward, most: UInt32(most), maxWidth: UInt32(pixels.width), maxHeight: UInt32(pixels.height),
+                availableMemory: UInt64(os_proc_available_memory()))
+        }
+        return ready ?? []
+    }
+
+    /// The editor's picture of a photo that is not on screen yet, behind everything the person waits for.
+    func frameAhead(_ request: ViewRequest, hdr: Bool) async throws -> (picture: LoupePicture, histogram: [Float], key: UInt64) {
+        try await on(ahead) { [core] in
+            let view = try core.frame(request: request, hdr: hdr)
+            return (try LoupePicture(view.frame), view.histogram, view.key)
         }
     }
 

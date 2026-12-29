@@ -51,7 +51,6 @@ struct MaskOverlay: View {
             tool.hand = nil
             return .handled
         }
-        .brushKeys($tool.brush.size)
     }
 
     private var pictureID: ObjectIdentifier? { (editor.detail?.image ?? editor.picture).map { ObjectIdentifier($0) } }

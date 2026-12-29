@@ -74,6 +74,8 @@ final class PhotoGridController: UICollectionViewController, UICollectionViewDat
         collectionView.dropDelegate = self
         collectionView.dragInteractionEnabled = true
         collectionView.accessibilityIdentifier = "photo-grid"
+        // (its headers grow with the text)
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (grid: PhotoGridController, _) in grid.layout.invalidateLayout() }
         collectionView.addGestureRecognizer(UIPinchGestureRecognizer(target: self, action: #selector(pinched)))
 
         let cell = UICollectionView.CellRegistration<PhotoCell, UInt64> { [weak self] cell, _, id in self?.fill(cell, with: id) }

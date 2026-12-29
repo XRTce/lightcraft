@@ -18,7 +18,7 @@ struct AdjustPanel: View {
                             AdjustActions(editor: editor, develop: develop.withoutControls).equatable()
                             AdjustNotices(editor: editor, develop: develop)
                             if let why = develop.previewOnly {
-                                Label(translated(why), systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.secondary)
+                                Label(translated(why), systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(Design.quiet)
                                     .padding(Design.margin)
                             }
                             ProfileRows(editor: editor, develop: develop).padding(.horizontal, Design.margin)
@@ -58,7 +58,8 @@ private struct AdjustActions: View, Equatable {
         HStack(spacing: 8) {
             Button("Auto", systemImage: "wand.and.sparkles") { library.run(.autoSettings([develop.photo])) }
                 .buttonStyle(.bordered)
-                .keyboardShortcut("a", modifiers: .shift)
+                .lineLimit(1)
+                .fixedSize()
             Picker("Treatment", selection: Binding { develop.blackAndWhite } set: { library.run(.blackAndWhite($0)) }) {
                 Text("Color").tag(false)
                 Text("B&W").tag(true)

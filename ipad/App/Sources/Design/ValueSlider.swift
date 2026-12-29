@@ -41,7 +41,7 @@ struct ValueSlider: View {
     var body: some View {
         VStack(spacing: 4) {
             HStack {
-                Text(title).foregroundStyle(shown == neutral ? .secondary : .primary)
+                Text(title).foregroundStyle(shown == neutral ? Design.quiet : .primary)
                 Spacer()
                 Button(number) {
                     typed = shown.formatted(.number.precision(.fractionLength(decimals)).grouping(.never))

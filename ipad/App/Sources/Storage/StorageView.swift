@@ -75,7 +75,7 @@ struct StorageView: View {
         } header: {
             Text("Folders on Drives")
         } footer: {
-            Text("The originals stay where they are and take no space on this iPad. LightCraft does not change them. Photos with a smart preview can be edited while the drive is away.")
+            Text("The originals stay where they are and take no space on this iPad. LightCraft does not change them. Photos with a smart preview can be edited while the drive is away.").foregroundStyle(Design.quiet)
         }
     }
 
@@ -115,7 +115,7 @@ struct StorageView: View {
         } header: {
             Text("Missing Originals")
         } footer: {
-            Text("Connect the drive they are on, or choose the folder they are in now. Ratings, keywords and albums work without the originals.")
+            Text("Connect the drive they are on, or choose the folder they are in now. Ratings, keywords and albums work without the originals.").foregroundStyle(Design.quiet)
         }
     }
 

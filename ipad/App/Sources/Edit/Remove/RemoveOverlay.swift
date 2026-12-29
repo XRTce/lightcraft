@@ -42,7 +42,6 @@ struct RemoveOverlay: View {
             (tool.note, tool.palette, tool.eye) = (nil, nil, nil)
         }
         .onChange(of: pictureID) { if canvas.isWaiting { canvas.clear() } }
-        .brushKeys($tool.brush.size)
     }
 
     private var pictureID: ObjectIdentifier? { (editor.detail?.image ?? editor.picture).map { ObjectIdentifier($0) } }

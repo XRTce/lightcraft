@@ -83,7 +83,7 @@ struct MetadataSettingsView: View {
         } header: {
             Text("XMP Files")
         } footer: {
-            Text("Information and edits are kept in the library. An XMP file beside each original also gives them to the desktop app and other editors. Files on a drive that is away are saved when it is back.")
+            Text("Information and edits are kept in the library. An XMP file beside each original also gives them to the desktop app and other editors. Files on a drive that is away are saved when it is back.").foregroundStyle(Design.quiet)
         }
     }
 
@@ -113,7 +113,7 @@ struct MetadataSettingsView: View {
             } header: {
                 Text("People")
             } footer: {
-                Text(models.models.contains { !$0.isDetector && $0.installed } ? "All of it happens on this iPad." : "Set this up in People, where the models and their terms are shown.")
+                Text(models.models.contains { !$0.isDetector && $0.installed } ? "All of it happens on this iPad." : "Set this up in People, where the models and their terms are shown.").foregroundStyle(Design.quiet)
             }
         }
     }
@@ -135,7 +135,7 @@ struct MetadataSettingsView: View {
         } header: {
             Text("Places")
         } footer: {
-            Text("Towns by GeoNames, CC BY 4.0. With them Info and the map fill in town and country without sending your photos’ places anywhere.")
+            Text("Towns by GeoNames, CC BY 4.0. With them Info and the map fill in town and country without sending your photos’ places anywhere.").foregroundStyle(Design.quiet)
         }
     }
 
@@ -149,7 +149,7 @@ struct MetadataSettingsView: View {
         } header: {
             Text("Focus")
         } footer: {
-            Text("For photos imported before LightCraft read where the camera had focused. Only some cameras write it.")
+            Text("For photos imported before LightCraft read where the camera had focused. Only some cameras write it.").foregroundStyle(Design.quiet)
         }
     }
 
@@ -163,7 +163,7 @@ struct MetadataSettingsView: View {
         } header: {
             Text("Lenses")
         } footer: {
-            Text("For photos imported before the lens list was downloaded. Photos that have a profile keep it. The correction is switched on only for photos you have not edited.")
+            Text("For photos imported before the lens list was downloaded. Photos that have a profile keep it. The correction is switched on only for photos you have not edited.").foregroundStyle(Design.quiet)
         }
     }
 

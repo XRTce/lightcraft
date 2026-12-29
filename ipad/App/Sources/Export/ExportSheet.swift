@@ -169,7 +169,7 @@ struct ExportSheet: View {
             }
         } footer: {
             VStack(alignment: .leading) {
-                if let bytes { Text("About \(size(bytes))").accessibilityIdentifier("export-size") }
+                if let bytes { Text("About \(size(bytes))").foregroundStyle(Design.quiet).accessibilityIdentifier("export-size") }
                 if let problem { Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(.red) }
             }
         }
@@ -401,7 +401,7 @@ private struct DetailSections: View {
                     TextField("Copyright", text: $settings[right: "copyright"])
                     TextField("Usage Terms", text: $settings[right: "usageTerms"])
                     TextField("Copyright Web Page", text: $settings[right: "copyrightUrl"]).textInputAutocapitalization(.never).keyboardType(.URL)
-                    Text("Empty fields keep what the photo says.").font(.footnote).foregroundStyle(.secondary)
+                    Text("Empty fields keep what the photo says.").font(.footnote).foregroundStyle(Design.quiet)
                 }
             }
         }

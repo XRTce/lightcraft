@@ -62,7 +62,7 @@ struct PeopleView: View {
                     VStack(spacing: 4) {
                         FaceImage(photo: person.photo, face: person.face).clipShape(.circle)
                         Text(person.name).font(.subheadline).lineLimit(1)
-                        Text("^[\(Int(person.photos)) photo](inflect: true)").font(.caption).foregroundStyle(.secondary)
+                        Text("^[\(Int(person.photos)) photo](inflect: true)").font(.caption).foregroundStyle(Design.quiet)
                     }
                     .opacity(model.hidden.contains(person.name) ? 0.5 : 1)
                     .contentShape(.rect)
@@ -83,7 +83,7 @@ struct PeopleView: View {
         VStack(alignment: .leading) {
             Text("Who Is This?").font(.title3.bold()).accessibilityAddTraits(.isHeader)
             Text("Without a name: ^[\(unnamed.total) face](inflect: true). Look-alikes are next to each other: choose those of one person and name them together.")
-                .font(.subheadline).foregroundStyle(.secondary)
+                .font(.subheadline).foregroundStyle(Design.quiet)
             FaceGrid(faces: unnamed.faces, chosen: $chosen)
         }
     }
@@ -94,7 +94,7 @@ struct PeopleView: View {
             Spacer()
             Text("\(chosen.count) chosen").monospacedDigit()
             Spacer()
-            Button("Name…") { naming = true }.buttonStyle(.borderedProminent).accessibilityIdentifier("name-faces")
+            Button("Name…") { naming = true }.buttonStyle(.borderedProminent).foregroundStyle(Design.onAccent).accessibilityIdentifier("name-faces")
         }
         .padding()
         .frame(maxWidth: 480)
@@ -220,7 +220,7 @@ struct PersonView: View {
             Button("Cancel") { chosen = [] }
             Spacer()
             if !wrong.isEmpty { Button("Not \(name)", role: .destructive) { apply(Array(wrong), nil) } }
-            if !new.isEmpty { Button("This Is \(name)") { apply(Array(new), name) }.buttonStyle(.borderedProminent) }
+            if !new.isEmpty { Button("This Is \(name)") { apply(Array(new), name) }.buttonStyle(.borderedProminent).foregroundStyle(Design.onAccent) }
         }
         .padding()
         .frame(maxWidth: 480)

@@ -51,7 +51,7 @@ struct MaskEffectsView: View {
                     } description: {
                         Text("Set a mask's sliders and choose Save as Effect, or import effects from a file.")
                     } actions: {
-                        Button("Import…") { isImporting = true }.buttonStyle(.borderedProminent)
+                        Button("Import…") { isImporting = true }.buttonStyle(.borderedProminent).foregroundStyle(Design.onAccent)
                     }
                 }
             }
@@ -143,7 +143,7 @@ struct MaskEffectsView: View {
         } header: {
             Text("New Masks Start With")
         } footer: {
-            Text("Using an effect on a mask also sets it here for the next mask of that kind.")
+            Text("Using an effect on a mask also sets it here for the next mask of that kind.").foregroundStyle(Design.quiet)
         }
     }
 

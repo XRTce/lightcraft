@@ -51,7 +51,7 @@ struct VideoStage: View {
                 .accessibilityIdentifier("video-clip")
             }
             .disabled(saving)
-            Text("The original stays as it is.").font(.caption).foregroundStyle(.secondary)
+            Text("The original stays as it is.").font(.caption).foregroundStyle(Design.quiet)
         }
         .padding()
     }

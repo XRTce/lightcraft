@@ -3,6 +3,7 @@ import SwiftUI
 
 @main
 struct LightCraftPadApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var model: LibraryModel
     @State private var importer: ImportModel
     @State private var backup: BackupModel
@@ -21,16 +22,36 @@ struct LightCraftPadApp: App {
         let exporter = ExportModel(library: model)
         _exporter = State(initialValue: exporter)
         _merger = State(initialValue: MergeModel(library: model))
+        AppDelegate.library = model
         Staging.removeAll()
         AppDependencyManager.shared.add(dependency: model)
         AppDependencyManager.shared.add(dependency: exporter)
     }
 
     var body: some Scene {
-        WindowGroup {
-            Group {
-                if let error = model.openFailure { LibraryUnavailableView(error: error) } else { ShellView() }
-            }
+        WindowGroup { shared(ShellView()) }
+            .commands { AppMenus(library: model) }
+        WindowGroup("Photo", id: "photo", for: UInt64.self) { photo in shared(PhotoWindow(photo: photo.wrappedValue)) }
+    }
+
+    /// UI tests of the light and dark look. Everywhere else the system decides.
+    private static let demoLook: ColorScheme? = {
+        #if DEBUG
+        switch UserDefaults.standard.string(forKey: "demoLook") {
+        case "dark": return .dark
+        case "light": return .light
+        default: return nil
+        }
+        #else
+        return nil
+        #endif
+    }()
+
+    /// Any window may be the first after a launch: iPadOS brings back those that were open.
+    private func shared(_ window: some View) -> some View {
+        Group {
+            if let error = model.openFailure { LibraryUnavailableView(error: error) } else { window }
+        }
             .environment(model)
             .environment(importer)
             .environment(backup)
@@ -40,11 +61,12 @@ struct LightCraftPadApp: App {
                 await storage.openFolders()
                 model.start()
             }
+            .task(id: model.engine == nil) { if model.engine != nil { await model.ahead.load(model) } }
             .task(id: phase) { if phase == .active { await storage.watch() } }
             .debugOverlay()
+            .preferredColorScheme(Self.demoLook)
             .environment(exporter)
             .environment(merger)
             .followsLifecycle(of: model, phase: phase)
-        }
     }
 }

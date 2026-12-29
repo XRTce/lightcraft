@@ -21,9 +21,9 @@ struct FaceSetup: View {
                         await people.refresh()
                     }
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.borderedProminent).foregroundStyle(Design.onAccent)
             } else {
-                Button("Set Up…") { choosing = true }.buttonStyle(.borderedProminent).accessibilityIdentifier("faces-setup")
+                Button("Set Up…") { choosing = true }.buttonStyle(.borderedProminent).foregroundStyle(Design.onAccent).accessibilityIdentifier("faces-setup")
             }
         }
         .padding()
@@ -110,7 +110,7 @@ private struct FaceModelTerms: View {
                 } header: {
                     Text("Recognition Model")
                 } footer: {
-                    Text("Models are made by others and have their own terms. Some do not allow commercial use.")
+                    Text("Models are made by others and have their own terms. Some do not allow commercial use.").foregroundStyle(Design.quiet)
                 }
                 ForEach(wanted) { model in
                     Section(model.name) {

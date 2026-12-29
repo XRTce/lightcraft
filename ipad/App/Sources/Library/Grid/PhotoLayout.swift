@@ -22,7 +22,8 @@ final class PhotoLayout: UICollectionViewLayout {
         guard let collectionView else { return }
         let left = collectionView.safeAreaInsets.left
         let width = collectionView.bounds.width - left - collectionView.safeAreaInsets.right
-        guard isStale || laidOut.width != width || laidOut.left != left else { return }
+        let header = hasHeaders ? max(48, UIFontMetrics(forTextStyle: .headline).scaledValue(for: 40, compatibleWith: collectionView.traitCollection)) : 0
+        guard isStale || laidOut.width != width || laidOut.left != left || geometry.header != header else { return }
         // (a grid at its top stays there)
         let isAtTop = collectionView.bounds.minY <= -collectionView.adjustedContentInset.top + 1
         if laidOut.width != 0, laidOut.width != width, !geometry.frames.isEmpty, !isAtTop {
@@ -31,7 +32,7 @@ final class PhotoLayout: UICollectionViewLayout {
         laidOut = (width, left)
         isStale = false
         geometry = GridGeometry(
-            width: width, left: left, aspects: aspects, sections: counts, style: style, size: size, header: hasHeaders ? 48 : 0)
+            width: width, left: left, aspects: aspects, sections: counts, style: style, size: size, header: header)
     }
 
     override func invalidateLayout(with context: UICollectionViewLayoutInvalidationContext) {

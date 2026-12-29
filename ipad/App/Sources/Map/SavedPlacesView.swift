@@ -55,7 +55,7 @@ struct SavedPlacesView: View {
         Section {
             Button("Keep the List as It Is") { Task { await map.change(.confirmPlaces) } }
         } footer: {
-            Text("Some saved places could not be read. Until you check the list and keep it, exports leave out the position of every photo, so that no private place gets out.")
+            Text("Some saved places could not be read. Until you check the list and keep it, exports leave out the position of every photo, so that no private place gets out.").foregroundStyle(Design.quiet)
         }
     }
 
@@ -156,7 +156,7 @@ struct SavedPlaceForm: View {
                 Section {
                     Toggle("Private", isOn: $place.private).accessibilityIdentifier("place-private")
                 } footer: {
-                    Text("Exports leave out the position of photos taken in a private place.")
+                    Text("Exports leave out the position of photos taken in a private place.").foregroundStyle(Design.quiet)
                 }
                 if !folders.isEmpty {
                     Picker("Folder", selection: $place.folder) {
