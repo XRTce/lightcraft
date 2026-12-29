@@ -243,7 +243,7 @@ final class DataScreensTests: XCTestCase {
         tap(name)
         name.typeText("Wedding")
         let first = app.textFields["keyword-slot-1"]
-        tap(first)
+        tapAtRest(first)
         first.typeText("Bride")
         keep("keyword-set-form")
         tapAtRest(app.buttons["keyword-set-save"])

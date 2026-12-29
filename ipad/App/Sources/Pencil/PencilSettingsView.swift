@@ -34,12 +34,14 @@ struct PencilSettingsView: View {
                     VStack(alignment: .leading) {
                         Text("Pressure Changes the Brush")
                         Slider(value: $amount, in: 0...1, step: 0.1) { Text("Pressure Changes the Brush") } minimumValueLabel: { Text("Off") } maximumValueLabel: { Text("Full") }
+                            .accessibilityValue(Text(amount.formatted(.percent.precision(.fractionLength(0)))))
                             .accessibilityIdentifier("pencil-amount")
                     }
                     VStack(alignment: .leading) {
                         Text("Hand")
                         Slider(value: $firmness, in: -1...1, step: 0.1) { Text("Hand") } minimumValueLabel: { Text("Gentle") } maximumValueLabel: { Text("Firm") }
                             .disabled(amount == 0)
+                            .accessibilityValue(Text(firmness.formatted(.number.precision(.fractionLength(0...1)))))
                             .accessibilityIdentifier("pencil-pressure")
                     }
                     Toggle("Tilt Widens the Brush", isOn: $tiltWidens)

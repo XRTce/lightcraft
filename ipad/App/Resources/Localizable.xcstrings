@@ -8566,6 +8566,16 @@
         }
       }
     },
+    "Landscape Page" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Querformat"
+          }
+        }
+      }
+    },
     "Larger Brush" : {
       "localizations" : {
         "de" : {
@@ -12917,6 +12927,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Porträt"
+          }
+        }
+      }
+    },
+    "Portrait Page" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hochformat"
           }
         }
       }

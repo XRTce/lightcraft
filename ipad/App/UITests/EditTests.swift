@@ -35,7 +35,10 @@ final class EditTests: XCTestCase {
     @MainActor
     func testEditAPhoto() {
         let app = openPhoto()
-        XCTAssertTrue(element("histogram", in: app).exists)
+        // (the app keeps the scope chosen last)
+        app.buttons["scope-menu"].tap()
+        app.buttons["Histogram"].firstMatch.tap()
+        XCTAssertTrue(element("histogram", in: app).waitForExistence(timeout: 20))
         open("Tone Curve", in: app)
         XCTAssertTrue(element("curve", in: app).waitForExistence(timeout: 10))
         keep("edit-curve")

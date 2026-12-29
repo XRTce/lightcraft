@@ -56,11 +56,15 @@ any release in a store.
 **Not there yet.** AI masks use Apple's subject recognition, not SAM 3, so there is no "describe it" mask. HDR edits render on the
 CPU. No Live Photo pairing, no printer profiles from files, no photo on a second screen.
 
-**Test.** @TESTS@
+**Test.** 86 tests of the bridge and 266 of the app (180 unit, the rest through the interface, with screenshots). They check, among others:
+a card pulled during import, a full disk, two windows on one library, and an export equal to the desktop's.
 
 **Verification.** Ran: the bridge's tests, `cargo fmt` and `clippy` on a Mac; the app's tests in four iPad simulators (mini, 11, 13
 inch and the standard iPad). Did not run: `cargo xtask ci`, as no shared code changed. Little tested on real iPads: speed and heat
 over a long session, SD cards and cameras, Pencil pressure, 45 MP merges within an iPad's memory.
 
 **Accessibility.** Controls have names and values, sliders also take arrow keys, and text follows Dynamic Type. Nobody has gone
-through the app with VoiceOver from import to export yet. @AUDIT@
+through the app with VoiceOver from import to export yet. Five tests run
+Xcode's accessibility audit over the main screens, and **they fail**: they report text sizes and contrast, many of them on the
+system's own navigation bars and segmented controls. 43 texts we measured in screenshots of the editor have 4.5:1 or more; the
+others are not settled.

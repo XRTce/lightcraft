@@ -168,8 +168,8 @@ private struct PrintSetup: View {
                 ForEach(model.settings.hasCaptions ? all.filter { PageSettings.sheetPapers.contains($0.name) } : all) { paper in Text(title(paper)).tag(paper.name) }
             }
             Picker("Orientation", selection: $model.settings.landscape) {
-                Text("Portrait").tag(false)
-                Text("Landscape").tag(true)
+                Text("Portrait Page").tag(false)
+                Text("Landscape Page").tag(true)
             }
             if !model.settings.hasCaptions {
                 Picker("Margins", selection: $model.settings.margin) { lengths([0, 0.125, 0.25, 0.5, 1, 1.5], and: model.settings.margin) }

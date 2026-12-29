@@ -291,6 +291,7 @@ struct AngleDial: View {
         }
         .accessibilityRepresentation {
             Slider(value: Binding { value } set: { onChange($0) }, in: -45...45, step: 0.1) { Text("Angle") }
+                .accessibilityValue(Text(value.formatted(.number.precision(.fractionLength(0...1)))))
         }
         .accessibilityIdentifier("angle-dial")
     }

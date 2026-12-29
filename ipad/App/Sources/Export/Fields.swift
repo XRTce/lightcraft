@@ -13,6 +13,7 @@ struct NumberSlider: View {
             LabeledContent(title) { Text(value.formatted(.number.precision(.fractionLength(0...1))) + unit).monospacedDigit() }
                 .accessibilityHidden(true)
             Slider(value: $value, in: range, step: range.upperBound - range.lowerBound >= 50 ? 1 : 0.1) { Text(title) }
+                .accessibilityValue(Text(value.formatted(.number.precision(.fractionLength(0...1))) + unit))
         }
     }
 }
