@@ -18,7 +18,7 @@ extension LibraryModel {
             target.rating = Int(photo.rating)
             target.flag = photo.flag == .pick ? "pick" : photo.flag == .reject ? "reject" : "none"
             target.label = photo.label
-            target.isStacked = photo.stacked
+            target.isStacked = photo.stack != nil
             target.isInBurst = photo.burst != nil
             target.isRaw = photo.raw
         }

@@ -108,6 +108,7 @@ struct EditorView: View {
         }
         .clipped()
         .overlay(alignment: .topLeading) { if editor.showsBefore { Text("Before").badge() } }
+        .overlay(alignment: .top) { NoticeView() }
         .overlay(alignment: .bottom) { if editor.isProofing, !editor.isCropping { ProofBar(editor: editor) } }
     }
 }

@@ -42,16 +42,16 @@ final class PencilGestures: NSObject, UIPencilInteractionDelegate {
 
     func pencilInteraction(_ interaction: UIPencilInteraction, didReceiveTap tap: UIPencilInteraction.Tap) {
         pencil.showed(.doubleTap)
-        act(PencilAction(UIPencilInteraction.preferredTapAction), tap.hoverPose)
+        act(PencilSettings.chosen(PencilSettings.tapKey) ?? PencilAction(UIPencilInteraction.preferredTapAction), tap.hoverPose)
     }
 
     func pencilInteraction(_ interaction: UIPencilInteraction, didReceiveSqueeze squeeze: UIPencilInteraction.Squeeze) {
         pencil.showed(.squeeze)
         guard squeeze.phase == .ended else { return }
-        act(PencilAction(UIPencilInteraction.preferredSqueezeAction), squeeze.hoverPose)
+        act(PencilSettings.chosen(PencilSettings.squeezeKey) ?? PencilAction(UIPencilInteraction.preferredSqueezeAction), squeeze.hoverPose)
     }
 
     private func act(_ action: PencilAction, _ pose: UIPencilHoverPose?) {
-        pencil.onAction?(action, pose.map { CGPoint(x: $0.location.x - view.bounds.minX, y: $0.location.y - view.bounds.minY) })
+        pencil.act(action, at: pose.map { CGPoint(x: $0.location.x - view.bounds.minX, y: $0.location.y - view.bounds.minY) })
     }
 }

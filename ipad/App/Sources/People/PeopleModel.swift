@@ -28,6 +28,16 @@ nonisolated struct FaceModels: Decodable, Sendable {
         let selected: Bool
         /// Where it can be downloaded from; `nil`: nowhere.
         let downloadHost: String?
+        /// Which to choose and why; of a model LightCraft has not tried, what its maker says about it.
+        var about: String? {
+            switch id {
+            case "sface-2021dec":
+                String(localized: "Recommended for most libraries: small, and about seven times faster, so it needs less time and battery. In LightCraft’s own test with 755 faces it suggested a name for 88 of 100, and 97 to 98 of 100 suggestions were right. What it was trained on is not documented, and whether commercial use is allowed is unclear.")
+            case "auraface-v1":
+                String(localized: "Choose this if you use your photos commercially: its license allows that. It is large and about seven times slower. In the same test it was more hesitant: it suggested a name for 56 of 100 faces, and 96 to 97 of 100 suggestions were right. According to its maker, it recognizes people of some ethnicities less well.")
+            default: provenance.flatMap { $0.isEmpty ? nil : $0 }
+            }
+        }
         var isDetector: Bool { role.lowercased().hasPrefix("detect") }
     }
     let enabled: Bool

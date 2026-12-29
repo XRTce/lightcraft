@@ -82,6 +82,35 @@ final class ToolTourTests: XCTestCase {
         keep("mask-sky")
     }
 
+    /// Edit one mask, then another: the sliders are always those of the mask that was tapped last.
+    @MainActor
+    func testGoFromOneMaskToAnother() {
+        let app = openAPhoto(tool: "mask"), exposure = app.sliders["Exposure"]
+        let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'mask-row-'"))
+        for count in 1...2 {
+            app.buttons["mask-add"].tap()
+            app.buttons["mask-add-luminanceRange"].tap()
+            XCTAssertTrue(rows.element(boundBy: count - 1).waitForExistence(timeout: 30))
+        }
+        XCTAssertTrue(exposure.waitForExistence(timeout: 30))
+        let neutral = exposure.value as? String
+        app.reveal(exposure)
+        exposure.dragThumb(by: 0.2)
+        expect(exposure, toLeave: neutral)
+        let second = exposure.value as? String
+        for _ in 1...2 {
+            rows.element(boundBy: 0).tap()
+            XCTAssertTrue(rows.element(boundBy: 0).wait(for: \.isSelected, toEqual: true, timeout: 10))
+            expect(exposure, toLeave: second)
+            XCTAssertEqual(exposure.value as? String, neutral, "the first mask was not changed")
+            rows.element(boundBy: 1).tap()
+            XCTAssertTrue(rows.element(boundBy: 1).wait(for: \.isSelected, toEqual: true, timeout: 10))
+            expect(exposure, toLeave: neutral)
+            XCTAssertEqual(exposure.value as? String, second)
+        }
+        keep("mask-switched")
+    }
+
     @MainActor
     func testSaveAndManageAnEffect() {
         let app = openAPhoto(tool: "mask")

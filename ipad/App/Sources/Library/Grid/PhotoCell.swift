@@ -6,7 +6,7 @@ final class PhotoCell: UICollectionViewCell {
     struct Contents: Equatable {
         var photo: GridPhoto
         var version: Int
-        var isStacked = false
+        var stack: StackMark?
         var isMissing = false
         /// Missing, but its smart preview is here: it can be edited.
         var hasStandIn = false
@@ -14,7 +14,28 @@ final class PhotoCell: UICollectionViewCell {
         var isSelecting = false
     }
 
+    /// The stack the photo is in. An open one has a colour: a line along the top of all its photos, and their numbers.
+    struct StackMark: Equatable {
+        var position: Int
+        var count: Int
+        /// `nil`: closed.
+        var tone: Int?
+        /// The next photo, or the one before, is in it as well.
+        var goesOn = false
+        var cameBefore = false
+
+        /// White text on each has a contrast of 4.5 or more.
+        private static let colors: [UInt32] = [0x0B6BCB, 0xB3400A, 0x7A3DB8, 0x11773A, 0xB3266B, 0x0F7278]
+        var color: UIColor? {
+            tone.map { tone in
+                let rgb = Self.colors[tone % Self.colors.count]
+                return UIColor(red: CGFloat(rgb >> 16 & 255) / 255, green: CGFloat(rgb >> 8 & 255) / 255, blue: CGFloat(rgb & 255) / 255, alpha: 1)
+            }
+        }
+    }
+
     private let picture = UIImageView()
+    private let line = UIView()
     private let marks = MarksLabel()
     private let check = UIImageView()
     private let problem = UIImageView(image: UIImage(systemName: "exclamationmark.triangle"))
@@ -41,6 +62,14 @@ final class PhotoCell: UICollectionViewCell {
         var look = UIButton.Configuration.plain()
         look.image = UIImage(systemName: "square.stack.3d.up.fill")
         look.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(textStyle: .footnote)
+        look.imagePadding = 4
+        look.titleLineBreakMode = .byClipping
+        look.contentInsets = NSDirectionalEdgeInsets(top: 12, leading: 14, bottom: 12, trailing: 14)
+        look.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer {
+            var text = $0
+            text.font = .monospacedDigitSystemFont(ofSize: UIFont.preferredFont(forTextStyle: .footnote).pointSize, weight: .semibold)
+            return text
+        }
         look.baseForegroundColor = .white
         look.background.backgroundColor = UIColor.black.withAlphaComponent(0.55)
         look.background.backgroundInsets = NSDirectionalEdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8)
@@ -48,6 +77,10 @@ final class PhotoCell: UICollectionViewCell {
         stack.configuration = look
         stack.addAction(UIAction { [weak self] _ in self?.toggleStack() }, for: .primaryActionTriggered)
         for view in [picture, problem, marks, stack, check] { contentView.addSubview(view) }
+        line.layer.cornerRadius = 3
+        line.isUserInteractionEnabled = false
+        // (not in the content view, which would cut it off where it reaches over to the next photo)
+        addSubview(line)
         isAccessibilityElement = true
         focusEffect = UIFocusHaloEffect()
     }
@@ -62,10 +95,17 @@ final class PhotoCell: UICollectionViewCell {
         if let contents { marks.show(contents, in: bounds.width) }
         let (size, gap) = (marks.sizeThatFits(bounds.size), marks.gap)
         marks.frame = CGRect(x: gap, y: bounds.maxY - size.height - gap, width: min(size.width, bounds.width - 2 * gap), height: size.height)
-        stack.frame = CGRect(x: bounds.maxX - 44, y: 0, width: 44, height: 44)
-        let mark = check.intrinsicContentSize
+        let badge = min(max(44, stack.sizeThatFits(bounds.size).width), bounds.width)
+        stack.frame = CGRect(x: bounds.maxX - badge, y: 0, width: badge, height: 44)
+        // (over the gap to the next photo, so the line of a stack is one)
+        let mark = contents?.stack
+        line.frame = CGRect(x: 0, y: 0, width: bounds.width + (mark?.goesOn == true ? 3 : 0), height: 6)
+        line.layer.maskedCorners = [
+            mark?.cameBefore == true ? [] : [.layerMinXMinYCorner, .layerMinXMaxYCorner], mark?.goesOn == true ? [] : [.layerMaxXMinYCorner, .layerMaxXMaxYCorner],
+        ]
+        let tick = check.intrinsicContentSize
         // (at the top: the marks are at the bottom, and in a narrow photo they take its whole width)
-        check.frame = CGRect(x: 6, y: 6, width: mark.width, height: mark.height)
+        check.frame = CGRect(x: 6, y: line.isHidden ? 6 : 10, width: tick.width, height: tick.height)
     }
 
     override func prepareForReuse() {
@@ -83,7 +123,7 @@ final class PhotoCell: UICollectionViewCell {
                 picture.image = Thumbnails.shared.last(contents.photo.id)
                 problem.isHidden = true
             }
-            stack.isHidden = !contents.isStacked
+            show(contents.stack)
             picture.alpha = contents.photo.flag == .reject ? 0.35 : 1
             describe()
             setNeedsLayout()
@@ -126,6 +166,15 @@ final class PhotoCell: UICollectionViewCell {
         accessibilityValue = text(of: error)
     }
 
+    private func show(_ mark: StackMark?) {
+        stack.isHidden = mark == nil
+        line.isHidden = mark?.tone == nil
+        guard let mark else { return }
+        line.backgroundColor = mark.color
+        stack.configuration?.title = mark.tone == nil ? "\(mark.count)" : "\(mark.position)/\(mark.count)"
+        stack.configuration?.background.backgroundColor = mark.color ?? UIColor.black.withAlphaComponent(0.55)
+    }
+
     private func toggleStack() { if let contents { onStack?(contents.photo.id) } }
 
     private func describe() {
@@ -140,10 +189,12 @@ final class PhotoCell: UICollectionViewCell {
         if let label = photo.label { parts.append(PhotoActions.title(ofLabel: label)) }
         if photo.edited { parts.append(String(localized: "Edited")) }
         if photo.video { parts.append(String(localized: "Video")) }
-        if contents.isStacked { parts.append(String(localized: "In a stack")) }
+        if let stack = contents.stack {
+            parts.append(stack.tone == nil ? String(localized: "Closed stack of \(stack.count)") : String(localized: "Number \(stack.position) of \(stack.count) in a stack"))
+        }
         if contents.isMissing { parts.append(contents.hasStandIn ? String(localized: "Original not connected, can be edited") : String(localized: "Original not found")) }
         accessibilityValue = parts.joined(separator: ", ")
-        accessibilityCustomActions = contents.isStacked
+        accessibilityCustomActions = contents.stack != nil
             ? [UIAccessibilityCustomAction(name: String(localized: "Expand or collapse the stack")) { [weak self] _ in self?.toggleStack(); return true }] : nil
     }
 

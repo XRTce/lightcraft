@@ -453,13 +453,19 @@ final class MaskTool {
         }
     }
 
-    func act(_ action: PencilAction, at tip: CGPoint?) {
+    /// `false`: nothing to do for it now.
+    func act(_ action: PencilAction, at tip: CGPoint?) -> Bool {
         switch action {
-        case .nothing: break
-        case .toggleEraser: if hand == .brush { erases.toggle() }
-        case .previousTool: hand = hand == .brush ? nil : .brush
+        case .toggleEraser where hand == .brush:
+            erases.toggle()
+            library.notice = erases ? String(localized: "Erase") : String(localized: "Paint")
+        case .previousTool:
+            hand = hand == .brush ? nil : .brush
+            library.notice = hand == .brush ? String(localized: "Brush") : String(localized: "Move and Zoom")
         case .showPalette: palette = palette == nil ? tip ?? CGPoint(x: editor.frame.midX, y: editor.frame.midY) : nil
+        default: return false
         }
+        return true
     }
 }
 

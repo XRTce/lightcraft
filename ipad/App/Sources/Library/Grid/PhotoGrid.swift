@@ -117,6 +117,8 @@ final class PhotoGridController: UICollectionViewController, UICollectionViewDat
         if collectionView.isEditing != contents.isSelecting { collectionView.isEditing = contents.isSelecting }
 
         let ids = contents.photos.map(\.id)
+        stackTones = [:]
+        for photo in contents.photos { if let stack = photo.stack, stack.open, stackTones[stack.id] == nil { stackTones[stack.id] = stackTones.count } }
         let sections = Self.sections(contents.groups, photos: ids.count)
         if ids != self.ids || sections.titles != titles || sections.sizes != sectionSizes {
             show(ids, sections, contents)
@@ -184,11 +186,21 @@ final class PhotoGridController: UICollectionViewController, UICollectionViewDat
         return photos[place]
     }
 
+    /// Numbers the open stacks in view, so that neighbours get different colours.
+    private var stackTones: [UInt64: Int] = [:]
+
+    private func stackMark(_ photo: GridPhoto) -> PhotoCell.StackMark? {
+        guard let stack = photo.stack, let photos = grid?.contents.photos, let place = places[photo.id] else { return nil }
+        func isSame(_ i: Int) -> Bool { photos.indices.contains(i) && photos[i].stack?.id == stack.id }
+        return PhotoCell.StackMark(
+            position: Int(stack.position), count: Int(stack.count), tone: stack.open ? stackTones[stack.id] : nil, goesOn: isSame(place + 1), cameBefore: isSame(place - 1))
+    }
+
     private func fill(_ cell: PhotoCell, with id: UInt64) {
         guard let contents = grid?.contents, let photo = photo(id) else { return }
         cell.show(
             PhotoCell.Contents(
-                photo: photo, version: contents.version(id), isStacked: photo.stacked, isMissing: contents.missing.contains(id),
+                photo: photo, version: contents.version(id), stack: stackMark(photo), isMissing: contents.missing.contains(id),
                 hasStandIn: contents.standIns.contains(id),
                 isSelecting: contents.isSelecting),
             pixels: pixels, engine: contents.engine, onStack: { [weak self] in self?.library.run(.toggleStack([$0])) })

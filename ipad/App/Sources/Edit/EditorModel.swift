@@ -121,7 +121,21 @@ final class EditorModel {
     private var pixels = CGSize.zero
     private var visible: Part?
 
-    init(library: LibraryModel) { self.library = library }
+    init(library: LibraryModel) {
+        self.library = library
+        pencil.otherwise = { [weak self] in self?.act($0) }
+    }
+
+    /// A double-tap or squeeze of the Pencil the tool in use has no use for. Without a brush there is nothing to erase with and no
+    /// palette, and doing nothing would look like a fault: those show the photo without its edits, and again with them.
+    private func act(_ action: PencilAction) {
+        switch action {
+        case .nothing: break
+        case .previousTool: if tool != previousTool { tool = previousTool }
+        case .undo: library.run(.undo)
+        case .toggleEraser, .showPalette, .showOriginal: showsBefore.toggle()
+        }
+    }
 
     var isCropping: Bool { tool == .crop }
     /// The crop tool's picture has no counterpart to compare with.

@@ -285,6 +285,10 @@ final class LibraryModel {
             state = try await engine.ask(.libraryState)
             if changes.history { try await refreshAlbums(engine) }
         }
+        if changes.mask {
+            let state: LibraryState = try await engine.ask(.libraryState)
+            if state != self.state { self.state = state }
+        }
         if changes.develop || changes.selection { try await refreshDevelop(engine) }
         if changes.history {
             LabelNames.set(try await engine.ask(.labelNames))

@@ -1,7 +1,10 @@
 import Foundation
 
 /// What a double-tap or a squeeze of the Pencil does here.
-nonisolated enum PencilAction: Equatable, Sendable { case nothing, toggleEraser, previousTool, showPalette }
+nonisolated enum PencilAction: String, CaseIterable, Identifiable, Sendable {
+    case toggleEraser, previousTool, showPalette, showOriginal, undo, nothing
+    var id: String { rawValue }
+}
 
 /// How hard one must press for how much paint.
 nonisolated struct PressureCurve: Equatable, Sendable {
@@ -75,6 +78,9 @@ nonisolated struct PencilRoll: Sendable {
 /// Values people set once for all windows.
 nonisolated enum PencilSettings {
     static let firmnessKey = "pencil.firmness", amountKey = "pencil.amount", tiltKey = "pencil.tiltWidens", rollKey = "pencil.rollTurns", onlyKey = "pencil.onlyDraws"
+    static let tapKey = "pencil.tap", squeezeKey = "pencil.squeeze"
+    /// What the person chose here for this gesture; `nil`: the system's setting counts.
+    static func chosen(_ key: String) -> PencilAction? { store.string(forKey: key).flatMap(PencilAction.init) }
     private static var store: UserDefaults { .standard }
 
     /// A mask wants an even brush.

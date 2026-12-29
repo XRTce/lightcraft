@@ -381,20 +381,25 @@ struct ToolPlacementTests {
         let (editor, _) = try await editor()
         let masks = editor.masks, remover = editor.remover
         masks.hand = .brush
-        masks.act(.toggleEraser, at: nil)
-        #expect(masks.erases)
-        masks.act(.toggleEraser, at: nil)
-        #expect(!masks.erases)
-        masks.act(.showPalette, at: CGPoint(x: 5, y: 6))
+        #expect(masks.act(.toggleEraser, at: nil) && masks.erases)
+        #expect(masks.act(.toggleEraser, at: nil) && !masks.erases)
+        #expect(masks.act(.showPalette, at: CGPoint(x: 5, y: 6)))
         #expect(masks.palette == CGPoint(x: 5, y: 6))
-        masks.act(.showPalette, at: nil)
+        #expect(masks.act(.showPalette, at: nil))
         #expect(masks.palette == nil)
-        masks.act(.previousTool, at: nil)
-        #expect(masks.hand == nil)
-        masks.act(.toggleEraser, at: nil)
-        #expect(!masks.erases, "without a brush there is nothing to erase with")
+        #expect(masks.act(.previousTool, at: nil) && masks.hand == nil)
+        // Without a brush there is nothing to erase with: the photo's edits go off and on, in every tool.
+        editor.pencil.onAction = { masks.act($0, at: $1) }
+        editor.pencil.act(.toggleEraser, at: nil)
+        #expect(!masks.erases && editor.showsBefore)
+        editor.pencil.onAction = nil
+        editor.pencil.act(.toggleEraser, at: nil)
+        #expect(!editor.showsBefore)
+        editor.pencil.act(.nothing, at: nil)
+        #expect(!editor.showsBefore)
         (editor.tool, editor.tool) = (.crop, .remove)
-        remover.act(.previousTool, at: nil)
+        editor.pencil.onAction = { remover.act($0, at: $1) }
+        editor.pencil.act(.previousTool, at: nil)
         #expect(editor.tool == .crop)
     }
 }

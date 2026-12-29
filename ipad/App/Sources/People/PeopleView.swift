@@ -7,6 +7,7 @@ struct PeopleView: View {
     @Environment(LibraryModel.self) private var library
     @State private var chosen: Set<Face> = []
     @State private var naming = false
+    @State private var choosesModel = false
     @State private var showsHidden = false
     /// Shows a person's photos in the grid; the view that opened this one leaves it.
     let showPhotos: () -> Void
@@ -41,8 +42,12 @@ struct PeopleView: View {
             if !model.hidden.isEmpty {
                 ToolbarItem { Toggle("Show Hidden People", systemImage: showsHidden ? "eye" : "eye.slash", isOn: $showsHidden) }
             }
+            if model.models?.isReady == true {
+                ToolbarItem { Button("Recognition Model…", systemImage: "brain") { choosesModel = true }.accessibilityIdentifier("faces-model") }
+            }
         }
         .safeAreaInset(edge: .bottom) { if !chosen.isEmpty { chosenBar } }
+        .sheet(isPresented: $choosesModel) { if let models = model.models { FaceModelTerms(models: models).environment(model) } }
         .sheet(isPresented: $naming) {
             NamePicker(title: "Name ^[\(chosen.count) Face](inflect: true)", suggested: Array(chosen).compactMap { $0.suggestion?.name }.first) { name in
                 let faces = Array(chosen)

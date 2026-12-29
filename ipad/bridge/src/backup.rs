@@ -575,7 +575,16 @@ impl Core {
         };
         let result = bring_back(Path::new(&folder), &dir, &task, &cancel, |ready| self.change(|s| (swap(s, ready), None)));
         if result.as_ref().is_ok_and(|r| !r.cancelled) {
-            self.tell(Changes { grid: true, photos: vec![], all_photos: true, selection: true, develop: true, history: true, renders: true });
+            self.tell(Changes {
+                grid: true,
+                photos: vec![],
+                all_photos: true,
+                selection: true,
+                mask: true,
+                develop: true,
+                history: true,
+                renders: true,
+            });
         }
         result
     }

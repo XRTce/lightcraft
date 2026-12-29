@@ -242,11 +242,10 @@ final class RemoveTool {
         if found.capped == true || found.truncated == true { note? += " " + String(localized: "There are more. Search again, or crop to a part of the photo first.") }
     }
 
-    func act(_ action: PencilAction, at tip: CGPoint?) {
-        switch action {
-        case .nothing, .toggleEraser: break
-        case .previousTool: editor.tool = editor.previousTool
-        case .showPalette: palette = palette == nil ? tip ?? CGPoint(x: editor.frame.midX, y: editor.frame.midY) : nil
-        }
+    /// `false`: nothing to do for it now.
+    func act(_ action: PencilAction, at tip: CGPoint?) -> Bool {
+        guard action == .showPalette else { return false }
+        palette = palette == nil ? tip ?? CGPoint(x: editor.frame.midX, y: editor.frame.midY) : nil
+        return true
     }
 }

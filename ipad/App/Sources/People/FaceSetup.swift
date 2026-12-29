@@ -83,7 +83,7 @@ struct FaceModelFile: View {
     }
 }
 
-private struct FaceModelTerms: View {
+struct FaceModelTerms: View {
     let models: FaceModels
     @Environment(PeopleModel.self) private var people
     @Environment(\.dismiss) private var dismiss
@@ -102,7 +102,11 @@ private struct FaceModelTerms: View {
                 Section {
                     Picker("Recognition Model", selection: $recognizer) {
                         ForEach(recognizers) { model in
-                            Text("\(model.name) (\(model.sizeBytes.formatted(.byteCount(style: .file))))").tag(Optional(model.id))
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("\(model.name) (\(model.sizeBytes.formatted(.byteCount(style: .file))))")
+                                if let about = model.about { Text(about).font(.footnote).foregroundStyle(Design.quiet) }
+                            }
+                            .tag(Optional(model.id))
                         }
                     }
                     .pickerStyle(.inline)
@@ -110,7 +114,7 @@ private struct FaceModelTerms: View {
                 } header: {
                     Text("Recognition Model")
                 } footer: {
-                    Text("Models are made by others and have their own terms. Some do not allow commercial use.").foregroundStyle(Design.quiet)
+                    Text("You can change the model later; the names you gave stay. Models are made by others and have their own terms.").foregroundStyle(Design.quiet)
                 }
                 ForEach(wanted) { model in
                     Section(model.name) {
@@ -125,7 +129,7 @@ private struct FaceModelTerms: View {
             .navigationTitle("Find People")
             .navigationBarTitleDisplayMode(.inline)
             .onChange(of: recognizer) { accepted = false }
-            .onAppear { recognizer = recognizers.first?.id }
+            .onAppear { recognizer = (recognizers.first { $0.installed && $0.selected } ?? recognizers.first)?.id }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {

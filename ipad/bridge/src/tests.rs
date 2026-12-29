@@ -74,6 +74,7 @@ impl Recorder {
             photos: [all.photos, c.photos].concat(),
             all_photos: all.all_photos || c.all_photos,
             selection: all.selection || c.selection,
+            mask: all.mask || c.mask,
             develop: all.develop || c.develop,
             history: all.history || c.history,
             renders: all.renders || c.renders,
@@ -108,6 +109,13 @@ fn commands_report_what_they_changed_and_only_that() {
 
     run(&core, "library.info", Value::Null);
     assert_eq!(seen.take(), Changes::default(), "reading changes nothing");
+
+    // (choosing a mask is no edit, and what shows its sliders must still hear of it)
+    run(&core, "mask.add", json!({"kind": "brush"}));
+    run(&core, "mask.add", json!({"kind": "brush"}));
+    seen.take();
+    run(&core, "mask.select", json!({"id": 1}));
+    assert_eq!(seen.take(), Changes { mask: true, ..Changes::default() });
 
     run(&core, "photo.delete", json!({"ids": [ids[1]]}));
     let c = seen.take();
@@ -759,13 +767,22 @@ fn choosing_a_listed_value_finds_as_many_photos_as_the_list_says() {
 }
 
 #[test]
-fn the_grid_knows_which_photos_are_stacked() {
+fn the_grid_knows_which_stack_a_photo_is_in() {
     let core = Core::demo();
-    let ids: Vec<u64> = core.grid().iter().take(3).map(|p| p.id).collect();
-    run(&core, "stack.group", json!({"ids": ids}));
+    let ids: Vec<u64> = core.grid().iter().take(5).map(|p| p.id).collect();
+    run(&core, "stack.group", json!({"ids": ids[..3]}));
+    run(&core, "stack.group", json!({"ids": ids[3..]}));
+    let places = |core: &Core| -> Vec<crate::StackPlace> { core.grid().iter().filter_map(|p| p.stack).collect() };
+    run(&core, "stack.collapseAll", json!({}));
+    let closed = places(&core);
+    assert_eq!(closed.iter().map(|p| (p.position, p.count, p.open)).collect::<Vec<_>>(), [(1, 3, false), (1, 2, false)]);
     run(&core, "stack.expandAll", json!({}));
-    let stacked: std::collections::BTreeSet<u64> = core.grid().iter().filter(|p| p.stacked).map(|p| p.id).collect();
-    assert_eq!(stacked, ids.into_iter().collect());
+    let open = places(&core);
+    assert_eq!(
+        open.iter().map(|p| (p.position, p.count, p.open)).collect::<Vec<_>>(),
+        [(1, 3, true), (2, 3, true), (3, 3, true), (1, 2, true), (2, 2, true)]
+    );
+    assert!(open[..3].iter().all(|p| p.id == closed[0].id) && open[3..].iter().all(|p| p.id == closed[1].id), "one after the other");
 }
 
 /// "Paste to 200 photos": one step for the person, one Undo.

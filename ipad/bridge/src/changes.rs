@@ -17,6 +17,8 @@ pub struct Changes {
     /// Any photo may have changed; `photos` is then empty.
     pub all_photos: bool,
     pub selection: bool,
+    /// Which mask of the active photo is chosen: read `library.state` again.
+    pub mask: bool,
     /// The active photo, or its develop settings: read `develop` again and render.
     pub develop: bool,
     /// What Undo and Redo would do.
@@ -44,6 +46,7 @@ pub(crate) struct Seen {
     develop: Option<Arc<DevelopSettings>>,
     history: (u64, usize, usize),
     auto_sync: bool,
+    mask: Option<u32>,
 }
 
 impl Seen {
@@ -56,6 +59,7 @@ impl Seen {
             develop: active.and_then(|id| s.develop_of(id)),
             history: (s.commits(), s.undo.len(), s.redo.len()),
             auto_sync: s.auto_sync,
+            mask: s.active_mask,
         }
     }
 
@@ -73,6 +77,7 @@ impl Seen {
             all_photos: touched.is_none(),
             photos: touched.unwrap_or_default().into_iter().map(|id| id.0).collect(),
             selection: now.selection != self.selection,
+            mask: now.mask != self.mask,
             develop: !same_develop || now.auto_sync != self.auto_sync || now.selection.1 != self.selection.1,
             history: now.history != self.history,
             renders: false,

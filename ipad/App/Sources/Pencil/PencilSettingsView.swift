@@ -9,6 +9,8 @@ struct PencilSettingsView: View {
     @AppStorage(PencilSettings.amountKey) private var amount = PencilSettings.usualAmount
     @AppStorage(PencilSettings.tiltKey) private var tiltWidens = false
     @AppStorage(PencilSettings.rollKey) private var rollTurns = true
+    @AppStorage(PencilSettings.tapKey) private var tap = ""
+    @AppStorage(PencilSettings.squeezeKey) private var squeeze = ""
     @State private var onlyPencil = PencilSettings.onlyPencilDraws
     /// Another number, another empty field.
     @State private var sheet = 0
@@ -48,12 +50,12 @@ struct PencilSettingsView: View {
                     Text("Pressure changes how wide and how strongly a mask's brush paints. The Remove brush and a finger always paint fully.").foregroundStyle(Design.quiet)
                 }
                 Section {
-                    LabeledContent("Double-Tap", value: name(UIPencilInteraction.preferredTapAction))
-                    LabeledContent("Squeeze", value: name(UIPencilInteraction.preferredSqueezeAction))
+                    gesture("Double-Tap", $tap, UIPencilInteraction.preferredTapAction).accessibilityIdentifier("pencil-tap")
+                    gesture("Squeeze", $squeeze, UIPencilInteraction.preferredSqueezeAction)
                 } header: {
                     Text("Gestures")
                 } footer: {
-                    Text("These follow Settings › Apple Pencil. Everything they do is also in the tool's panel.").foregroundStyle(Design.quiet)
+                    Text("As in Settings follows Settings › Apple Pencil. Where a tool has no eraser or palette, those show the photo without its edits. Everything the gestures do is also in the tool's panel.").foregroundStyle(Design.quiet)
                 }
                 if let pencil {
                     Section {
@@ -97,12 +99,22 @@ struct PencilSettingsView: View {
         }
     }
 
-    private func name(_ action: UIPencilPreferredAction) -> String {
-        switch PencilAction(action) {
+    private func gesture(_ title: LocalizedStringKey, _ choice: Binding<String>, _ preferred: UIPencilPreferredAction) -> some View {
+        Picker(title, selection: choice) {
+            Text("As in Settings (\(preferred == .runSystemShortcut ? String(localized: "Shortcut") : name(PencilAction(preferred))))").tag("")
+            Divider()
+            ForEach(PencilAction.allCases) { Text(name($0)).tag($0.rawValue) }
+        }
+    }
+
+    private func name(_ action: PencilAction) -> String {
+        switch action {
         case .toggleEraser: String(localized: "Paint or Erase")
         case .previousTool: String(localized: "Last Tool")
         case .showPalette: String(localized: "Brush Palette")
-        case .nothing: action == .ignore ? String(localized: "Off") : String(localized: "Set by the System")
+        case .showOriginal: String(localized: "Show Original")
+        case .undo: String(localized: "Undo")
+        case .nothing: String(localized: "Off")
         }
     }
 }

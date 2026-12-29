@@ -98,10 +98,19 @@ pub struct GridPhoto {
     pub label: Option<String>,
     /// `YYYY-MM-DDThh:mm:ss`, local time of the camera.
     pub captured: Option<String>,
-    /// In a stack, open or closed.
-    pub stacked: bool,
+    pub stack: Option<StackPlace>,
     /// The burst of look-alike shots culling found it in.
     pub burst: Option<u32>,
+}
+
+/// Which stack a photo is in, and where in it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Record)]
+pub struct StackPlace {
+    pub id: u64,
+    /// 1: the top one, the only one shown while the stack is closed.
+    pub position: u32,
+    pub count: u32,
+    pub open: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
@@ -129,7 +138,14 @@ impl GridPhoto {
             },
             label: p.label.map(develop::id_of),
             captured: p.captured.clone(),
-            stacked: catalog.stack_of(p.id).is_some(),
+            stack: catalog.stack_of(p.id).and_then(|stack| {
+                Some(StackPlace {
+                    id: stack.id.0,
+                    position: stack.position(p.id)? as u32 + 1,
+                    count: stack.photos.len() as u32,
+                    open: !stack.collapsed,
+                })
+            }),
             burst: p.analysis.and_then(|a| a.group),
         }
     }

@@ -34,7 +34,7 @@ struct MaskOverlay: View {
             editor.isDrawing = tool.hand == .brush
             editor.grabs = { [weak tool] in tool?.grabs($0) ?? false }
             editor.onTouch = { [weak tool] in tool?.touch($0) }
-            editor.pencil.onAction = { [weak tool] in tool?.act($0, at: $1) }
+            editor.pencil.onAction = { [weak tool] in tool?.act($0, at: $1) ?? false }
             editor.pencil.onLatePressure = { [weak tool] in tool?.painter.correct($0, $1) }
             editor.overlay = tool.overlay
         }

@@ -113,6 +113,37 @@ final class LibraryActionsTests: XCTestCase {
         app.collectionViews["photo-grid"].cells.matching(NSPredicate(format: "selected == YES")).count
     }
 
+    /// The photos of an open stack say which one they are in; a closed one says how many it has.
+    @MainActor
+    func testStacksShowWhatBelongsTogether() {
+        let app = launch(), cells = app.collectionViews["photo-grid"].cells
+        func stack(_ photos: ClosedRange<Int>) {
+            app.buttons["select"].firstMatch.tap()
+            for i in photos { cells.element(boundBy: i).tap() }
+            app.buttons["actions"].firstMatch.tap()
+            let menu = app.buttons["Stack"].firstMatch
+            XCTAssertTrue(menu.waitForExistence(timeout: 10))
+            menu.tap()
+            app.buttons["Group into Stack"].firstMatch.tap()
+            app.buttons["select"].firstMatch.tap()
+        }
+        // (from the back: a closed stack moves the photos after it)
+        stack(3...5)
+        stack(0...1)
+        app.buttons["more"].firstMatch.tap()
+        app.buttons["Stacks"].firstMatch.tap()
+        app.buttons["Expand All"].firstMatch.tap()
+        let open = cells.matching(NSPredicate(format: "value CONTAINS 'in a stack'"))
+        XCTAssertTrue(open.element(boundBy: 4).waitForExistence(timeout: 10))
+        XCTAssertEqual(open.count, 5)
+        keep("stacks-open")
+        app.buttons["more"].firstMatch.tap()
+        app.buttons["Stacks"].firstMatch.tap()
+        app.buttons["Collapse All"].firstMatch.tap()
+        XCTAssertTrue(cells.matching(NSPredicate(format: "value CONTAINS 'Closed stack of 3'")).firstMatch.waitForExistence(timeout: 10))
+        keep("stacks-closed")
+    }
+
     /// Hold, then move: everything passed is chosen, also when the menu was open already.
     @MainActor
     func testHoldAndDragSelectsARange() {

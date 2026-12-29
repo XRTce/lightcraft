@@ -32,7 +32,7 @@ struct RemoveOverlay: View {
             tool.painter.canvas = canvas
             editor.isDrawing = true
             editor.onTouch = { [weak tool] in tool?.touch($0) }
-            editor.pencil.onAction = { [weak tool] in tool?.act($0, at: $1) }
+            editor.pencil.onAction = { [weak tool] in tool?.act($0, at: $1) ?? false }
             editor.overlay = tool.overlay
         }
         .onChange(of: tool.overlay) { editor.overlay = tool.overlay }
