@@ -4,10 +4,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export IPHONEOS_DEPLOYMENT_TARGET=26.0
+# The simulator runs the Mac's own architecture; CI may be an Intel Mac.
+case $(uname -m) in arm64) sim=aarch64-apple-ios-sim ;; *) sim=x86_64-apple-ios ;; esac
 case "${1:-sim}" in
-  sim) targets=(aarch64-apple-ios-sim) ;;
+  sim) targets=("$sim") ;;
   device) targets=(aarch64-apple-ios) ;;
-  all) targets=(aarch64-apple-ios aarch64-apple-ios-sim) ;;
+  all) targets=(aarch64-apple-ios "$sim") ;;
   *) echo "usage: $0 sim|device|all" >&2; exit 2 ;;
 esac
 rustup target add "${targets[@]}"
@@ -24,7 +26,7 @@ for t in "${targets[@]}"; do
   libraries+=(-library "$target_dir/$t/release/liblightcraft_ipad.a" -headers "$out/headers")
 done
 cargo run --locked --release -p lightcraft-ipad-bindgen --bin uniffi-bindgen -- \
-  generate --language swift --config uniffi.toml --out-dir "$out/Generated" "$target_dir/${targets[0]}/release/liblightcraft_ipad.a"
+  generate --no-format --language swift --config uniffi.toml --out-dir "$out/Generated" "$target_dir/${targets[0]}/release/liblightcraft_ipad.a"
 mv "$out/Generated"/*.h "$out/headers/"
 mv "$out/Generated"/*.modulemap "$out/headers/module.modulemap"
 xcodebuild -create-xcframework "${libraries[@]}" -output "$out/LightCraftBridgeFFI.xcframework"

@@ -19,15 +19,28 @@ name = "lightcraft_ipad"
 crate-type = ["staticlib", "cdylib", "lib"]
 
 [dependencies]
-lightcraft-engine = { path = "../../crates/engine", features = ["denoise"] }
+lightcraft-engine = { path = "../../crates/engine", features = ["denoise", "rawnind-model"] }
+lightcraft-color = { path = "../../crates/color" }
+lightcraft-film = { path = "../../crates/film" }
+lightcraft-geom = { path = "../../crates/geom" }
+lightcraft-raster = { path = "../../crates/raster" }
+lightcraft-slideshow = { path = "../../crates/slideshow" }
+# the engine's content hash
+lightcraft-preview = { path = "../../crates/preview" }
 # HEIC is what iPads and iPhones write
 lightcraft-codecs = { path = "../../crates/codecs", features = ["heif"] }
+# the client alone: the engine's own list of servers keeps API keys in a file
+lightcraft-immich = { path = "../../crates/immich" }
+serde = "1"
 serde_json = { version = "1", features = ["float_roundtrip"] }
 thiserror = "2"
 # MPL-2.0, used unmodified. Exact: the generated Swift refuses to load against another release.
 uniffi = { version = "=0.32.2", default-features = false }
 
 [dev-dependencies]
+lightcraft-merge = { path = "../../crates/merge" }
+lightcraft-raw = { path = "../../crates/raw" }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 tempfile = "3"
 
 [lints.rust]

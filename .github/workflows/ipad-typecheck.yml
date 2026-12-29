@@ -1,0 +1,39 @@
+name: iPad type check
+
+# A few minutes instead of the full gate's 45: does the app compile? Bindings are generated on Linux, and the Mac only
+# type-checks Swift against them. For task branches; pull requests run the full gate (ipad.yml).
+on:
+  push:
+    branches: ['ipad-task/**']
+    paths: [ipad/**, .github/workflows/ipad-typecheck.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ipad-typecheck-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bindings:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: ipad/bridge, shared-key: ipad-bindings }
+      - run: ipad/scripts/bindings.sh
+      - uses: actions/upload-artifact@v7
+        with: { name: bindings, path: ipad/build/bindings }
+
+  app:
+    needs: bindings
+    runs-on: macos-26-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with: { name: bindings, path: ipad/build/bindings }
+      - run: ipad/scripts/typecheck.sh

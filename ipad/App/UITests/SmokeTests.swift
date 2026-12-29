@@ -11,11 +11,14 @@ final class SmokeTests: XCTestCase {
 
         let cell = app.descendants(matching: .any).matching(identifier: "photo-cell").firstMatch
         XCTAssertTrue(cell.waitForExistence(timeout: 60))
+        let empty = app.descendants(matching: .any).matching(identifier: "photo-cell-empty").firstMatch
+        XCTAssertTrue(empty.waitForNonExistence(timeout: 120), "every thumbnail on screen loads")
         keep("library")
 
         cell.tap()
         XCTAssertTrue(app.descendants(matching: .any)["loupe"].waitForExistence(timeout: 60))
-        app.sliders["Exposure"].adjust(toNormalizedSliderPosition: 0.7)
+        XCTAssertTrue(app.sliders["Exposure"].waitForExistence(timeout: 30))
+        app.sliders["Exposure"].dragThumb(by: 0.2)
         keep("editor")
     }
 
