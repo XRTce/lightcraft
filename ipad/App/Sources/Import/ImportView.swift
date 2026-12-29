@@ -311,9 +311,7 @@ private struct ImportReviewView: View {
     }
 
     private func title(_ day: String) -> String {
-        guard let date = try? Date(day, strategy: .iso8601.year().month().day()) else { return String(localized: "Unknown Date") }
-        // (the strategy reads the day as UTC)
-        return date.formatted(Date.FormatStyle(date: .complete, time: .omitted, timeZone: .gmt))
+        DayTitle.text(day) ?? String(localized: "Unknown Date")
     }
 }
 

@@ -26,6 +26,11 @@ final class LibraryModel {
     private(set) var filterIsAside = false
     /// Edits to the active photo also change the other chosen ones.
     private(set) var isAutoSyncing = false
+    /// Counts the photo drags that are over, wherever they were let go.
+    var endedDrags = 0
+    /// How many photos are chosen while a finger still chooses; the engine hears of them when it rests.
+    private(set) var sweptCount: Int?
+    func countWhileSweeping(_ count: Int?) { if sweptCount != count { sweptCount = count } }
     /// Said for a moment, without asking for an answer.
     var notice: String?
     /// Counts the reasons to redraw each photo; views use it in `task(id:)`.
@@ -179,8 +184,9 @@ final class LibraryModel {
     func toggleTarget(_ ids: [UInt64]?) {
         Task {
             guard let done: Toggled = await ask(.toggleTarget(ids)), let name = done.name, let added = done.added else { return }
-            notice = added
-                ? String(localized: "\(done.toggled) photos added to “\(name)”") : String(localized: "\(done.toggled) photos removed from “\(name)”")
+            // (apart from the name: what is counted is read as markdown)
+            let photos = counted("^[\(done.toggled) photo](inflect: true)")
+            notice = added ? String(localized: "Added to “\(name)”: \(photos)") : String(localized: "Removed from “\(name)”: \(photos)")
         }
     }
 

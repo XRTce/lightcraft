@@ -59,6 +59,12 @@ final class LibraryTests: XCTestCase {
         keep("sidebar")
 
         let photo = app.collectionViews["photo-grid"].cells.element(boundBy: 2)
+        // (a hold on a photo that is not chosen would choose more)
+        app.buttons["select"].firstMatch.tap()
+        photo.tap()
+        XCTAssertTrue(app.staticTexts["1 Selected"].firstMatch.waitForExistence(timeout: 10))
+        // (near the lower edge the list would scroll under the finger, and the photo would miss the album)
+        app.collectionViews["Sidebar"].firstMatch.swipeUp()
         photo.press(forDuration: 1, thenDragTo: album)
         let filled = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'album-Test Album' AND (label CONTAINS '1' OR value CONTAINS '1')"))
         XCTAssertTrue(filled.firstMatch.waitForExistence(timeout: 10), "the photo is in the album: \(album.debugDescription)")

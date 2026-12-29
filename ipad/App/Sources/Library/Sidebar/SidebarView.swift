@@ -77,7 +77,7 @@ struct SidebarView: View {
             "Remove the Folder's Photos from the Library?", isPresented: Binding { removing != nil } set: { if !$0 { removing = nil } }, titleVisibility: .visible,
             presenting: removing
         ) { folder in
-            Button("Move \(folder.count) Photos to Recently Deleted", role: .destructive) { library.run(.removeFolder(folder.path)) }
+            Button("Move ^[\(folder.count) Photo](inflect: true) to Recently Deleted", role: .destructive) { library.run(.removeFolder(folder.path)) }
         } message: { _ in
             Text("The files stay where they are.")
         }
@@ -197,6 +197,8 @@ private struct AlbumRow: View {
             .accessibilityIdentifier("album-\(album.name)")
             .draggable(LibraryDrag(album: album.id))
             .dropDestination(for: LibraryDrag.self) { dropped, _ in take(dropped) } isTargeted: { isTarget = $0 }
+            // (a row that the scrolling list brings under the finger as it lets go is never told that the drag has left)
+            .onChange(of: library.endedDrags) { isTarget = false }
             .contextMenu { menu }
             .swipeActions(edge: .trailing) {
                 Button("Delete", systemImage: "trash", role: .destructive) { library.run(.deleteAlbum(album.id)) }

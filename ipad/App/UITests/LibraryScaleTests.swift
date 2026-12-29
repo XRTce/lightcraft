@@ -26,6 +26,30 @@ final class LibraryScaleTests: XCTestCase {
         add(shot)
     }
 
+    /// Down over thousands of photos with one finger, and up again from there.
+    @MainActor
+    func testSweepOverThousandsOfPhotos() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-demo", "-photos", "20000", "-grid.style", "square", "-grid.size", "80"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label LIKE '20?000 photos'")).firstMatch.waitForExistence(timeout: 120))
+        let grid = app.collectionViews["photo-grid"]
+        func sweep(from: Double, to: Double) -> Int {
+            grid.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: from)).press(
+                forDuration: 0.6, thenDragTo: grid.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: to)), withVelocity: .default, thenHoldForDuration: 15)
+            let title = app.staticTexts.matching(NSPredicate(format: "label MATCHES '[0-9.,]+ Selected'")).firstMatch
+            XCTAssertTrue(title.waitForExistence(timeout: 20))
+            return Int(title.label.filter(\.isNumber)) ?? 0
+        }
+        XCTAssertGreaterThan(sweep(from: 0.4, to: 0.98), 400)
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "sweep-thousands"
+        shot.lifetime = .keepAlways
+        add(shot)
+        app.buttons["select"].firstMatch.tap()
+        XCTAssertGreaterThan(sweep(from: 0.7, to: 0.12), 400, "upwards")
+    }
+
     /// From the key press until the next photo is on screen.
     @MainActor
     func testNextPhotoWhileCulling() {

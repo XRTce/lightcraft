@@ -87,6 +87,18 @@ nonisolated struct GridGeometry: Sendable {
         return first..<max(first, end)
     }
 
+    /// The photo at a point, or the nearest one in its row; between two rows the nearer row's.
+    func place(at point: CGPoint) -> Int? {
+        guard !frames.isEmpty else { return nil }
+        var row = items(from: point.y, to: point.y)
+        if row.isEmpty {
+            let after = min(row.lowerBound, frames.count - 1), before = max(row.lowerBound - 1, 0)
+            let nearer = frames[after].minY - point.y < point.y - frames[before].maxY ? after : before
+            row = items(from: frames[nearer].midY, to: frames[nearer].midY)
+        }
+        return row.last { frames[$0].minX <= point.x } ?? row.first
+    }
+
     func sections(from: Double, to: Double) -> Range<Int> {
         let first = sections.firstIndex(sorted: { $0.bottom >= from })
         let end = sections.firstIndex(sorted: { $0.top > to })

@@ -92,7 +92,7 @@ struct FolderChooser: View {
 
     private var title: LocalizedStringKey {
         switch moving {
-        case .photos(let ids): "Move \(ids.count) Photos To"
+        case .photos(let ids): "Move ^[\(ids.count) Photo](inflect: true) To"
         case .folder(let folder): "Move “\(folder.name)” To"
         }
     }

@@ -55,6 +55,17 @@ nonisolated struct PhotoGroup: Decodable, Identifiable, Equatable, Sendable {
     let start: Int
     let count: Int
     var id: String { key }
+
+    init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        key = try values.decode(String.self, forKey: .key)
+        // (the engine's own words are always English; made here, off the main actor and once per answer)
+        label = try DayTitle.text(key) ?? values.decode(String.self, forKey: .label)
+        start = try values.decode(Int.self, forKey: .start)
+        count = try values.decode(Int.self, forKey: .count)
+    }
+
+    private enum CodingKeys: String, CodingKey { case key, label, start, count }
 }
 
 /// `develop.get`, without the sliders (those are in `Develop`).
