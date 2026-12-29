@@ -11,7 +11,7 @@ final class EditTests: XCTestCase {
         let cell = element("photo-cell", in: app)
         XCTAssertTrue(cell.waitForExistence(timeout: 60))
         cell.tap()
-        XCTAssertTrue(element("histogram", in: app).waitForExistence(timeout: 60))
+        XCTAssertTrue(app.buttons["scope-menu"].waitForExistence(timeout: 60))
         return app
     }
 

@@ -53,7 +53,7 @@ final class GermanTests: XCTestCase {
         exposure.dragThumb(by: 0.2)
         for tool in ["presets", "crop", "remove", "mask", "history", "info"] {
             app.buttons["tool-\(tool)"].firstMatch.tap()
-            if tool == "history" { XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Belichtung'")).firstMatch.waitForExistence(timeout: 20), "the engine's name for the step") }
+            if tool == "history" { XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Importieren'")).firstMatch.waitForExistence(timeout: 20), "the engine's name for the step") }
             keep("de-\(tool)", app)
             if tool == "crop" { app.buttons["crop-cancel"].firstMatch.tap() }
             if tool == "mask" {

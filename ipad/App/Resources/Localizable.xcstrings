@@ -1,9 +1,7 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "" : {
-
-    },
+    "" : {},
     "…and %lld more." : {
       "localizations" : {
         "de" : {
@@ -4544,7 +4542,14 @@
       }
     },
     "Delete Folder, Keep Its Templates" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordner löschen, Vorlagen behalten"
+          }
+        }
+      }
     },
     "Delete Group…" : {
       "localizations" : {
@@ -6643,7 +6648,14 @@
       }
     },
     "Folder Actions" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordneraktionen"
+          }
+        }
+      }
     },
     "Folder…" : {
       "localizations" : {
@@ -7500,7 +7512,14 @@
       }
     },
     "Histogram and Scopes" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Histogramm und Messanzeigen"
+          }
+        }
+      }
     },
     "History" : {
       "localizations" : {
@@ -8528,7 +8547,14 @@
       }
     },
     "Lab Histogram" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lab-Histogramm"
+          }
+        }
+      }
     },
     "Landscape" : {
       "localizations" : {
@@ -10014,7 +10040,14 @@
       }
     },
     "Move to Folder" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Ordner bewegen"
+          }
+        }
+      }
     },
     "Move to Folder…" : {
       "localizations" : {
@@ -10097,7 +10130,14 @@
       }
     },
     "My Templates" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meine Vorlagen"
+          }
+        }
+      }
     },
     "Name" : {
       "localizations" : {
@@ -11064,7 +11104,14 @@
       }
     },
     "No Templates" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Vorlagen"
+          }
+        }
+      }
     },
     "No town is near %lld of the photos. Their place names are unchanged." : {
       "localizations" : {
@@ -11833,7 +11880,14 @@
       }
     },
     "Organize Templates…" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorlagen ordnen …"
+          }
+        }
+      }
     },
     "Orientation" : {
       "localizations" : {
@@ -13178,7 +13232,14 @@
       }
     },
     "Print Templates" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Druckvorlagen"
+          }
+        }
+      }
     },
     "Print…" : {
       "localizations" : {
@@ -14631,7 +14692,14 @@
       }
     },
     "RGB Parade" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RGB-Parade"
+          }
+        }
+      }
     },
     "Right" : {
       "localizations" : {
@@ -14894,7 +14962,14 @@
       }
     },
     "Save how a page is set up as a template, and it is listed here." : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sichere die Einrichtung einer Seite als Vorlage, dann steht sie hier."
+          }
+        }
+      }
     },
     "Save Import Preset" : {
       "localizations" : {
@@ -16137,7 +16212,14 @@
       }
     },
     "Skin tones: %@" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hauttöne: %@"
+          }
+        }
+      }
     },
     "Skip the Photo" : {
       "localizations" : {
@@ -18714,7 +18796,14 @@
       }
     },
     "Vectorscope" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vektorskop"
+          }
+        }
+      }
     },
     "Version" : {
       "localizations" : {
@@ -18877,7 +18966,14 @@
       }
     },
     "Waveform" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wellenform"
+          }
+        }
+      }
     },
     "WebP (lossless)" : {
       "localizations" : {
