@@ -77,6 +77,11 @@ nonisolated extension Call {
     static func cancelDenoise(_ photo: UInt64) -> Call { Call("denoise.cancel", ["id": JSON(photo)]) }
 
     static let denoiseModels = Call("denoise.models.list")
+    /// How much the finished pictures take.
+    static let denoiseUse = Call("denoise.status")
+    /// `auto`, `cacheGb`.
+    static func denoiseSettings(_ changes: [String: JSON]) -> Call { Call("denoise.settings", changes) }
+    static let clearDenoised = Call("denoise.clear")
     static let denoiseDownloads = Call("denoise.models.downloads")
     /// Only after the person accepted the terms.
     static func downloadDenoiseModel(_ id: String) -> Call { Call("denoise.models.download", ["id": JSON(id), "acknowledged": true]) }

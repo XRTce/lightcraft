@@ -121,7 +121,7 @@ extension Router {
 
         case .importPhotos: showGrid(); request = .importPhotos
         case .importFromPhotos: showGrid(); request = .importFromPhotos
-        case .importFromCamera: showGrid(); request = .importFromCamera
+        case .importFromFiles: showGrid(); request = .importFromFiles
         case .export: if !chosen.isEmpty { output = .export(chosen) }
         case .exportAgain: exportAgain(chosen)
         case .print: if !chosen.isEmpty { output = .print(chosen) }

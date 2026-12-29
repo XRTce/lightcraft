@@ -57,7 +57,11 @@ final class MapModel {
     /// The middle of the map.
     var centre = CLLocationCoordinate2D()
 
-    nonisolated struct Target: Equatable, Sendable { let lat: Double; let lon: Double; let metres: Double }
+    nonisolated struct Target: Equatable, Sendable {
+        let lat: Double, lon: Double, metres: Double
+        /// At once, for a map that opens there.
+        var jumps = false
+    }
 
     init(library: LibraryModel) { self.library = library }
 

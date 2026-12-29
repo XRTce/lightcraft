@@ -10,7 +10,11 @@ extension LibraryModel {
         ahead.stop()
         engine.pauseThumbnails(true)
         let time = UIApplication.shared.beginBackgroundTask(withName: "Save library")
-        await report { try await engine.saveAll() }
+        await report {
+            try await engine.saveAll()
+            // (what uses much memory is ended first)
+            try await engine.freeStages()
+        }
         if time != .invalid { UIApplication.shared.endBackgroundTask(time) }
     }
 

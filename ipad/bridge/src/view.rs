@@ -1,12 +1,13 @@
 //! The editor's picture of a photo, and where on the photo a point of that picture is.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
 
-use lightcraft_engine::Session;
 use lightcraft_engine::catalog::PhotoId;
 use lightcraft_engine::develop::Hdr;
-use lightcraft_engine::media::ScreenFrame;
-use lightcraft_engine::pipeline::{self, DeepSamples, DisplaySpace, OutputDepth, OutputSpace, PixelWindow, geometry::Frame};
+use lightcraft_engine::media::{RenderJob, ScreenFrame};
+use lightcraft_engine::pipeline::{self, DeepSamples, DisplaySpace, OutputDepth, OutputSpace, PixelWindow, StageCache, geometry::Frame};
+use lightcraft_engine::{Session, gpu, memory};
 use lightcraft_geom::Point;
 
 use crate::{Core, CoreError, Pixels, SoftProof};
@@ -119,6 +120,8 @@ pub struct RenderedView {
     pub pixels: Pixels,
     /// 3 × [`HISTOGRAM_BINS`] heights from 0 to 1: red, green, blue. Empty for a part.
     pub histogram: Vec<f32>,
+    /// As in [`Core::view_key`], of what this really shows.
+    pub key: u64,
 }
 
 /// 0 to 1 from the top left corner, of the picture on screen or of the photo.
@@ -160,6 +163,84 @@ fn heights(channel: &[u32], scale: f32) -> impl Iterator<Item = f32> + '_ {
     channel.chunks(per_bin).map(move |bins| (bins.iter().sum::<u32>() as f32 / scale).min(1.0))
 }
 
+/// What the engine worked out on the way to the active photo's last pictures: the sampled source, noise reduction, retouching,
+/// masks, planes. A slider then costs only the steps after it, not the whole development again.
+#[derive(Default)]
+pub(crate) struct Stages {
+    whole: Arc<StageCache>,
+    part: Arc<StageCache>,
+    idle: Mutex<Option<Idle>>,
+}
+
+/// How long nobody has needed them.
+struct Idle {
+    since: Instant,
+    /// What the GPU recycles between two pictures was given back.
+    trimmed: bool,
+}
+
+/// As in the desktop app: a pause between two sliders is shorter than the first, looking at a photo longer than the second.
+const TRIM_AFTER: Duration = Duration::from_secs(5);
+const CLEAR_AFTER: Duration = Duration::from_secs(60);
+
+impl Stages {
+    fn of(&self, request: &ViewRequest) -> Arc<StageCache> {
+        if request.part.is_some() { self.part.clone() } else { self.whole.clone() }
+    }
+
+    pub(crate) fn clear(&self) {
+        *self.idle() = None;
+        self.whole.clear();
+        self.part.clear();
+        pipeline::haze::clear_cache();
+        give_back();
+    }
+
+    pub(crate) fn bytes(&self) -> usize {
+        [&self.whole, &self.part].into_iter().map(bytes_of).sum()
+    }
+
+    fn idle(&self) -> MutexGuard<'_, Option<Idle>> {
+        self.idle.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// After a picture. Both together may have a quarter of the engine's memory; the ones in use stay longest.
+    fn used(&self, is_part: bool, budget: usize) {
+        // (zoomed in, the GPU's copy of the photo is among it, and the next pan needs that)
+        *self.idle() = Some(Idle { since: Instant::now(), trimmed: is_part });
+        let (own, other) = if is_part { (&self.part, &self.whole) } else { (&self.whole, &self.part) };
+        for stages in [other, own] {
+            if self.bytes() > budget / 4 {
+                stages.clear();
+            }
+        }
+    }
+
+    /// Now and then: memory nobody needed for a while goes back, before iPadOS ends other apps, or this one, to get it.
+    pub(crate) fn rest(&self, now: Instant) {
+        let mut idle = self.idle();
+        let Some(state) = idle.as_mut() else { return };
+        let past = now.saturating_duration_since(state.since);
+        if past >= CLEAR_AFTER {
+            drop(idle);
+            self.clear();
+        } else if past >= TRIM_AFTER && !state.trimmed {
+            state.trimmed = true;
+            drop(idle);
+            give_back();
+        }
+    }
+}
+
+fn bytes_of(stages: &Arc<StageCache>) -> usize {
+    stages.bytes() + gpu::stage_bytes(stages)
+}
+
+fn give_back() {
+    gpu::trim_pool(0);
+    memory::release();
+}
+
 /// What a render made: pixels, or a texture with only the size in `rendered`.
 pub(crate) struct Render {
     pub rendered: pipeline::Rendered,
@@ -167,18 +248,25 @@ pub(crate) struct Render {
     pub histogram: Vec<f32>,
     /// The part of the picture this really is: whole pixels of the one asked for.
     pub part: Option<Part>,
+    pub key: u64,
+}
+
+/// `hdr`: it has other pixels than an ordinary render of the same.
+fn key_of(job: &RenderJob, hdr: bool) -> u64 {
+    job.key ^ if hdr { 0x9e37_79b9_7f4a_7c15 } else { 0 }
 }
 
 impl Core {
-    /// `on_screen`: leave the result on the GPU if it is there. `hdr`: linear floats for an HDR edit.
-    pub(crate) fn render(&self, request: &ViewRequest, on_screen: bool, hdr: bool) -> Result<Render, CoreError> {
+    /// The engine's job for a request, whether it is an HDR one, and the part it really covers.
+    fn job(&self, request: &ViewRequest, on_screen: bool, hdr: bool) -> Result<(RenderJob, bool, Option<Part>), CoreError> {
         let id = PhotoId(request.photo);
         let proof = request.proof.as_ref().map(SoftProof::for_engine).transpose()?;
         let missing = || CoreError::NoPhoto(request.photo);
         let (w, h) = (request.max_width.max(1) as usize, request.max_height.max(1) as usize);
         let mut real = None;
-        let (job, hdr) = {
+        let (job, hdr, is_active) = {
             let mut s = self.lock();
+            let is_active = s.active() == Some(id);
             let hdr = hdr
                 && proof.is_none()
                 && !request.before
@@ -203,7 +291,7 @@ impl Core {
                 s.loupe_job(id, w, h, request.cropped)
             }
             .ok_or_else(missing)?;
-            (job, hdr)
+            (job, hdr, is_active)
         };
         let mut job = if request.draft { job.draft() } else { job }.with_overlay(request.overlay.for_engine()).with_proof(proof);
         if matches!(request.overlay, Overlay::WithoutMasks) {
@@ -221,7 +309,19 @@ impl Core {
         }
         // (kept views are sRGB)
         job.view_cache = None;
+        // (the unedited photo stays as it is, and another photo is rendered once: they must not displace the edited one's)
+        if is_active && !request.before {
+            job = job.with_stages(self.stages.of(request));
+        }
+        Ok((job, hdr, real))
+    }
+
+    /// `on_screen`: leave the result on the GPU if it is there. `hdr`: linear floats for an HDR edit.
+    pub(crate) fn render(&self, request: &ViewRequest, on_screen: bool, hdr: bool) -> Result<Render, CoreError> {
+        let (job, hdr, real) = self.job(request, on_screen, hdr)?;
+        let key = key_of(&job, hdr);
         let result = job.run();
+        self.stages.used(request.part.is_some(), memory::budget());
         self.lock().accept(&result);
         let rendered = result.rendered.map_err(CoreError::Render)?;
         // (as the engine shows an HDR edit's: SDR on the left half, what is above white on the right)
@@ -237,7 +337,7 @@ impl Core {
             let scale = (peak as f32) * h.r.len().div_ceil(HISTOGRAM_BINS).max(1) as f32;
             heights(&h.r, scale).chain(heights(&h.g, scale)).chain(heights(&h.b, scale)).collect()
         };
-        Ok(Render { rendered, frame: result.frame, histogram, part: real })
+        Ok(Render { rendered, frame: result.frame, histogram, part: real, key })
     }
 }
 
@@ -245,9 +345,19 @@ impl Core {
 impl Core {
     /// Render a photo for the editor, in Display P3.
     pub fn view(&self, request: ViewRequest) -> Result<RenderedView, CoreError> {
-        let Render { rendered, histogram, .. } = self.render(&request, false, false)?;
+        let Render { rendered, histogram, key, .. } = self.render(&request, false, false)?;
         let image = rendered.image;
-        Ok(RenderedView { pixels: Pixels { width: image.width as u32, height: image.height as u32, rgba: image.data.into_flattened() }, histogram })
+        Ok(RenderedView {
+            pixels: Pixels { width: image.width as u32, height: image.height as u32, rgba: image.data.into_flattened() },
+            histogram,
+            key,
+        })
+    }
+
+    /// Stands for the picture [`Core::frame`] or [`Core::view`] would give now: while it is the same, the picture on screen is still right.
+    pub fn view_key(&self, request: ViewRequest, hdr: bool) -> Result<u64, CoreError> {
+        let (job, hdr, _) = self.job(&request, true, hdr)?;
+        Ok(key_of(&job, hdr))
     }
 
     /// Where the camera focused, on the cropped picture. `None`: the file does not say, or the crop cut it off.

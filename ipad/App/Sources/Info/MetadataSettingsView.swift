@@ -9,6 +9,20 @@ struct MetadataSettingsView: View {
     @State private var people: PeopleModel?
     @State private var outcome: String?
     @State private var showsSets = false
+    @State private var choosesModel = false
+    @State private var modelFile: ModelFile?
+    @State private var lenses = 0
+    /// Photos looked at so far, while lens profiles are looked up again.
+    @State private var lookedUp: Int?
+
+    private struct ModelFile: Identifiable { let url: URL; let inspected: PeopleModel.Inspected; var id: URL { url } }
+    private nonisolated struct LensDatabase: Decodable, Sendable { let lenses: Int }
+    private nonisolated struct Relooked: Decodable, Sendable { let found: [UInt64] }
+    private nonisolated struct Page: Decodable, Sendable {
+        nonisolated struct Row: Decodable, Sendable { let id: UInt64 }
+        let total: Int
+        let photos: [Row]
+    }
 
     /// `library.xmpPreferences`.
     private nonisolated struct Sidecars: Decodable, Sendable { let autoWrite: Bool; let naming: String; let regionFrame: String }
@@ -25,17 +39,26 @@ struct MetadataSettingsView: View {
             faces
             places
             focus
+            if lenses > 0 { lensProfiles }
         }
         .navigationTitle("Metadata")
         .navigationBarTitleDisplayMode(.inline)
         .task {
             sidecars = await library.ask(.sidecarSettings)
+            lenses = await library.ask(.lensDatabase, as: LensDatabase.self)?.lenses ?? 0
             let model = PeopleModel(library: library)
             await model.refresh()
             people = model
         }
         .task(id: names?.downloading) { await watchNames() }
         .sheet(isPresented: $showsSets) { KeywordSetsView() }
+        .fileImporter(isPresented: $choosesModel, allowedContentTypes: [.data]) { picked in
+            guard case .success(let file) = picked, let people else { return }
+            Task { if let (copy, found) = await people.inspect(file) { modelFile = ModelFile(url: copy, inspected: found) } }
+        }
+        .sheet(item: $modelFile) { file in
+            if let people { FaceModelFile(file: file.url, inspected: file.inspected, people: people) }
+        }
         .alert("Metadata", isPresented: Binding { outcome != nil } set: { if !$0 { outcome = nil } }) { Button("OK") {} } message: { Text(outcome ?? "") }
     }
 
@@ -75,10 +98,18 @@ struct MetadataSettingsView: View {
                 Toggle("Recognize Faces", isOn: Binding { models.enabled } set: { on in Task { await people.recognize(on) } })
                     .disabled(!models.enabled && !installed.contains { !$0.isDetector })
                 ForEach(installed) { model in
-                    LabeledContent(model.name, value: model.sizeBytes.formatted(.byteCount(style: .file)))
+                    HStack {
+                        if !model.isDetector, installed.count(where: { !$0.isDetector }) > 1 {
+                            Button("Use \(model.name)", systemImage: model.selected ? "checkmark.circle.fill" : "circle") { Task { await people.use(model) } }
+                                .labelStyle(.iconOnly).buttonStyle(.borderless)
+                                .accessibilityAddTraits(model.selected ? .isSelected : [])
+                        }
+                        LabeledContent(model.name, value: model.sizeBytes.formatted(.byteCount(style: .file)))
+                    }
                         .swipeActions { Button("Delete", role: .destructive) { Task { await people.remove(model) } } }
                         .contextMenu { Button("Delete Model", systemImage: "trash", role: .destructive) { Task { await people.remove(model) } } }
                 }
+                Button("Add a Model File…") { choosesModel = true }.accessibilityIdentifier("faces-file")
             } header: {
                 Text("People")
             } footer: {
@@ -115,9 +146,40 @@ struct MetadataSettingsView: View {
             } else {
                 Button("Read Focus Points") { library.run(.readFocusPoints) }
             }
+        } header: {
+            Text("Focus")
         } footer: {
             Text("For photos imported before LightCraft read where the camera had focused. Only some cameras write it.")
         }
+    }
+
+    private var lensProfiles: some View {
+        Section {
+            if let lookedUp {
+                ProgressView { Text("Looking up lens profiles… \(lookedUp)") }
+            } else {
+                Button("Look Up Lens Profiles Again") { Task { await lookUpLenses() } }.accessibilityIdentifier("lenses-again")
+            }
+        } header: {
+            Text("Lenses")
+        } footer: {
+            Text("For photos imported before the lens list was downloaded. Photos that have a profile keep it. The correction is switched on only for photos you have not edited.")
+        }
+    }
+
+    /// A few photos at a time, so the app can be used meanwhile.
+    private func lookUpLenses() async {
+        lookedUp = 0
+        defer { lookedUp = nil }
+        var (found, total) = (0, 1)
+        while let done = lookedUp, done < total {
+            guard !Task.isCancelled, let page = await library.ask(.everyPhoto(from: done, 20), as: Page.self), !page.photos.isEmpty,
+                  let new = await library.ask(.lookUpLenses(of: page.photos.map(\.id)), as: Relooked.self) else { break }
+            found += new.found.count
+            (lookedUp, total) = (done + page.photos.count, page.total)
+        }
+        guard library.failure == nil else { return }
+        outcome = found == 0 ? String(localized: "No more photos have a lens profile now.") : counted("New lens profiles: ^[\(found) photo](inflect: true).")
     }
 
     private func watchNames() async {

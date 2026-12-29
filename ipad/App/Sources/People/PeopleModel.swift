@@ -111,6 +111,53 @@ final class PeopleModel {
         await refresh()
     }
 
+    /// Another recognition model that is on this iPad. Faces are compared again with it.
+    func use(_ model: FaceModels.Model) async {
+        await library.run(.useFaceModel(model.id)).value
+        await refresh()
+    }
+
+    /// `faces.models.inspect`.
+    nonisolated struct Inspected: Decodable, Sendable {
+        let fileName: String
+        let model: FaceModels.Model?
+        let assumptions: [String]
+        let reason: String?
+        let alreadyInstalled: Bool
+    }
+
+    /// A model file from Files, copied to where the engine can read it at any time.
+    func inspect(_ file: URL) async -> (URL, Inspected)? {
+        var found: (URL, Inspected)?
+        await library.report {
+            let copy = try await Task.detached {
+                let access = file.startAccessingSecurityScopedResource()
+                defer { if access { file.stopAccessingSecurityScopedResource() } }
+                let folder = FileManager.default.temporaryDirectory.appending(path: "face-model-\(UUID().uuidString)", directoryHint: .isDirectory)
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                let copy = folder.appending(path: file.lastPathComponent)
+                try FileManager.default.copyItem(at: file, to: copy)
+                return copy
+            }.value
+            do {
+                guard let answer = try await library.engine?.ask(.inspectFaceModel(copy.path(percentEncoded: false)), as: Inspected.self) else { return }
+                found = (copy, answer)
+            } catch {
+                Self.discard(copy)
+                throw error
+            }
+        }
+        return found
+    }
+
+    func install(_ file: URL) async {
+        await library.run(.installFaceModel(file.path(percentEncoded: false))).value
+        Self.discard(file)
+        await refresh()
+    }
+
+    nonisolated static func discard(_ copy: URL) { try? FileManager.default.removeItem(at: copy.deletingLastPathComponent()) }
+
     func remove(_ model: FaceModels.Model) async {
         await library.run(.removeFaceModel(model.id)).value
         await refresh()
@@ -147,5 +194,15 @@ nonisolated enum DeviceLimit {
         if wanted == .pause || hot { return .pause }
         if !charging, let battery, battery < 0.2 { return .pause }
         return saving ? .light : wanted
+    }
+
+    /// How pictures are drawn while a finger moves a slider: at which part of the screen's resolution, and how often at most.
+    /// The picture that follows when it rests is always whole.
+    static func drafts(heat: ProcessInfo.ThermalState, isSaving: Bool) -> (scale: Double, perSecond: Double) {
+        switch heat {
+        case .nominal where !isSaving: (1, 60)
+        case .nominal, .fair: (0.7, 40)
+        default: (0.5, 25)
+        }
     }
 }

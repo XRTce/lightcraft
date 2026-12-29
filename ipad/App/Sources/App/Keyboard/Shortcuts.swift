@@ -6,7 +6,7 @@ nonisolated enum MenuPlace: String, CaseIterable, Sendable { case app, file, edi
 /// What a key or menu item does in a window (``Router/act(_:library:)``). Everything that is a plain engine command is a ``Call``.
 nonisolated enum MenuAct: Hashable, Sendable {
     case undo, redo, copy, paste, selectAll, deselectAll, selectOnlyActive, chooseSettings
-    case importPhotos, importFromPhotos, importFromCamera, export, exportAgain, print, slideshow, merge(MergeKind)
+    case importPhotos, importFromPhotos, importFromFiles, export, exportAgain, print, slideshow, merge(MergeKind)
     case newAlbum, newFolder, newSmartAlbum, find, filter, toggleFilter, autoSync, target, rename, newLibraryWindow, source(PhotoSource)
     case grid, editPhoto, cull, compare, survey, step(Int), newWindow, sidebar, filmstrip, info, keywords
     case place(Router.Place), tool(EditTool), section(String), mask(MaskKind), whiteBalance, upright
@@ -117,7 +117,7 @@ nonisolated extension Shortcut {
         .item("window.new", "", .file, "New Window", .always, .newLibraryWindow),
         .item("file.addPhotos", "Cmd+Shift+I", .file, "Import Photos…", .browsing, .importPhotos),
         .item("import.photos", "", .file, "Import from the Photos App…", .browsing, .importFromPhotos),
-        .item("import.camera", "", .file, "Import from a Camera…", .browsing, .importFromCamera),
+        .item("import.files", "", .file, "Import from Files…", .browsing, .importFromFiles),
         // (the system's key for it; on the desktop it opens another app)
         .item("dialog.export", "Cmd+Shift+E", .file, "Export…", .selection, .export),
         .item("app.exportPrevious", "Cmd+Alt+Shift+E", .file, "Export with Last Settings", .selection, .exportAgain),

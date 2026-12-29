@@ -14,6 +14,25 @@ final class MetricsTests: XCTestCase {
         }
     }
 
+    /// An open photo that nobody touches costs next to nothing: this is most of the time a person looks at it.
+    @MainActor
+    func testRestInTheEditor() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-demo"]
+        app.launch()
+        let cell = app.descendants(matching: .any).matching(identifier: "photo-cell").firstMatch
+        XCTAssertTrue(cell.waitForExistence(timeout: 60))
+        cell.tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "histogram").firstMatch.waitForExistence(timeout: 60))
+        func wait(_ seconds: Double) { _ = XCTWaiter.wait(for: [expectation(description: "time passes")], timeout: seconds) }
+        // (first the GPU's kernels, the thumbnails and the search for faces and focus)
+        wait(45)
+        let options = XCTMeasureOptions()
+        options.iterationCount = 3
+        measure(metrics: [XCTCPUMetric(application: app), XCTMemoryMetric(application: app)], options: options) { wait(10) }
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
     @MainActor
     func testScrollTheGrid() {
         let app = XCUIApplication()

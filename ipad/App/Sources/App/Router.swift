@@ -8,10 +8,14 @@ final class Router {
     /// What the big part of the window shows.
     nonisolated enum Place: String, Sendable { case photos, people, map }
 
-    /// The editor lies on the photos, so it closes before another place takes over. (In `willSet`: `path` leads back to the photos.)
+    /// People and the map have a stack of their own. One that takes over while the photos' stack still shows an editor
+    /// inherits a path it cannot read, and SwiftUI stops the app: so the editor closes first, whoever changes this.
+    /// (In `willSet`: a new `path` leads back to the photos.)
     var place = Place.photos {
         willSet { if newValue != .photos, !path.isEmpty { path = [] } }
     }
+    /// A photo the map shows when it opens.
+    var mapped: UInt64?
     /// The photo open in the editor, on top of the grid. Setting it always leads back to the photos.
     var path: [UInt64] = [] {
         didSet {
@@ -35,7 +39,7 @@ final class Router {
 
     /// What the menu bar wants of a view that keeps the state for it. The view that does it takes it away.
     enum Request: Equatable {
-        case find, filter, selecting(Bool), chooseSettings, rename, newAlbum, newFolder, newSmartAlbum, importPhotos, importFromPhotos, importFromCamera
+        case find, filter, selecting(Bool), chooseSettings, rename, newAlbum, newFolder, newSmartAlbum, importPhotos, importFromPhotos, importFromFiles
     }
     var request: Request?
 

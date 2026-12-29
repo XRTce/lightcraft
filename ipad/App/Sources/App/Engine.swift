@@ -60,8 +60,9 @@ nonisolated final class Engine: Sendable {
         try await withCheckedThrowingContinuation { done in
             DispatchQueue.global(qos: .userInitiated).async {
                 done.resume(with: Result {
-                    guard let folder else { return Engine(core: Core.demo()) }
-                    return Engine(core: try Core.open(dir: folder.path(percentEncoded: false)))
+                    let core = try folder.map { try Core.open(dir: $0.path(percentEncoded: false)) } ?? Core.demo()
+                    core.limitMemory(physical: ProcessInfo.processInfo.physicalMemory, available: availableMemory())
+                    return Engine(core: core)
                 })
             }
         }
@@ -126,8 +127,18 @@ nonisolated final class Engine: Sendable {
         try await on(commands) { [core] in try core.tick(pace: pace) }
     }
 
+    /// Forget what makes the editor's next slider step fast.
+    func freeStages() async throws {
+        try await on(loupes) { [core] in core.freeStages() }
+    }
+
     func grid() async throws -> [GridPhoto] {
         try await on(commands) { [core] in core.grid() }
+    }
+
+    /// These photos as ``grid()`` has them.
+    func gridPhotos(_ ids: [UInt64]) async throws -> [GridPhoto] {
+        try await on(commands) { [core] in core.gridPhotos(ids: ids) }
     }
 
     /// The metadata of all these photos together.
@@ -176,23 +187,28 @@ nonisolated final class Engine: Sendable {
         try await on(imports) { [core] in try core.reviewImport(paths: paths) }
     }
 
+    /// Files a camera lists, as an import offers them.
+    func lookUp(_ files: [ListedFile]) async throws -> [Candidate] {
+        try await on(imports) { [core] in core.lookUp(files: files) }
+    }
+
     func candidateThumbnail(_ review: ImportReview, _ index: Int, longEdge: Int) async throws -> CGImage {
         try await whileWanted { [core] in try core.candidateThumbnail(review: review, index: UInt32(index), longEdge: UInt32(longEdge)).cgImage() }
     }
 
     /// Returns when the last file is done; photos join the grid as they arrive. Cancel it through its task.
-    /// `options` are `library.import`'s; videos may be among its `paths`.
-    func importPhotos(_ options: JSON, from review: ImportReview? = nil) async throws -> ImportSummary {
+    /// `options` are `library.import`'s; videos may be among its `paths`. `source` brings files that are not here yet.
+    func importPhotos(_ options: JSON, from source: (any ImportSupply)? = nil) async throws -> ImportSummary {
         let options = await VideoFrames.apart(options)
         let json = String(decoding: try JSONEncoder().encode(options), as: UTF8.self)
-        return try await on(imports) { [core] in try core.importPhotos(params: json, review: review) }
+        return try await on(imports) { [core] in try core.importPhotos(params: json, source: source) }
     }
 
     /// The editor's picture of a photo, in Display P3.
-    func view(_ request: ViewRequest) async throws -> (image: CGImage, histogram: [Float]) {
+    func view(_ request: ViewRequest) async throws -> (image: CGImage, histogram: [Float], key: UInt64) {
         try await on(loupes) { [core] in
             let view = try core.view(request: request)
-            return (try view.pixels.cgImage(space: CGColorSpace.displayP3), view.histogram)
+            return (try view.pixels.cgImage(space: CGColorSpace.displayP3), view.histogram, view.key)
         }
     }
 
@@ -207,21 +223,26 @@ nonisolated final class Engine: Sendable {
     }
 
     /// The editor's picture of a photo that is not on screen yet, behind everything the person waits for.
-    func frameAhead(_ request: ViewRequest, hdr: Bool) async throws -> (picture: LoupePicture, histogram: [Float]) {
+    func frameAhead(_ request: ViewRequest, hdr: Bool) async throws -> (picture: LoupePicture, histogram: [Float], key: UInt64) {
         try await on(ahead) { [core] in
             let view = try core.frame(request: request, hdr: hdr)
-            return (try LoupePicture(view.frame), view.histogram)
+            return (try LoupePicture(view.frame), view.histogram, view.key)
         }
     }
 
+    /// Stands for the picture ``frame(_:hdr:asImage:)`` would give now: while it is the same, the one on screen is still right.
+    func viewKey(_ request: ViewRequest, hdr: Bool) async throws -> UInt64 {
+        try await on(loupes) { [core] in try core.viewKey(request: request, hdr: hdr) }
+    }
+
     /// The same for the loupe, without a copy where the engine renders on the GPU. `part`: the one asked for, in whole pixels.
-    func frame(_ request: ViewRequest, hdr: Bool, asImage: Bool = false) async throws -> (picture: LoupePicture, histogram: [Float], part: Part?) {
+    func frame(_ request: ViewRequest, hdr: Bool, asImage: Bool = false) async throws -> (picture: LoupePicture, histogram: [Float], part: Part?, key: UInt64) {
         let timing = LoupeTiming(request.draft ? "draft" : "final")
         return try await on(loupes) { [core] in
             let view = try core.frame(request: request, hdr: hdr)
             let picture = try LoupePicture(view.frame, timing: timing)
             if asImage { _ = picture.image }
-            return (picture, view.histogram, view.part)
+            return (picture, view.histogram, view.part, view.key)
         }
     }
 

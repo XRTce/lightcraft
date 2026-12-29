@@ -10,19 +10,11 @@ struct EditorView: View {
     @AppStorage("edit.grid") private var grid = GuideGrid.none
     @AppStorage("edit.showsFocus") private var showsFocus = false
 
-    init(photo: UInt64, library: LibraryModel) {
-        self.photo = photo
-        _editor = State(initialValue: EditorModel(library: library))
-    }
+    init(photo: UInt64, library: LibraryModel) { self.init(photo: photo, editor: EditorModel(library: library)) }
 
-    /// What the picture depends on, beside the loupe itself.
-    private struct Look: Equatable { let version: Int; let values: [Double]; let edits: Edits?; let dragging: Bool }
-    private var look: Look {
-        let shown = editor.photo ?? photo
-        let develop = library.develop?.photo == shown ? library.develop : nil
-        return Look(
-            version: library.version(of: shown), values: develop?.controls.map(\.value) ?? [], edits: develop == nil ? nil : library.edits,
-            dragging: library.isDragging)
+    init(photo: UInt64, editor: EditorModel) {
+        self.photo = photo
+        _editor = State(initialValue: editor)
     }
 
     /// The engine edits photos only: a video is played, and cut into new files.
@@ -62,15 +54,19 @@ struct EditorView: View {
         // (the bar lies on the dark editor, whatever the rest of the app is)
         .toolbarColorScheme(.dark, for: .navigationBar)
         .task(id: photo) { editor.show(photo) }
-        .onChange(of: look) { editor.invalidate() }
+        .background { PictureFollower(editor: editor) }
         // (not in the menu, which would take these keys from a slider or curve that has them)
         .onKeyPress(.leftArrow) { step(-1) }
         .onKeyPress(.rightArrow) { step(1) }
         .onAppear {
+            library.editorAppeared()
             router.editor = editor
             if let tool = router.wantedTool { (editor.tool, router.wantedTool) = (tool, nil) }
         }
-        .onDisappear { if router.editor === editor { router.editor = nil } }
+        .onDisappear {
+            library.editorDisappeared()
+            if router.editor === editor { router.editor = nil }
+        }
     }
 
     private func step(_ by: Int) -> KeyPress.Result {
@@ -108,14 +104,46 @@ struct EditorView: View {
                 case .presets, .history, .info: EmptyView()
                 }
             }
-            if editor.picture == nil, editor.failure == nil { ProgressView() }
-            if let failure = editor.failure {
-                ContentUnavailableView("This Photo Can't Be Shown", systemImage: "exclamationmark.triangle", description: Text(failure))
-            }
+            PictureState(editor: editor)
         }
         .clipped()
         .overlay(alignment: .topLeading) { if editor.showsBefore { Text("Before").badge() } }
         .overlay(alignment: .bottom) { if editor.isProofing, !editor.isCropping { ProofBar(editor: editor) } }
+    }
+}
+
+/// Draws the photo again when its edits change. Apart from the editor, which would otherwise be laid out anew, with its
+/// toolbar and menus, at every step of a slider.
+private struct PictureFollower: View {
+    let editor: EditorModel
+    @Environment(LibraryModel.self) private var library
+
+    /// What the picture depends on, beside the loupe itself.
+    private struct Look: Equatable { let version: Int; let values: [Double]; let edits: Edits? }
+    private var look: Look {
+        let develop = library.develop?.photo == editor.photo ? library.develop : nil
+        return Look(
+            version: editor.photo.map(library.version(of:)) ?? 0, values: develop?.controls.map(\.value) ?? [], edits: develop == nil ? nil : library.edits)
+    }
+
+    var body: some View {
+        Color.clear
+            .onChange(of: look) { editor.invalidate() }
+            // (the draft on screen becomes a whole picture; the beginning of a drag changes nothing yet)
+            .onChange(of: library.isDragging) { if !library.isDragging { editor.invalidate() } }
+    }
+}
+
+/// Instead of a photo that is not there yet, or cannot be shown.
+private struct PictureState: View {
+    let editor: EditorModel
+
+    var body: some View {
+        if let failure = editor.failure {
+            ContentUnavailableView("This Photo Can't Be Shown", systemImage: "exclamationmark.triangle", description: Text(failure))
+        } else if editor.picture == nil {
+            ProgressView()
+        }
     }
 }
 
@@ -135,6 +163,8 @@ private struct ToolPanel: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        // (what is scrolled ends below the toolbar, whose buttons float)
+        .mask { Rectangle().ignoresSafeArea(edges: [.bottom, .horizontal]) }
         .fadesAroundHeldControl()
         .background(Design.panel)
     }

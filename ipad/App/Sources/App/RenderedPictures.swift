@@ -11,6 +11,8 @@ final class RenderedPictures {
         let picture: LoupePicture
         let histogram: [Float]
         let map: PhotoMap
+        /// The engine's for this picture (``Engine/viewKey(_:hdr:)``).
+        let key: UInt64
     }
 
     /// What a picture is of. Only whole, cropped pictures without anything drawn over them are kept.

@@ -34,6 +34,13 @@ final class LibraryModel {
     var failure: String?
     /// `.pause` while the person draws or scrolls.
     var pace = Pace.normal
+    /// Editors on screen, in all windows.
+    @ObservationIgnored private var editors = 0
+    func editorAppeared() { editors += 1 }
+    func editorDisappeared() {
+        editors -= 1
+        if editors == 0 { Task { await report { try await engine?.freeStages() } } }
+    }
     /// Slows background work down when the battery is low or the iPad is hot.
     var limitPace: (Pace) -> Pace = { $0 }
 
@@ -198,8 +205,9 @@ final class LibraryModel {
     }
     @ObservationIgnored private var values = Values()
 
-    /// The grid and the sidebar were not brought up to date during the drag.
-    @ObservationIgnored private var libraryIsStale = false
+    /// What of the grid and the sidebar was not brought up to date during the drag.
+    private struct Stale { var library = false; var photos: Set<UInt64> = [] }
+    @ObservationIgnored private var stale = Stale()
 
     @discardableResult
     func beginDrag() -> Task<Void, Never> {
@@ -225,9 +233,12 @@ final class LibraryModel {
             await end.value
             guard !isHeld else { return }
             isDragging = false
-            guard libraryIsStale, let engine else { return }
-            libraryIsStale = false
-            await report { try await refreshLibrary(engine) }
+            guard let engine else { return }
+            let stale = stale
+            self.stale = Stale()
+            await report {
+                if stale.library { try await refreshLibrary(engine) } else if !stale.photos.isEmpty { try await refreshEdited(Array(stale.photos), engine) }
+            }
         }
     }
 
@@ -255,8 +266,12 @@ final class LibraryModel {
         if changes.allPhotos || changes.renders { version += 1 }
         for id in changes.photos { versions[id, default: 0] += 1 }
         if isDragging {
-            libraryIsStale = true
-            state = try await engine.ask(.libraryState)
+            // (every step of a slider: only what can have changed)
+            if changes.grid || changes.allPhotos || changes.history && !changes.develop && changes.photos.isEmpty { stale.library = true }
+            stale.photos.formUnion(changes.photos)
+            if changes.selection { state = try await engine.ask(.libraryState) }
+        } else if changes.isEdit {
+            try await refreshEdited(changes.photos, engine)
         } else if changes.grid || changes.allPhotos || !changes.photos.isEmpty {
             try await refreshLibrary(engine)
         } else if changes.selection || changes.history {
@@ -290,21 +305,51 @@ final class LibraryModel {
         folders = try await engine.ask(Call("library.folders"))
     }
 
+    /// Photos were edited, and the grid is the same: only their rows are read. In a library of thousands of photos all of them
+    /// would cost more than the picture on screen, after every slider.
+    private func refreshEdited(_ ids: [UInt64], _ engine: Engine) async throws {
+        let state: LibraryState = try await engine.ask(.libraryState)
+        if state != self.state { self.state = state }
+        let rows = Dictionary(try await engine.gridPhotos(ids).map { ($0.id, $0) }) { $1 }
+        for i in photos.indices {
+            if let row = rows[photos[i].id], row != photos[i] { photos[i] = row }
+        }
+        // (an edit can put photos into a smart album or take them out; nobody waits for its number)
+        guard albums.hasSmart else { return }
+        counting?.cancel()
+        counting = Task {
+            try? await Task.sleep(for: .seconds(2))
+            while isDragging, !Task.isCancelled { try? await Task.sleep(for: .seconds(1)) }
+            if !Task.isCancelled { await report { try await refreshAlbums(engine) } }
+        }
+    }
+    @ObservationIgnored private var counting: Task<Void, Never>?
+
     private func refreshDevelop(_ engine: Engine) async throws {
-        develop = try await engine.develop()
-        edits = develop == nil ? nil : try await engine.ask(.develop)
+        let develop = try await engine.develop()
+        let edits: Edits? = develop == nil ? nil : try await engine.ask(.develop)
+        // (a slider leaves the edits as they are, and what shows only those is not drawn again)
+        if edits != self.edits { self.edits = edits }
+        if develop != self.develop { self.develop = develop }
     }
 
     private func heartbeat(_ engine: Engine) async {
         while !Task.isCancelled {
             var busy = false
             await report {
+                // (while a photo is edited, looking for faces and focus in the others can take its time)
+                let pace = isDragging ? .pause : editors > 0 && pace == .normal ? .light : pace
                 busy = try await engine.tick(limitPace(pace))
                 if busy || !tasks.isEmpty { tasks = try await engine.tasks() }
             }
             try? await Task.sleep(for: busy ? .milliseconds(250) : .seconds(1))
         }
     }
+}
+
+extension Changes {
+    /// The settings of photos and nothing else: not which photos are shown, nor their order.
+    nonisolated var isEdit: Bool { develop && !photos.isEmpty && !grid && !allPhotos && !selection }
 }
 
 /// An error in words for the person.

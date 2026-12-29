@@ -120,4 +120,27 @@ final class EditorPictures {
         tool.preview.hold(false)
         try await wait { !tool.preview.isShown }
     }
+
+    /// Where denoised pictures are limited and deleted: only a library on disk has them.
+    @Test func denoisedPicturesHaveSettings() async throws {
+        defer { close() }
+        let folder = URL.temporaryDirectory.appending(path: "Denoise \(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let onDisk = LibraryModel(folder: folder)
+        onDisk.start()
+        try await wait { onDisk.engine != nil }
+        nonisolated struct Listing: Decodable, Sendable { let auto: Bool; let cacheGb: Int; let models: [JSON] }
+        let before: Listing = try #require(await onDisk.ask(.denoiseModels))
+        await onDisk.run(.denoiseSettings(["auto": false, "cacheGb": 5])).value
+        let after: Listing = try #require(await onDisk.ask(.denoiseModels))
+        #expect(!after.auto && after.cacheGb == 5)
+        // (the one the desktop app offers too)
+        #expect(!after.models.isEmpty)
+        await onDisk.run(.clearDenoised).value
+        #expect(onDisk.failure == nil)
+        try await show(DenoiseModelsView().environment(onDisk), CGSize(width: 600, height: 1700))
+        try await Task.sleep(for: .seconds(3))
+        try keep("denoise-models")
+        await onDisk.run(.denoiseSettings(["auto": JSON(before.auto), "cacheGb": JSON(before.cacheGb)])).value
+    }
 }

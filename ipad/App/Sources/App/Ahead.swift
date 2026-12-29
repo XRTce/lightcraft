@@ -73,7 +73,7 @@ final class Ahead {
         guard library.rendered.picture(key, version: version) == nil, let map = try? await engine.photoMap(photo, cropped: true),
             let made = try? await engine.frameAhead(.settled(key), hdr: key.hdr), version == library.version(of: photo)
         else { return }
-        library.rendered.keep(.init(picture: made.picture, histogram: made.histogram, map: map), as: key, version: version)
+        library.rendered.keep(.init(picture: made.picture, histogram: made.histogram, map: map, key: made.key), as: key, version: version)
     }
 }
 

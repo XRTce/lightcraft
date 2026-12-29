@@ -13,8 +13,8 @@ struct WelcomeView: View {
                     .fixedSize(horizontal: false, vertical: true)
                 VStack(spacing: 12) {
                     button("From Photos", "photo.on.rectangle.angled", "welcome-photos", .importFromPhotos).buttonStyle(.glassProminent).foregroundStyle(Design.onAccent)
-                    button("From a Card, Drive or Folder", "folder", "welcome-files", .importPhotos).buttonStyle(.glass)
-                    button("From a Camera", "camera", "welcome-camera", .importFromCamera).buttonStyle(.glass)
+                    button("From a Card or Camera", "camera", "welcome-camera", .importPhotos).buttonStyle(.glass)
+                    button("From a Drive or Folder", "folder", "welcome-files", .importFromFiles).buttonStyle(.glass)
                 }
                 .padding(.top, 8)
                 Button("How LightCraft Works") { router.page = .help }.frame(minHeight: Design.row)

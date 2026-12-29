@@ -15,16 +15,17 @@ struct AdjustPanel: View {
                     ScrollView {
                         VStack(spacing: 0) {
                             if !roomy { HistogramView(editor: editor, develop: develop, height: 52).staysWhileHeld("histogram").padding(Design.margin) }
-                            AdjustActions(editor: editor, develop: develop, edits: edits)
+                            AdjustActions(editor: editor, develop: develop.withoutControls).equatable()
                             AdjustNotices(editor: editor, develop: develop)
                             if let why = develop.previewOnly {
                                 Label(translated(why), systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.secondary)
                                     .padding(Design.margin)
                             }
                             ProfileRows(editor: editor, develop: develop).padding(.horizontal, Design.margin)
+                            let own = Dictionary(grouping: develop.controls) { AdjustPlace(of: $0.id).section }, rest = develop.withoutControls
                             ForEach(sections(develop)) { section in
                                 Divider()
-                                AdjustSectionView(editor: editor, section: section, develop: develop, edits: edits)
+                                AdjustSectionView(editor: editor, section: section, develop: develop, own: own[section] ?? [], rest: rest, edits: edits).equatable()
                             }
                         }
                         .padding(.bottom, 24)
@@ -43,13 +44,15 @@ struct AdjustPanel: View {
 }
 
 /// Auto, copy and paste, and resetting it all.
-private struct AdjustActions: View {
+private struct AdjustActions: View, Equatable {
     let editor: EditorModel
+    /// Without its sliders.
     let develop: Develop
-    let edits: Edits
     @AppStorage("edit.showsHelp") private var showsHelp = false
     @State private var isChoosing = false
     private var library: LibraryModel { editor.library }
+
+    nonisolated static func == (a: Self, b: Self) -> Bool { a.editor === b.editor && a.develop == b.develop }
 
     var body: some View {
         HStack(spacing: 8) {
@@ -198,12 +201,20 @@ private struct ProfileRows: View {
     }
 }
 
-private struct AdjustSectionView: View {
+/// Drawn again only when something of this section changes, not at every step of a slider in another one.
+private struct AdjustSectionView: View, Equatable {
     let editor: EditorModel
     let section: AdjustSection
     let develop: Develop
+    /// The sliders of ``develop`` that are in this section, and all in it that is no slider.
+    let own: [DevelopControl]
+    let rest: Develop
     let edits: Edits
     private var library: LibraryModel { editor.library }
+
+    nonisolated static func == (a: Self, b: Self) -> Bool {
+        a.editor === b.editor && a.section == b.section && a.own == b.own && a.rest == b.rest && a.edits == b.edits
+    }
 
     private var isOn: Bool { !section.switches.contains { edits.disabled_sections.contains($0) } }
 
@@ -211,11 +222,39 @@ private struct AdjustSectionView: View {
         PanelSection(section.title, id: section.rawValue, isOpen: section == .light || section == .color) {
             content.opacity(isOn ? 1 : 0.5)
         } accessory: {
-            if section != .other { menu }
+            if section != .other { SectionMenu(editor: editor, section: section, isOn: isOn).equatable() }
         }
     }
 
-    private var menu: some View {
+    @ViewBuilder private var content: some View {
+        switch section {
+        case .light: LightSection(editor: editor, develop: develop, edits: edits)
+        case .curve: CurveSection(editor: editor, develop: develop, edits: edits)
+        case .color: ColorSection(editor: editor, develop: develop)
+        case .mixer: MixerSection(editor: editor, develop: develop, edits: edits)
+        case .grading: GradingSection(editor: editor, develop: develop)
+        case .effects: EffectsSection(editor: editor, develop: develop)
+        case .detail: DetailSection(editor: editor, develop: develop, edits: edits)
+        case .optics: OpticsSection(editor: editor, develop: develop, edits: edits)
+        case .geometry: GeometrySection(editor: editor, develop: develop)
+        case .lensBlur: LensBlurSection(editor: editor, develop: develop, edits: edits)
+        case .calibration: CalibrationSection(editor: editor, develop: develop, edits: edits)
+        case .negative: NegativeSection(editor: editor, develop: develop, edits: edits)
+        case .profile, .other: ControlList(editor: editor, develop: develop, section: section)
+        }
+    }
+}
+
+/// (menus are among the most expensive of all views to update)
+private struct SectionMenu: View, Equatable {
+    let editor: EditorModel
+    let section: AdjustSection
+    let isOn: Bool
+    private var library: LibraryModel { editor.library }
+
+    nonisolated static func == (a: Self, b: Self) -> Bool { a.editor === b.editor && a.section == b.section && a.isOn == b.isOn }
+
+    var body: some View {
         Menu {
             Button("Reset \(section.title)", systemImage: "arrow.counterclockwise") { reset() }
             if !section.switches.isEmpty {
@@ -241,23 +280,5 @@ private struct AdjustSectionView: View {
         library.beginDrag()
         for name in section.switches { library.run(.section(name, on: on)) }
         library.endDrag()
-    }
-
-    @ViewBuilder private var content: some View {
-        switch section {
-        case .light: LightSection(editor: editor, develop: develop, edits: edits)
-        case .curve: CurveSection(editor: editor, develop: develop, edits: edits)
-        case .color: ColorSection(editor: editor, develop: develop)
-        case .mixer: MixerSection(editor: editor, develop: develop, edits: edits)
-        case .grading: GradingSection(editor: editor, develop: develop)
-        case .effects: EffectsSection(editor: editor, develop: develop)
-        case .detail: DetailSection(editor: editor, develop: develop, edits: edits)
-        case .optics: OpticsSection(editor: editor, develop: develop, edits: edits)
-        case .geometry: GeometrySection(editor: editor, develop: develop)
-        case .lensBlur: LensBlurSection(editor: editor, develop: develop, edits: edits)
-        case .calibration: CalibrationSection(editor: editor, develop: develop, edits: edits)
-        case .negative: NegativeSection(editor: editor, develop: develop, edits: edits)
-        case .profile, .other: ControlList(editor: editor, develop: develop, section: section)
-        }
     }
 }

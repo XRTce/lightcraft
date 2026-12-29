@@ -76,7 +76,7 @@ struct SwitchingTests {
         var made: [RenderedPictures.Kept] = []
         for photo in photos {
             let frame = try await engine.frame(.settled(key(photo)), hdr: false)
-            made.append(.init(picture: frame.picture, histogram: frame.histogram, map: try await engine.photoMap(photo, cropped: true)))
+            made.append(.init(picture: frame.picture, histogram: frame.histogram, map: try await engine.photoMap(photo, cropped: true), key: frame.key))
         }
         let kept = RenderedPictures(limit: made.map { Int($0.picture.size.width * $0.picture.size.height) * 4 }.reduce(0, +) - 1)
         for (photo, picture) in zip(photos, made).prefix(2) { kept.keep(picture, as: key(photo), version: 0) }

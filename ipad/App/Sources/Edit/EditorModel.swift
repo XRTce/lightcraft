@@ -141,10 +141,12 @@ final class EditorModel {
         if let kept = plainKey.flatMap({ library.rendered.picture($0, version: library.version(of: photo)) }) {
             (picture, histogram, isWholePhoto) = (kept.picture, kept.histogram, false)
             map = kept.map
+            shown = (kept.key, nil, nil, nil)
             arrived()
         } else {
             // (the photo before stays a moment: most pictures are there before an empty screen would be noticed)
             map = nil
+            shown = (nil, nil, nil, nil)
             blank = Task {
                 try? await Task.sleep(for: .milliseconds(250))
                 if !Task.isCancelled, map == nil, photo == self.photo { picture = nil }
@@ -222,9 +224,15 @@ final class EditorModel {
         asked = nil
     }
 
-    private var stale = false
+    @ObservationIgnored private var stale = false
     @ObservationIgnored private var isGoingBack = false
-    private var rendering: Task<Void, Never>?
+    @ObservationIgnored private var rendering: Task<Void, Never>?
+
+    /// What the pictures on screen were made from. Many changes leave the picture as it was: a rating, the end of a pan, a value
+    /// that arrives in two parts.
+    @ObservationIgnored private var shown: (whole: UInt64?, detail: UInt64?, before: UInt64?, beforeDetail: UInt64?)
+    /// Pictures the engine made for this editor, and their pixels, for measuring.
+    @ObservationIgnored private(set) var work = (renders: 0, pixels: 0)
 
     /// Something the picture shows has changed. The newest state is rendered next; what lies between is skipped.
     func invalidate() {
@@ -233,60 +241,98 @@ final class EditorModel {
         rendering = Task {
             while stale {
                 stale = false
+                let start = ContinuousClock.now, isDraft = library.isDragging
                 await render()
+                // (the engine can be faster than the eye, which only costs battery)
+                if isDraft, stale { try? await Task.sleep(until: start + .seconds(1 / Self.drafts.perSecond), clock: .continuous) }
             }
             rendering = nil
             if let key = plainKey, !library.isDragging, picture != nil, map != nil { library.ahead.prepare(around: key, backward: isGoingBack, library) }
         }
     }
 
+    private static var drafts: (scale: Double, perSecond: Double) {
+        let device = ProcessInfo.processInfo
+        return DeviceLimit.drafts(heat: device.thermalState, isSaving: device.isLowPowerModeEnabled)
+    }
+
     private func render() async {
         guard let engine = library.engine, let photo, pixels.width > 0 else { return }
-        let draft = library.isDragging, cropped = !isCropping
+        let draft = library.isDragging, cropped = !isCropping, hdr = showsHDR && cropped
+        // (what lies over the picture is made by the processor, from pixels the GPU has to hand back: three times the work)
+        let quality = !draft ? 1 : overlay == .none ? Self.drafts.scale : min(Self.drafts.scale, 0.6)
         func request(scale: Double = 1, _ part: Part? = nil, before: Bool = false) -> ViewRequest {
-            ViewRequest(
+            let scale = before ? scale : scale * quality
+            return ViewRequest(
                 photo: photo, maxWidth: UInt32(pixels.width * scale), maxHeight: UInt32(pixels.height * scale), draft: draft && !before,
                 cropped: cropped, before: showsBefore || before, overlay: before ? .none : overlay, part: part,
                 proof: cropped && !showsBefore && !before ? proof : nil)
         }
+        func count(_ size: CGSize) { work = (work.renders + 1, work.pixels + Int(size.width * size.height)) }
         do {
             // The map belongs to the picture it comes with.
             let map = try await engine.photoMap(photo, cropped: cropped)
             if let trial, !showsBefore {
                 let image = try await engine.tryLook(trial, on: photo, width: Int(pixels.width), height: Int(pixels.height))
-                if photo == self.photo, trial == self.trial { (self.map, picture, detail, failure) = (map, image, nil, nil) }
+                count(image.size)
+                if photo == self.photo, trial == self.trial { (self.map, picture, detail, failure, shown) = (map, image, nil, nil, (nil, nil, nil, nil)) }
                 return
             }
-            let key = draft ? nil : plainKey, version = library.version(of: photo)
-            let whole: (picture: LoupePicture, histogram: [Float])
-            if let key, let kept = library.rendered.picture(key, version: version) {
-                whole = (kept.picture, kept.histogram)
+            // While a slider moves and the sharp part covers the loupe, the whole picture under it can wait; the histogram,
+            // which only the whole has, is made from a small one.
+            let isCovered = draft && visible != nil && detail != nil && picture != nil
+            let whole = request(scale: isCovered ? min(1, 640 / max(pixels.width, pixels.height)) : 1)
+            let plain = draft ? nil : plainKey, version = library.version(of: photo)
+            let key = try await engine.viewKey(whole, hdr: hdr)
+            if key != shown.whole || picture == nil || self.map == nil {
+                let made: (picture: LoupePicture, histogram: [Float], key: UInt64)
+                if let plain, let kept = library.rendered.picture(plain, version: version), kept.key == key {
+                    made = (kept.picture, kept.histogram, key)
+                } else {
+                    let new = try await engine.frame(whole, hdr: hdr, asImage: !cropped)
+                    count(new.picture.size)
+                    made = (new.picture, new.histogram, new.key)
+                    if let plain { library.rendered.keep(.init(picture: new.picture, histogram: new.histogram, map: map, key: new.key), as: plain, version: version) }
+                }
+                guard photo == self.photo, cropped == !isCropping else { return }
+                (histogram, failure, shown.whole) = (made.histogram, nil, made.key)
+                self.map = map
+                if !isCovered { (isWholePhoto, picture) = (!cropped, made.picture) }
+                arrived()
             } else {
-                let made = try await engine.frame(request(), hdr: showsHDR && cropped, asImage: !cropped)
-                whole = (made.picture, made.histogram)
-                if let key { library.rendered.keep(.init(picture: made.picture, histogram: made.histogram, map: map), as: key, version: version) }
+                if failure != nil { failure = nil }
+                // (a rating makes the kept one look old)
+                if let plain, let picture, library.rendered.picture(plain, version: version) == nil {
+                    library.rendered.keep(.init(picture: picture, histogram: histogram, map: map, key: key), as: plain, version: version)
+                }
             }
-            guard photo == self.photo, cropped == !isCropping else { return }
-            isWholePhoto = !cropped
-            (self.map, picture, histogram, failure) = (map, whole.picture, whole.histogram, nil)
-            arrived()
             // (a drag changes only the edited side)
             if isComparing, !draft || before == nil {
-                let image = try await engine.view(request(before: true)).image
-                guard photo == self.photo else { return }
-                (before, beforeDetail) = (image, nil)
+                let request = request(before: true), key = try await engine.viewKey(request, hdr: false)
+                if key != shown.before || before == nil {
+                    let made = try await engine.view(request), image = made.image
+                    count(CGSize(width: image.width, height: image.height))
+                    guard photo == self.photo else { return }
+                    (before, beforeDetail, shown.before) = (image, nil, made.key)
+                }
             }
             guard let part = visible, !stale || draft else { return }
             // Never more pixels than the photo has.
             let scale = LoupeGeometry(bounds: pixels, aspect: map.aspect()).sharpness(zoom: zoom, native: map.nativeLongEdge(), displayScale: 1)
-            let sharp = try await engine.frame(request(scale: scale, part), hdr: showsHDR)
-            guard photo == self.photo, part == visible else { return }
-            // (in whole pixels, the same for both sides: they are the same request)
-            let real = sharp.part ?? part
-            detail = (sharp.picture, real)
-            if isComparing, !draft {
-                let before = try await engine.view(request(scale: scale, part, before: true)).image
-                if photo == self.photo, part == visible { beforeDetail = (before, real) }
+            let sharp = request(scale: scale, part), sharpKey = try await engine.viewKey(sharp, hdr: hdr)
+            if sharpKey != shown.detail || detail == nil {
+                let made = try await engine.frame(sharp, hdr: hdr)
+                count(made.picture.size)
+                guard photo == self.photo, part == visible else { return }
+                (detail, shown.detail) = ((made.picture, made.part ?? part), made.key)
+            }
+            if isComparing, !draft, let real = detail?.part {
+                let request = request(scale: scale, part, before: true), key = try await engine.viewKey(request, hdr: false)
+                guard key != shown.beforeDetail || beforeDetail == nil else { return }
+                let made = try await engine.view(request), image = made.image
+                count(CGSize(width: image.width, height: image.height))
+                // (in whole pixels, the same for both sides: they are the same request)
+                if photo == self.photo, part == visible { (beforeDetail, shown.beforeDetail) = ((image, real), made.key) }
             }
         } catch {
             if photo == self.photo { blank?.cancel(); picture = map == nil ? nil : picture; failure = text(of: error) }

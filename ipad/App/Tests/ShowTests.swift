@@ -113,6 +113,9 @@ struct ShowTests {
         model.prepare { file = $0 }
         try await TestMedia.wait { file != nil }
         #expect(PDFDocument(url: try #require(file))?.pageCount == 2)
+        model.reset()
+        try await TestMedia.wait { model.settings == PageSettings() && model.pages?.frames.isEmpty == true && model.canPrint }
+        #expect(model.templates.contains { $0.name == name })
         model.delete(try #require(model.templates.first { $0.name == name }))
         try await TestMedia.wait { !model.templates.contains { $0.name == name } }
     }

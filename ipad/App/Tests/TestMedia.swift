@@ -28,10 +28,18 @@ enum TestMedia {
     static func photo(_ n: Int, in folder: URL, type: UTType = .jpeg) throws -> URL {
         let file = folder.appending(path: "IMG_\(1000 + n)").appendingPathExtension(for: type)
         guard let target = CGImageDestinationCreateWithURL(file as CFURL, type.identifier as CFString, 1, nil) else { throw CocoaError(.fileWriteUnknown) }
+        let taken = DateComponents(calendar: .init(identifier: .gregorian), year: 2026, month: 5, day: 10 + n % 2, hour: 10, minute: n % 10)
         let exif = [kCGImagePropertyExifDateTimeOriginal: "2026:05:\(10 + n % 2) 10:0\(n % 10):00"]
         CGImageDestinationAddImage(target, picture(n), [kCGImagePropertyExifDictionary: exif, kCGImageDestinationLossyCompressionQuality: 0.9] as CFDictionary)
         guard CGImageDestinationFinalize(target) else { throw CocoaError(.fileWriteUnknown) }
+        try date(file, taken)
         return file
+    }
+
+    /// As a camera dates its files.
+    private static func date(_ file: URL, _ taken: DateComponents) throws {
+        guard let date = taken.date else { return }
+        try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: file.path(percentEncoded: false))
     }
 
     static func video(_ codec: AVVideoCodecType, seconds: Double = 2, in folder: URL) async throws -> URL {
@@ -102,6 +110,7 @@ enum TestMedia {
             guard let target = CGImageDestinationCreateWithURL(file as CFURL, UTType.jpeg.identifier as CFString, 1, nil) else { throw CocoaError(.fileWriteUnknown) }
             CGImageDestinationAddImage(target, image, [kCGImagePropertyExifDictionary: exif, kCGImageDestinationLossyCompressionQuality: 0.95] as CFDictionary)
             guard CGImageDestinationFinalize(target) else { throw CocoaError(.fileWriteUnknown) }
+            try date(file, DateComponents(calendar: .init(identifier: .gregorian), year: 2026, month: 5, day: 12, hour: 18, minute: 30))
             return file
         }
     }

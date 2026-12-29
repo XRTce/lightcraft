@@ -78,3 +78,42 @@ struct OfflineTests {
     let answer = Data(#"{"running":false,"downloads":[{"id":"m","state":"failed","error":"no connection"}]}"#.utf8)
     #expect(try JSONDecoder().decode(PeopleModel.Downloads.self, from: answer).downloads.first?.error == "no connection")
 }
+
+struct ParityTests {
+    /// (one that has a recipe is in `DataPictures`)
+    @Test func aPhotoOfAnotherCameraHasNoRecipe() async throws {
+        let engine = try await Engine.open()
+        #expect(try await !engine.ask(.filmRecipe(of: try #require(engine.grid().first).id), as: FilmRecipe.self).present)
+    }
+
+    @Test func aFileThatIsNoFaceModelIsRefusedWithAReason() async throws {
+        let library = LibraryModel()
+        library.start()
+        while library.openFailure == nil, library.engine == nil { try await Task.sleep(for: .milliseconds(20)) }
+        let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).onnx")
+        try Data("no model".utf8).write(to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let (copy, found) = try #require(await PeopleModel(library: library).inspect(file))
+        defer { PeopleModel.discard(copy) }
+        #expect(found.model == nil && found.reason?.isEmpty == false)
+        #expect(library.failure == nil)
+    }
+
+    @Test func lensProfilesAreLookedUpForPagesOfTheLibrary() async throws {
+        nonisolated struct Page: Decodable, Sendable { nonisolated struct Row: Decodable, Sendable { let id: UInt64 }; let total: Int; let photos: [Row] }
+        nonisolated struct Answer: Decodable, Sendable { let checked: Int }
+        let engine = try await Engine.open()
+        let page = try await engine.ask(.everyPhoto(from: 20, 20), as: Page.self)
+        #expect(page.total > 20 && !page.photos.isEmpty)
+        _ = try await engine.ask(.lookUpLenses(of: page.photos.map(\.id)), as: Answer.self)
+    }
+}
+
+@Test func anotherPlaceClosesTheEditorFirst() {
+    let router = Router()
+    router.edit(7)
+    router.place = .map
+    #expect(router.path.isEmpty && router.place == .map)
+    router.edit(7)
+    #expect(router.path == [7] && router.place == .photos)
+}

@@ -1,6 +1,7 @@
 nonisolated extension Call {
     /// {settings: {layout, image, page, job}, papers: [{name, width, height}], …}; lengths are inches.
     static let printSettings = Call("print.get")
+    static let resetPrint = Call("print.reset")
     static func setPrint(_ change: [String: JSON]) -> Call { Call("print.set", change) }
     /// A frame of a package; lengths are inches. → {id, cell, pages}
     static func addFrame(_ frame: [String: JSON]) -> Call { Call("print.cell.add", frame) }
