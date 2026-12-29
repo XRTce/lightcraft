@@ -27,7 +27,7 @@ struct CatalogImportView: View {
                     Button("Choose Catalog…") { picking = true }.accessibilityIdentifier("catalog-choose")
                 }
             } footer: {
-                Text("Choose the .lrcat file. Close the other app first. The catalog is only read. If the originals are on a drive, add their folder in Photos on Drives, or look for them there afterwards.")
+                Text("Choose the .lrcat file. Close the other app first. The catalog is only read. If the originals are on a drive, add their folder in Photos on Drives, or look for them there afterwards.").foregroundStyle(Design.quiet)
             }
             if let done { result(done) }
         }
@@ -53,7 +53,7 @@ struct CatalogImportView: View {
             } header: {
                 Text("^[\(done.missing.count) Original](inflect: true) Not Found")
             } footer: {
-                Text("Their photos are in the library with ratings and edits. Look for the originals in the folder or drive they are on now.")
+                Text("Their photos are in the library with ratings and edits. Look for the originals in the folder or drive they are on now.").foregroundStyle(Design.quiet)
             }
         }
         if !done.failed.isEmpty {

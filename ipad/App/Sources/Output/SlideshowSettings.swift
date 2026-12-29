@@ -113,7 +113,7 @@ private struct SlideshowSharing: View {
                 Button("Share as Video") { export("video", "Slideshow.mp4") }
             }
         } footer: {
-            Text("Videos are AV1. iPads with an M3, M4 or A17 Pro chip and later play them; older ones may not.")
+            Text("Videos are AV1. iPads with an M3, M4 or A17 Pro chip and later play them; older ones may not.").foregroundStyle(Design.quiet)
         }
         .sheet(item: $shared) { shared in ShareSheet(files: shared.files).onDisappear { Staging.remove(shared.folder) } }
     }
@@ -165,7 +165,7 @@ private struct SlideshowTemplates: View {
             Section {
                 ForEach(templates) { template in row(template) }
             } footer: {
-                Text("Tap a template to use it. It replaces the look and the times; the photos stay the same.")
+                Text("Tap a template to use it. It replaces the look and the times; the photos stay the same.").foregroundStyle(Design.quiet)
             }
             Section {
                 Button("Go Back to the Look Before", systemImage: "arrow.uturn.backward") { act { try await $0.run(.applySlideshowTemplate("previous")) } }.disabled(!canGoBack)
@@ -360,7 +360,7 @@ private struct SlideOverlaysPage: View {
                 Toggle("Name or Logo", isOn: $style[.overlays][part: "identityPlate"][flag: "enabled", default: false])
                 if style[.overlays][part: "identityPlate"][flag: "enabled", default: false] { plate }
             } footer: {
-                Text("Your name or a graphic on every slide. The title screens can show it, too.")
+                Text("Your name or a graphic on every slide. The title screens can show it, too.").foregroundStyle(Design.quiet)
             }
             Section {
                 Toggle("Rating", isOn: $style[.overlays][part: "ratingStars"][flag: "enabled", default: false])
@@ -519,7 +519,7 @@ private struct SlideTitlesPage: View {
                     NumberSlider(title: "Seconds", value: $style[.titles][part: key][number: "duration", default: 4], range: 1...30)
                 }
             } footer: {
-                if shown == .ending, repeats { Text("A show that repeats has no ending. Turn off Repeat to see it.") }
+                if shown == .ending, repeats { Text("A show that repeats has no ending. Turn off Repeat to see it.").foregroundStyle(Design.quiet) }
             }
             Warnings(texts: style.warnings[.titles])
         }

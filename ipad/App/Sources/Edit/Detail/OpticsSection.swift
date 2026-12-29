@@ -61,7 +61,7 @@ private struct LensChooser: View {
                         }
                         if let error = database?.download.error { Text(error).font(.footnote).foregroundStyle(.red) }
                     } footer: {
-                        Text("Lens data by the lensfun project, licensed CC BY-SA 3.0. Photos with corrections in their file do not need it.")
+                        Text("Lens data by the lensfun project, licensed CC BY-SA 3.0. Photos with corrections in their file do not need it.").foregroundStyle(Design.quiet)
                     }
                 }
                 ForEach(shown, id: \.self) { lens in
@@ -134,7 +134,7 @@ private struct DefringeView: View {
                 .font(.subheadline).frame(minHeight: Design.row)
                 .disabled(!isOn && status?.hasModel != true)
             if let status, !status.hasModel {
-                Text("AI Defringe needs a model file (ONNX), which this app does not come with.").font(.footnote).foregroundStyle(.secondary)
+                Text("AI Defringe needs a model file (ONNX), which this app does not come with.").font(.footnote).foregroundStyle(Design.quiet)
                 InstallModelButton(inspect: Call.inspectDefringeModel, install: Call.installDefringeModel) { await load() }.font(.subheadline).frame(minHeight: Design.row)
             }
             ForEach(develop.controls(.optics, .defringe).filter { isOn || $0.id != "optics.aiDefringe" }, id: \.id) {

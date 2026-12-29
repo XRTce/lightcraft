@@ -258,7 +258,7 @@ struct FilterBar: View {
         let chips = FilterText.chips(library.state.filter)
         if chips.isEmpty, library.filterIsAside {
             HStack {
-                Text("Filter is off").font(.subheadline).foregroundStyle(.secondary)
+                Text("Filter is off").font(.subheadline).foregroundStyle(Design.quiet)
                 Button("Turn On") { library.toggleFilter() }.buttonStyle(.glass).accessibilityIdentifier("filter-on")
                 Spacer()
             }

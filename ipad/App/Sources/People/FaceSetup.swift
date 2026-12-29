@@ -110,7 +110,7 @@ private struct FaceModelTerms: View {
                 } header: {
                     Text("Recognition Model")
                 } footer: {
-                    Text("Models are made by others and have their own terms. Some do not allow commercial use.")
+                    Text("Models are made by others and have their own terms. Some do not allow commercial use.").foregroundStyle(Design.quiet)
                 }
                 ForEach(wanted) { model in
                     Section(model.name) {

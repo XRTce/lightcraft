@@ -309,7 +309,7 @@ private struct KeywordForm: View {
                     } header: {
                         Text("Synonyms")
                     } footer: {
-                        Text("Other words for it, with commas between them. Searches find the photos by these too.")
+                        Text("Other words for it, with commas between them. Searches find the photos by these too.").foregroundStyle(Design.quiet)
                     }
                     Section("In Exported Photos") {
                         Toggle("Write This Keyword", isOn: bound.includeOnExport)
@@ -320,7 +320,7 @@ private struct KeywordForm: View {
                         Toggle("Names a Person", isOn: bound.person)
                         Toggle("Favorite", isOn: $isShortcut)
                     } footer: {
-                        Text("One button in Info gives photos all favorite keywords together.")
+                        Text("One button in Info gives photos all favorite keywords together.").foregroundStyle(Design.quiet)
                     }
                 }
             }

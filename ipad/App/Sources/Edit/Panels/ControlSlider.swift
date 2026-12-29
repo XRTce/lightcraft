@@ -60,7 +60,7 @@ struct PartTitle: View {
     init(_ title: LocalizedStringKey) { self.title = title }
 
     var body: some View {
-        Text(title).font(.subheadline.bold()).foregroundStyle(.secondary).padding(.top, 10).accessibilityAddTraits(.isHeader)
+        Text(title).font(.subheadline.bold()).foregroundStyle(Design.quiet).padding(.top, 10).accessibilityAddTraits(.isHeader)
     }
 }
 

@@ -37,7 +37,7 @@ private struct FacetList: View {
                     row(value.value, Int(value.photos), isOn: chosen?.caseInsensitiveCompare(value.value) == .orderedSame) { choose(value.value) }
                 }
             } footer: {
-                if values?.isEmpty == true { Text("No photo in the library says.") }
+                if values?.isEmpty == true { Text("No photo in the library says.").foregroundStyle(Design.quiet) }
             }
         }
         .overlay { if values == nil { ProgressView() } }

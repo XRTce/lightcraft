@@ -124,7 +124,7 @@ struct KeywordSetsView: View {
                         }
                     }
                 } footer: {
-                    Text("A set holds nine keywords for one kind of work. In Info they are buttons, and with a keyboard Option-1 to Option-9. Option-0 goes to the next set.")
+                    Text("A set holds nine keywords for one kind of work. In Info they are buttons, and with a keyboard Option-1 to Option-9. Option-0 goes to the next set.").foregroundStyle(Design.quiet)
                 }
                 NavigationLink { KeywordSetForm(set: nil) { await load() } } label: { Label("New Set…", systemImage: "plus") }
                     .accessibilityIdentifier("keyword-set-new")
@@ -177,7 +177,7 @@ private struct KeywordSetForm: View {
                     }
                 }
             } footer: {
-                Text("Travel > Alps puts Alps inside Travel.")
+                Text("Travel > Alps puts Alps inside Travel.").foregroundStyle(Design.quiet)
             }
         }
         .navigationTitle(set.map { $0.name } ?? String(localized: "New Set"))

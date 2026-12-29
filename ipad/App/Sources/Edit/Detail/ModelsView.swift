@@ -30,7 +30,7 @@ struct DenoiseModelsView: View {
                         Text(hasLibraryFolder ? "No models are offered." : "Models need a library on this iPad. The demo library has none.").foregroundStyle(.secondary)
                     }
                 } footer: {
-                    Text("Without a model, photos are denoised with the built-in method.")
+                    Text("Without a model, photos are denoised with the built-in method.").foregroundStyle(Design.quiet)
                 }
                 if hasLibraryFolder {
                     InstallModelButton(inspect: Call.inspectDenoiseModel, install: Call.installDenoiseModel) { await load() }
@@ -72,7 +72,7 @@ struct DenoiseModelsView: View {
         } header: {
             Text("Denoised Pictures")
         } footer: {
-            Text("A model's result is stored, so a photo is denoised only once. Turned off, photos are denoised when you ask for it or export them.")
+            Text("A model's result is stored, so a photo is denoised only once. Turned off, photos are denoised when you ask for it or export them.").foregroundStyle(Design.quiet)
         }
     }
 
@@ -82,7 +82,7 @@ struct DenoiseModelsView: View {
             HStack {
                 VStack(alignment: .leading) {
                     Text(verbatim: "\(model.name) \(model.version)").font(.headline)
-                    Text(verbatim: model.licence).font(.footnote).foregroundStyle(.secondary)
+                    Text(verbatim: model.licence).font(.footnote).foregroundStyle(Design.quiet)
                 }
                 Spacer()
                 if download?.isBusy == true {

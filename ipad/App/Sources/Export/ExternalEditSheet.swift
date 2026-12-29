@@ -37,14 +37,14 @@ struct ExternalEditSheet: View {
                 } header: {
                     Text("1. Send It")
                 } footer: {
-                    Text("The other app gets a full-size copy with your edits. The photo in your library stays as it is.")
+                    Text("The other app gets a full-size copy with your edits. The photo in your library stays as it is.").foregroundStyle(Design.quiet)
                 }
                 Section {
                     Button("Choose the Edited File…", systemImage: "square.and.arrow.down") { choosing = true }.accessibilityIdentifier("external-return")
                 } header: {
                     Text("2. Bring It Back")
                 } footer: {
-                    Text("Save the result to Files in the other app, then choose it here, now or any time later. It becomes a new photo on top of this one, in a stack.")
+                    Text("Save the result to Files in the other app, then choose it here, now or any time later. It becomes a new photo on top of this one, in a stack.").foregroundStyle(Design.quiet)
                 }
                 if let problem { Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(.red) }
             }

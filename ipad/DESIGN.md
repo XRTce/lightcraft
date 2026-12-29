@@ -16,12 +16,13 @@ everything not named here is the system's.
 | Part | Where |
 |---|---|
 | `ShellView` | Sidebar (places, albums, settings, what is running) and the photos, People or the map |
-| `EditorView` | Photo, filmstrip, panel, tool rail. Always dark. Wider than 700 pt: panel (340 pt) and rail at the right. Narrower: below the photo, 42 % of the height |
+| `EditorView` | Photo, filmstrip, panel, tool rail. Always dark. Wider than 800 pt: panel (340 pt) and rail at the right. Narrower: below the photo, 46 % of the height |
 | `CullView` | One photo, or several side by side, over the whole window |
 | `PhotoWindow` | The editor alone, in a window of its own |
 
 Each window has one `Router`: where it is, what is open over it, what the menu bar asks of it. Views change the router and
-keep no navigation state of their own. Grid and lists follow light and dark; anything that judges colour is always dark.
+keep no navigation state of their own. What is chosen in the sidebar is a `SidebarChoice`: an album, folder or built-in source,
+or a place (People, the map). In a narrow window the sidebar is a page before the photos, and the same key goes both ways. Grid and lists follow light and dark; anything that judges colour is always dark.
 
 ## Colours and sizes
 
@@ -30,6 +31,8 @@ keep no navigation state of their own. Grid and lists follow light and dark; any
 | `Design.surround` | 9 % white | around a photo |
 | `Design.panel` | 13 % white | panel, rail, filmstrip |
 | `Design.raised` | 22 % white | the chosen tool, a field in a panel |
+| `Design.onAccent` | white by day, black on dark | on something filled with the accent colour |
+| `Design.quiet` | 64 % black by day, 72 % white on dark | text that matters less, instead of `.secondary`, which is too pale for small text |
 | Accent (`AccentColor`) | amber, darker in light mode so that text in it keeps 4.5:1 | choice, links, the main button |
 | `Design.margin` | 16 pt | from a panel's edge to its contents |
 | `Design.row` | 44 pt | the least height of anything to tap |

@@ -32,17 +32,17 @@ struct LibraryUpkeepView: View {
             Section {
                 Button("Check Raw Photos Again") { Task { await recheck() } }.accessibilityIdentifier("upkeep-recheck")
             } footer: {
-                Text("For raw photos that could only be shown from their small built-in picture. A newer version of LightCraft may read them in full.")
+                Text("For raw photos that could only be shown from their small built-in picture. A newer version of LightCraft may read them in full.").foregroundStyle(Design.quiet)
             }
             Section {
                 Button("Optimize Library") { Task { await compact() } }.accessibilityIdentifier("upkeep-compact")
             } footer: {
-                Text("Writes the library's file anew, smaller and quicker to open. Photos and edits stay as they are.")
+                Text("Writes the library's file anew, smaller and quicker to open. Photos and edits stay as they are.").foregroundStyle(Design.quiet)
             }
             Section {
                 Toggle("Add Photos from “New Photos”", isOn: $watches).accessibilityIdentifier("upkeep-watch")
             } footer: {
-                Text("Photos you put into this folder, in the Files app under On My iPad › LightCraft, join the library while LightCraft is open. They stay in the folder.")
+                Text("Photos you put into this folder, in the Files app under On My iPad › LightCraft, join the library while LightCraft is open. They stay in the folder.").foregroundStyle(Design.quiet)
             }
         }
         .disabled(working != nil)
@@ -84,7 +84,7 @@ struct LibraryUpkeepView: View {
         } header: {
             Text("Previews")
         } footer: {
-            Text("Previews of the photos in the grid, or of the chosen ones, so that they open without waiting. Full-size previews take much more space.")
+            Text("Previews of the photos in the grid, or of the chosen ones, so that they open without waiting. Full-size previews take much more space.").foregroundStyle(Design.quiet)
         }
     }
 

@@ -201,10 +201,11 @@ private final class MarksLabel: UILabel {
         isHidden = symbols.isEmpty
         guard !symbols.isEmpty else { return }
         let key = symbols.map(\.0).joined() + (photo.label ?? "") + (isShort ? "\(stars)" : "") + traitCollection.preferredContentSizeCategory.rawValue
+        // (as large as the person reads, up to where it would hide the photo)
+        let font = UIFontMetrics(forTextStyle: .caption2).scaledFont(for: .systemFont(ofSize: 10, weight: .bold), maximumPointSize: 20, compatibleWith: traitCollection)
+        self.font = font
         attributedText = Self.made[key] ?? {
             let text = NSMutableAttributedString()
-            // (as large as the person reads, up to where it would hide the photo)
-            let font = UIFontMetrics(forTextStyle: .caption2).scaledFont(for: .systemFont(ofSize: 10, weight: .bold), maximumPointSize: 20, compatibleWith: traitCollection)
             let size = UIImage.SymbolConfiguration(font: font)
             for (name, color) in symbols {
                 guard let image = UIImage(systemName: name, withConfiguration: size)?.withTintColor(color, renderingMode: .alwaysOriginal) else { continue }

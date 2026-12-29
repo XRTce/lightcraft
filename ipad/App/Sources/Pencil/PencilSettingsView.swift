@@ -22,11 +22,11 @@ struct PencilSettingsView: View {
                         .onChange(of: onlyPencil) { UserDefaults.standard.set(onlyPencil, forKey: PencilSettings.onlyKey) }
                         .accessibilityIdentifier("pencil-only")
                 } footer: {
-                    Text("One finger moves the photo while a brush is in use. Off: one finger paints, two move the photo.")
+                    Text("One finger moves the photo while a brush is in use. Off: one finger paints, two move the photo.").foregroundStyle(Design.quiet)
                 }
                 Section {
                     TryOutField(curve: curve, tiltWidens: tiltWidens).id(sheet).frame(height: 150).listRowInsets(EdgeInsets())
-                        .overlay(alignment: .topLeading) { Text("Try It Here").font(.footnote).foregroundStyle(.secondary).padding(10).allowsHitTesting(false) }
+                        .overlay(alignment: .topLeading) { Text("Try It Here").font(.footnote).foregroundStyle(Design.quiet).padding(10).allowsHitTesting(false) }
                         .overlay(alignment: .topTrailing) { Button("Clear") { sheet += 1 }.buttonStyle(.borderless).font(.footnote).padding(10) }
                     PressureGraph(curve: curve).frame(height: 90)
                     VStack(alignment: .leading) {
@@ -45,7 +45,7 @@ struct PencilSettingsView: View {
                 } header: {
                     Text("Pressure, Tilt and Roll")
                 } footer: {
-                    Text("Pressure changes how wide and how strongly a mask's brush paints. The Remove brush and a finger always paint fully.")
+                    Text("Pressure changes how wide and how strongly a mask's brush paints. The Remove brush and a finger always paint fully.").foregroundStyle(Design.quiet)
                 }
                 Section {
                     LabeledContent("Double-Tap", value: name(UIPencilInteraction.preferredTapAction))
@@ -53,7 +53,7 @@ struct PencilSettingsView: View {
                 } header: {
                     Text("Gestures")
                 } footer: {
-                    Text("These follow Settings › Apple Pencil. Everything they do is also in the tool's panel.")
+                    Text("These follow Settings › Apple Pencil. Everything they do is also in the tool's panel.").foregroundStyle(Design.quiet)
                 }
                 if let pencil {
                     Section {
@@ -75,6 +75,7 @@ struct PencilSettingsView: View {
                         Text(
                             "Seen since this photo was opened. Pressure needs Apple Pencil 1, 2 or Pro; hover needs Pencil 2, Pro or USB-C and an iPad that supports it; double-tap needs Pencil 2 or Pro; squeeze and roll need Pencil Pro."
                         )
+                        .foregroundStyle(Design.quiet)
                     }
                 }
             }

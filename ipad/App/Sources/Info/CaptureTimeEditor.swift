@@ -41,13 +41,13 @@ struct CaptureTimeEditor: View {
                         Stepper("^[\(hours) hour](inflect: true)", value: $hours, in: 0...23)
                         Stepper("^[\(minutes) minute](inflect: true)", value: $minutes, in: 0...59)
                     } footer: {
-                        Text("For a camera that was set to another time zone, shift by the hours between them.")
+                        Text("For a camera that was set to another time zone, shift by the hours between them.").foregroundStyle(Design.quiet)
                     }
                 } else {
                     Section {
                         DatePicker("Taken", selection: $time).environment(\.timeZone, .gmt)
                     } footer: {
-                        if ids.count > 1 { Text("The first photo gets this time. The others move by the same amount, so they stay in order.") }
+                        if ids.count > 1 { Text("The first photo gets this time. The others move by the same amount, so they stay in order.").foregroundStyle(Design.quiet) }
                     }
                 }
             }

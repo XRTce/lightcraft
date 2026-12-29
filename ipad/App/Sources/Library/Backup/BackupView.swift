@@ -15,18 +15,18 @@ struct BackupView: View {
             } header: {
                 Text("Backup")
             } footer: {
-                Text("Your library is only on this iPad. Deleting the app deletes it with all photos in it. A backup on a drive or in Files keeps your photos, edits, albums and presets. The next one copies only what is new.")
+                Text("Your library is only on this iPad. Deleting the app deletes it with all photos in it. A backup on a drive or in Files keeps your photos, edits, albums and presets. The next one copies only what is new.").foregroundStyle(Design.quiet)
             }
             Section {
                 Button("Restore from a Backup…") { pick(toRestore: true) }
                     .accessibilityIdentifier("backup-restore")
             } footer: {
-                Text("The library you have now is kept in the Files app under another name.")
+                Text("The library you have now is kept in the Files app under another name.").foregroundStyle(Design.quiet)
             }
             Section {
                 NavigationLink("Import a Lightroom Catalog") { CatalogImportView() }.accessibilityIdentifier("backup-catalog")
             } footer: {
-                Text("Brings photos, albums, ratings, keywords and most edits over from Adobe Lightroom Classic.")
+                Text("Brings photos, albums, ratings, keywords and most edits over from Adobe Lightroom Classic.").foregroundStyle(Design.quiet)
             }
         }
         .disabled(backup.isRunning && backup.task == nil)

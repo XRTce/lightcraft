@@ -63,7 +63,7 @@ struct PresetsPanel: View {
                     ForEach(groups) { group in
                         PanelSection(translated(group.name), id: "looks.\(showsProfiles).\(group.name)", isOpen: true) {
                             if group.looks.isEmpty {
-                                Text("Nothing in this group yet. Hold a preset to move it here.").font(.footnote).foregroundStyle(.secondary)
+                                Text("Nothing in this group yet. Hold a preset to move it here.").font(.footnote).foregroundStyle(Design.quiet)
                             } else {
                                 grid(group.looks)
                             }

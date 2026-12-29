@@ -26,7 +26,7 @@ struct LibraryPreferencesView: View {
                 } header: {
                     Text("New Photos Start With")
                 } footer: {
-                    Text("Only photos imported from now on. The camera's settings are taken from raw files that contain them.")
+                    Text("Only photos imported from now on. The camera's settings are taken from raw files that contain them.").foregroundStyle(Design.quiet)
                 }
                 Section {
                     TextField("Creator", text: $creator).focused($field, equals: .creator).accessibilityIdentifier("preferences-creator")
@@ -34,7 +34,7 @@ struct LibraryPreferencesView: View {
                 } header: {
                     Text("Written into New Photos")
                 } footer: {
-                    Text("Photos that already name a creator or a copyright keep theirs.")
+                    Text("Photos that already name a creator or a copyright keep theirs.").foregroundStyle(Design.quiet)
                 }
                 Section {
                     Picker("Space for Previews", selection: Binding { shown.cacheMb } set: { change(["cacheMb": JSON($0)]) }) {
@@ -45,7 +45,7 @@ struct LibraryPreferencesView: View {
                 } header: {
                     Text("Previews")
                 } footer: {
-                    Text("Previews make the grid fast. They are made again when needed, so a smaller cache loses nothing.")
+                    Text("Previews make the grid fast. They are made again when needed, so a smaller cache loses nothing.").foregroundStyle(Design.quiet)
                 }
                 Section {
                     aheadPicker("While Going Through Photos", library.ahead.culling) { await library.ahead.set(culling: $0, library) }
@@ -53,7 +53,7 @@ struct LibraryPreferencesView: View {
                 } header: {
                     Text("Next Photos Kept Ready")
                 } footer: {
-                    Text("They open at once, but use memory and battery.")
+                    Text("They open at once, but use memory and battery.").foregroundStyle(Design.quiet)
                 }
             } else {
                 ProgressView().frame(maxWidth: .infinity)

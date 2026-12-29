@@ -34,6 +34,19 @@ struct LightCraftPadApp: App {
         WindowGroup("Photo", id: "photo", for: UInt64.self) { photo in shared(PhotoWindow(photo: photo.wrappedValue)) }
     }
 
+    /// UI tests of the light and dark look. Everywhere else the system decides.
+    private static let demoLook: ColorScheme? = {
+        #if DEBUG
+        switch UserDefaults.standard.string(forKey: "demoLook") {
+        case "dark": return .dark
+        case "light": return .light
+        default: return nil
+        }
+        #else
+        return nil
+        #endif
+    }()
+
     /// Any window may be the first after a launch: iPadOS brings back those that were open.
     private func shared(_ window: some View) -> some View {
         Group {
@@ -51,6 +64,7 @@ struct LightCraftPadApp: App {
             .task(id: model.engine == nil) { if model.engine != nil { await model.ahead.load(model) } }
             .task(id: phase) { if phase == .active { await storage.watch() } }
             .debugOverlay()
+            .preferredColorScheme(Self.demoLook)
             .environment(exporter)
             .environment(merger)
             .followsLifecycle(of: model, phase: phase)

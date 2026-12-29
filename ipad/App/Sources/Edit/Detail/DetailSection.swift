@@ -40,7 +40,7 @@ private struct DenoiseView: View {
                 .disabled(applies != true && !isOn)
                 .accessibilityIdentifier("ai-denoise")
             if applies == false {
-                Text("AI Denoise works on raw photos.").font(.footnote).foregroundStyle(.secondary)
+                Text("AI Denoise works on raw photos.").font(.footnote).foregroundStyle(Design.quiet)
             }
             if isOn {
                 ControlList(editor: editor, develop: develop, section: .detail, part: .denoise)
@@ -135,5 +135,5 @@ private struct DenoiseView: View {
             .labelStyle(.iconOnly).buttonStyle(PanelIconStyle())
     }
 
-    private func note(_ text: LocalizedStringKey) -> some View { Text(text).font(.footnote).foregroundStyle(.secondary) }
+    private func note(_ text: LocalizedStringKey) -> some View { Text(text).font(.footnote).foregroundStyle(Design.quiet) }
 }

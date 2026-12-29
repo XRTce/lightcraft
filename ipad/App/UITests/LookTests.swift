@@ -24,22 +24,14 @@ final class LookTests: XCTestCase {
     @MainActor
     private func lookAt(_ orientation: UIDeviceOrientation, _ name: String) {
         let device = XCUIDevice.shared, app = XCUIApplication()
-        addTeardownBlock { @MainActor in
-            device.orientation = .portrait
-            device.appearance = .light
-        }
+        addTeardownBlock { @MainActor in device.orientation = .portrait }
         device.orientation = orientation
-        app.launchArguments = ["-demo"]
-        for (look, appearance) in [("dark", XCUIDevice.Appearance.dark), ("light", .light)] {
-            // (the simulator tells only the Home Screen, and apps that start after that)
-            let turned = (0..<3).contains { _ in
-                app.terminate()
-                device.press(.home)
-                device.appearance = appearance
-                app.launch()
-                return isShown(appearance, app)
-            }
-            XCTAssertTrue(turned, "\(name) does not turn \(look)")
+        for look in ["dark", "light"] {
+            app.terminate()
+            // (the simulator's own switch often does not reach the app)
+            app.launchArguments = ["-demo", "-demoLook", look]
+            app.launch()
+            XCTAssertTrue(isShown(dark: look == "dark", app), "\(name) is not \(look)")
             self.look(app, "\(name)-\(look)")
         }
     }
@@ -136,15 +128,15 @@ final class LookTests: XCTestCase {
         corner.press(forDuration: 0.2, thenDragTo: screen.coordinate(withNormalizedOffset: CGVector(dx: width, dy: 0.99)), withVelocity: .slow, thenHoldForDuration: 0.4)
     }
 
-    /// The simulator tells the app some seconds later. Between the photos is the background: its brightness says what is shown.
+    /// Between the photos is the background: its brightness says what is shown.
     @MainActor
-    private func isShown(_ appearance: XCUIDevice.Appearance, _ app: XCUIApplication) -> Bool {
+    private func isShown(dark: Bool, _ app: XCUIApplication) -> Bool {
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "photo-cell").firstMatch.waitForExistence(timeout: 60))
         let turned = expectation(for: NSPredicate { _, _ in
             guard let image = XCUIScreen.main.screenshot().image.cgImage, let data = image.dataProvider?.data, let bytes = CFDataGetBytePtr(data) else { return false }
             // (left in the status bar, before the clock)
             let at = 12 * image.bytesPerRow + 12 * image.bitsPerPixel / 8
-            return (bytes[at] < 100) == (appearance == .dark)
+            return (bytes[at] < 100) == dark
         }, evaluatedWith: nil)
         return XCTWaiter.wait(for: [turned], timeout: 15) == .completed
     }

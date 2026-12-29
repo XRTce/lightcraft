@@ -12,7 +12,7 @@ struct LightSection: View {
             Toggle("HDR", isOn: Binding { edits.isHDR } set: { editor.library.run(.hdr($0)) }).font(.subheadline).frame(minHeight: Design.row)
             if edits.isHDR {
                 Text("Highlights brighter than white are kept for HDR exports. This view and SDR exports use the SDR sliders below.")
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.footnote).foregroundStyle(Design.quiet)
                 ControlList(editor: editor, develop: develop, section: .light, part: .hdr)
             }
         }
@@ -67,7 +67,7 @@ struct GeometrySection: View {
                 .labelsHidden()
                 .accessibilityIdentifier("perspective")
             }
-            if let note { Text(note).font(.footnote).foregroundStyle(.secondary) }
+            if let note { Text(note).font(.footnote).foregroundStyle(Design.quiet) }
             ControlList(editor: editor, develop: develop, section: .geometry)
             Toggle("Keep the Crop Inside the Photo", isOn: Binding { develop.constrainCrop } set: { library.run(.constrainsCrop($0)) })
                 .font(.subheadline).frame(minHeight: Design.row)
@@ -134,10 +134,10 @@ struct NegativeSection: View {
                 Button("Measure Again", systemImage: "gauge.with.dots.needle.33percent") { set(["measure": true]) }.font(.subheadline).frame(minHeight: Design.row)
                 if library.state.selection.ids.count > 1 {
                     Button("Measure Selected Photos as One Roll", systemImage: "film.stack", action: measureRoll).font(.subheadline).frame(minHeight: Design.row)
-                    Text("Every selected frame then gets the same measurement, so a roll of film keeps one look.").font(.footnote).foregroundStyle(.secondary)
+                    Text("Every selected frame then gets the same measurement, so a roll of film keeps one look.").font(.footnote).foregroundStyle(Design.quiet)
                 }
             } else if !develop.controls(.negative).allSatisfy({ $0.value == $0.defaultValue }) {
-                Text("The settings below are kept until you convert again.").font(.footnote).foregroundStyle(.secondary)
+                Text("The settings below are kept until you convert again.").font(.footnote).foregroundStyle(Design.quiet)
             }
         }
     }

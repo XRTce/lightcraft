@@ -23,7 +23,7 @@ struct ImportSourcesView: View {
                 Text("Cards and Cameras")
             } footer: {
                 if importer.cameras.access == .allowed {
-                    Text("A card or drive that does not appear here can be opened with “Choose a Folder or Files”. A camera may have to be turned on and set to photo transfer (PTP).")
+                    Text("A card or drive that does not appear here can be opened with “Choose a Folder or Files”. A camera may have to be turned on and set to photo transfer (PTP).").foregroundStyle(Design.quiet)
                 }
             }
             Section("Other Sources") {

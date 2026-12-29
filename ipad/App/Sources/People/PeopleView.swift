@@ -62,7 +62,7 @@ struct PeopleView: View {
                     VStack(spacing: 4) {
                         FaceImage(photo: person.photo, face: person.face).clipShape(.circle)
                         Text(person.name).font(.subheadline).lineLimit(1)
-                        Text("^[\(Int(person.photos)) photo](inflect: true)").font(.caption).foregroundStyle(.secondary)
+                        Text("^[\(Int(person.photos)) photo](inflect: true)").font(.caption).foregroundStyle(Design.quiet)
                     }
                     .opacity(model.hidden.contains(person.name) ? 0.5 : 1)
                     .contentShape(.rect)
@@ -83,7 +83,7 @@ struct PeopleView: View {
         VStack(alignment: .leading) {
             Text("Who Is This?").font(.title3.bold()).accessibilityAddTraits(.isHeader)
             Text("Without a name: ^[\(unnamed.total) face](inflect: true). Look-alikes are next to each other: choose those of one person and name them together.")
-                .font(.subheadline).foregroundStyle(.secondary)
+                .font(.subheadline).foregroundStyle(Design.quiet)
             FaceGrid(faces: unnamed.faces, chosen: $chosen)
         }
     }

@@ -17,7 +17,7 @@ struct ServersView: View {
                     NavigationLink { ServerAlbumsView(server: server).environment(model) } label: {
                         VStack(alignment: .leading) {
                             Text(server.name)
-                            Text(server.address).font(.caption).foregroundStyle(.secondary)
+                            Text(server.address).font(.caption).foregroundStyle(Design.quiet)
                         }
                     }
                     .accessibilityIdentifier("server")
@@ -29,7 +29,7 @@ struct ServersView: View {
                 }
                 Button("Add Server…", systemImage: "plus") { adding = true }.accessibilityIdentifier("server-add")
             } footer: {
-                Text("Import photos from an Immich server of your own. Keys are kept in this iPad's Keychain, not in the library.")
+                Text("Import photos from an Immich server of your own. Keys are kept in this iPad's Keychain, not in the library.").foregroundStyle(Design.quiet)
             }
         }
         .navigationTitle("Photo Servers")
@@ -72,7 +72,7 @@ private struct ServerForm: View {
                     TextField("Name", text: $name)
                     SecureField("API Key", text: $key).accessibilityIdentifier("server-key")
                 } footer: {
-                    if !address.isEmpty, isUnprotected { Text("This address is not encrypted: the key and the photos can be read by others on the network.") }
+                    if !address.isEmpty, isUnprotected { Text("This address is not encrypted: the key and the photos can be read by others on the network.").foregroundStyle(Design.quiet) }
                 }
                 if let problem { Text(problem).foregroundStyle(.red).accessibilityIdentifier("server-problem") }
             }

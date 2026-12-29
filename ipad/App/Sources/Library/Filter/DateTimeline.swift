@@ -60,7 +60,7 @@ struct DateTimeline: View {
                         Button { choose(bar.date) } label: {
                             VStack(spacing: 3) {
                                 Spacer(minLength: 0)
-                                Text(bar.count, format: .number.notation(.compactName)).font(.caption2).foregroundStyle(.secondary)
+                                Text(bar.count, format: .number.notation(.compactName)).font(.caption2).foregroundStyle(Design.quiet)
                                 RoundedRectangle(cornerRadius: 3).fill(.tint).frame(height: max(3, 56 * Double(bar.count) / Double(highest)))
                                 Text(Self.title(bar.date, short: true)).font(.caption2)
                             }
@@ -77,7 +77,7 @@ struct DateTimeline: View {
             }
             .defaultScrollAnchor(.trailing)
             .scrollIndicators(.hidden)
-            if undated > 0 { Text("\(undated) photos have no date.").font(.footnote).foregroundStyle(.secondary) }
+            if undated > 0 { Text("\(undated) photos have no date.").font(.footnote).foregroundStyle(Design.quiet) }
         }
         .buttonStyle(.borderless)
         .task(id: Shown(filter: library.state.filter, source: library.state.source, count: library.state.visibleCount)) { await read(date) }

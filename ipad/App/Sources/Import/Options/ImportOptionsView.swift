@@ -42,7 +42,7 @@ struct ImportOptionsView: View {
                     .accessibilityIdentifier("import-backup")
                     if importer.choices.backup != nil { Button("No Second Copy", role: .destructive) { importer.choices.backup = nil } }
                 } footer: {
-                    Text("Every photo is also copied to this folder, on another drive for example, and both copies are checked.")
+                    Text("Every photo is also copied to this folder, on another drive for example, and both copies are checked.").foregroundStyle(Design.quiet)
                 }
                 Section("In the Library") {
                     Picker("Album", selection: $importer.choices.album) {
@@ -65,7 +65,7 @@ struct ImportOptionsView: View {
                         Toggle("Remove from Source After Import", isOn: $importer.choices.removesOriginals)
                             .accessibilityIdentifier("import-removes")
                     } footer: {
-                        Text("Only photos whose copy was checked and is in the library are removed. You are asked again before the import starts.")
+                        Text("Only photos whose copy was checked and is in the library are removed. You are asked again before the import starts.").foregroundStyle(Design.quiet)
                     }
                 }
             }
@@ -121,7 +121,7 @@ struct ImportOptionsView: View {
                 }
             }
         } footer: {
-            Text("The choices below are remembered for “\(importer.sourceName)”. A preset uses them for any source.")
+            Text("The choices below are remembered for “\(importer.sourceName)”. A preset uses them for any source.").foregroundStyle(Design.quiet)
         }
         .alert("Save Import Preset", isPresented: $naming) {
             TextField("Name", text: $newName)
@@ -163,7 +163,7 @@ private struct NewMetadataPreset: View {
                         TextField(field.title, text: Binding { fields[field.key] ?? "" } set: { fields[field.key] = $0 })
                     }
                 } footer: {
-                    Text("Empty fields leave what the photo says.")
+                    Text("Empty fields leave what the photo says.").foregroundStyle(Design.quiet)
                 }
             }
             .navigationTitle("New Metadata Preset")

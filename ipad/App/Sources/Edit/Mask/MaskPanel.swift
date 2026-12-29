@@ -509,7 +509,7 @@ private struct SaveEffectView: View {
                     Toggle("Amount", isOn: $amount)
                     if brush != nil { Toggle("Brush Settings", isOn: $withBrush) }
                 } footer: {
-                    Text(all ? "Using the effect sets every slider." : "Using the effect leaves the other sliders as they are.")
+                    Text(all ? "Using the effect sets every slider." : "Using the effect leaves the other sliders as they are.").foregroundStyle(Design.quiet)
                 }
             }
             .navigationTitle("Save Effect")

@@ -18,7 +18,7 @@ struct AdjustPanel: View {
                             AdjustActions(editor: editor, develop: develop.withoutControls).equatable()
                             AdjustNotices(editor: editor, develop: develop)
                             if let why = develop.previewOnly {
-                                Label(translated(why), systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.secondary)
+                                Label(translated(why), systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(Design.quiet)
                                     .padding(Design.margin)
                             }
                             ProfileRows(editor: editor, develop: develop).padding(.horizontal, Design.margin)

@@ -121,7 +121,7 @@ struct PointColorView: View {
                     .accessibilityIdentifier("point-color-pick")
             }
             if samples.isEmpty {
-                Text("Pick a color in the photo to change only that color.").font(.footnote).foregroundStyle(.secondary)
+                Text("Pick a color in the photo to change only that color.").font(.footnote).foregroundStyle(Design.quiet)
             } else {
                 swatches
                 sliders

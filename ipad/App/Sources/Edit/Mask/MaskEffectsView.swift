@@ -143,7 +143,7 @@ struct MaskEffectsView: View {
         } header: {
             Text("New Masks Start With")
         } footer: {
-            Text("Using an effect on a mask also sets it here for the next mask of that kind.")
+            Text("Using an effect on a mask also sets it here for the next mask of that kind.").foregroundStyle(Design.quiet)
         }
     }
 

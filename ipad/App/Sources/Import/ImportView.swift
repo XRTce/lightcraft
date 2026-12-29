@@ -138,7 +138,7 @@ private struct FollowingBar: View {
                 VStack(alignment: .leading) {
                     Text("New shots from “\(following.camera.name)” are added")
                     let count = following.summary.imported.count
-                    Text(count == 1 ? "1 so far" : "\(count) so far").font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                    Text(count == 1 ? "1 so far" : "\(count) so far").font(.caption).foregroundStyle(Design.quiet).monospacedDigit()
                 }
             } icon: {
                 if following.isWorking { ProgressView() } else { Image(systemName: following.camera.symbol) }

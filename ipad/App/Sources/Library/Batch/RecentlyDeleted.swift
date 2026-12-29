@@ -9,7 +9,7 @@ struct RecentlyDeletedBar: View {
 
     var body: some View {
         HStack {
-            Text("Photos stay here until you empty it.").font(.subheadline).foregroundStyle(.secondary)
+            Text("Photos stay here until you empty it.").font(.subheadline).foregroundStyle(Design.quiet)
             Spacer()
             Button("Empty…", role: .destructive) { asking = true }
                 .buttonStyle(.glass)

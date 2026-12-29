@@ -493,6 +493,6 @@ private struct PointCurve: View {
                 Spacer()
             }
         }
-        .font(.footnote).foregroundStyle(.secondary).frame(minHeight: Design.row)
+        .font(.footnote).foregroundStyle(Design.quiet).frame(minHeight: Design.row)
     }
 }

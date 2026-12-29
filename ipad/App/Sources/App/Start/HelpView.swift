@@ -77,7 +77,7 @@ struct ShortcutsView: View {
                     Section(place.title) {
                         ForEach(items, id: \.id) { item in
                             LabeledContent {
-                                Text(verbatim: Keys.symbols(item.keys)).monospaced()
+                                Text(verbatim: Keys.symbols(item.keys)).monospaced().foregroundStyle(Design.quiet)
                             } label: {
                                 if let title = item.title { Text(title) }
                             }

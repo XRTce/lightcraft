@@ -86,7 +86,7 @@ struct HistoryPanel: View {
                 }
             }
         } else {
-            Text("Save a version to come back to this look later.").font(.footnote).foregroundStyle(.secondary)
+            Text("Save a version to come back to this look later.").font(.footnote).foregroundStyle(Design.quiet)
         }
     }
 
@@ -114,7 +114,7 @@ struct HistoryPanel: View {
                 .accessibilityIdentifier("history-\(index)")
             }
         } else {
-            Text("Edits appear here, the newest first.").font(.footnote).foregroundStyle(.secondary)
+            Text("Edits appear here, the newest first.").font(.footnote).foregroundStyle(Design.quiet)
         }
     }
 
@@ -149,7 +149,7 @@ private struct VersionCell: View {
                     .overlay { if let image { Image(decorative: image, scale: 1).resizable().scaledToFill() } }
                     .clipShape(.rect(cornerRadius: 6))
                 Text(version.name).font(.caption).lineLimit(1)
-                if let date { Text(date, format: .dateTime.day().month().hour().minute()).font(.caption2).foregroundStyle(.secondary) }
+                if let date { Text(date, format: .dateTime.day().month().hour().minute()).font(.caption2).foregroundStyle(Design.quiet) }
             }
             .contentShape(.rect)
         }

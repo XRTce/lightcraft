@@ -28,7 +28,7 @@ struct CropPanel: View {
                     aspects
                     angle
                     guides
-                    if let note = tool.note { Label(note, systemImage: "info.circle").font(.footnote).foregroundStyle(.secondary) }
+                    if let note = tool.note { Label(note, systemImage: "info.circle").font(.footnote).foregroundStyle(Design.quiet) }
                 }
                 .padding(Design.margin)
                 Divider()
@@ -248,7 +248,7 @@ struct CropPanel: View {
                     .accessibilityAddTraits(tool.drawsGuides ? .isSelected : [])
             }
             if tool.drawsGuides {
-                Text("Draw two to four lines along edges that should be level or upright.").font(.footnote).foregroundStyle(.secondary)
+                Text("Draw two to four lines along edges that should be level or upright.").font(.footnote).foregroundStyle(Design.quiet)
                 HStack {
                     Button("Remove Lines") { library.run(.guides([])) }.disabled(library.edits?.geometry.guides.isEmpty ?? true)
                     Spacer()
