@@ -120,13 +120,11 @@ struct FilterPanel: View {
                 Spacer()
                 stars
             }
-            HStack {
-                ForEach(["pick", "none", "reject"], id: \.self) { flag in
-                    chip(FilterText.flag(flag), flag == "pick" ? "flag.fill" : flag == "none" ? "flag" : "flag.slash.fill", chosen("flags", "flag").contains(flag)) {
-                        set(["flags": JSON(toggled(flag, in: chosen("flags", "flag"))), "flag": .null])
-                    }
-                    .accessibilityIdentifier("filter-flag-\(flag)")
-                }
+            // (the words are longer in some languages, and in large type)
+            ViewThatFits(in: .horizontal) {
+                flags.labelStyle(.titleAndIcon)
+                flags.labelStyle(.titleOnly)
+                flags.labelStyle(.iconOnly)
             }
             HStack(spacing: 0) {
                 ForEach(PhotoActions.labels, id: \.self) { label in
@@ -147,6 +145,18 @@ struct FilterPanel: View {
             }
         }
         .buttonStyle(.borderless)
+    }
+
+    private var flags: some View {
+        HStack {
+            ForEach(["pick", "none", "reject"], id: \.self) { flag in
+                chip(FilterText.flag(flag), flag == "pick" ? "flag.fill" : flag == "none" ? "flag" : "flag.slash.fill", chosen("flags", "flag").contains(flag)) {
+                    set(["flags": JSON(toggled(flag, in: chosen("flags", "flag"))), "flag": .null])
+                }
+                .fixedSize()
+                .accessibilityIdentifier("filter-flag-\(flag)")
+            }
+        }
     }
 
     private var rating: Int { Int(filter["rating"].double ?? 0) }
@@ -174,7 +184,6 @@ struct FilterPanel: View {
                 .lineLimit(1)
                 .padding(.horizontal, 10)
                 .frame(minHeight: 36)
-                .foregroundStyle(isOn ? Color.white : Color.primary)
                 .foregroundStyle(isOn ? Design.onAccent : .primary)
                 .background(isOn ? Color.accentColor : Color(uiColor: .tertiarySystemFill), in: .capsule)
                 .frame(minHeight: Design.row)

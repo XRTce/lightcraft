@@ -30,7 +30,8 @@ final class GermanTests: XCTestCase {
     @MainActor
     func testSettings() {
         let app = launch()
-        if !app.buttons["settings"].firstMatch.isHittable { app.buttons["ToggleSidebar"].firstMatch.tap() }
+        app.typeKey("l", modifierFlags: [.command, .shift])
+        XCTAssertTrue(app.buttons["settings"].firstMatch.waitForExistence(timeout: 20))
         app.buttons["settings"].firstMatch.tap()
         let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'settings-' AND NOT identifier IN {'settings-done', 'settings-pencil', 'settings-models', 'settings-swipe-up', 'settings-swipe-down'}"))
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 20))
@@ -49,7 +50,7 @@ final class GermanTests: XCTestCase {
         app.descendants(matching: .any)["photo-cell"].firstMatch.tap()
         let exposure = app.sliders["Belichtung"].firstMatch
         XCTAssertTrue(exposure.waitForExistence(timeout: 60), "the engine's name for the slider")
-        exposure.adjust(toNormalizedSliderPosition: 0.7)
+        exposure.dragThumb(by: 0.2)
         for tool in ["presets", "crop", "remove", "mask", "history", "info"] {
             app.buttons["tool-\(tool)"].firstMatch.tap()
             if tool == "history" { XCTAssertTrue(app.buttons["Belichtung"].firstMatch.waitForExistence(timeout: 20), "the engine's name for the step") }
@@ -59,7 +60,7 @@ final class GermanTests: XCTestCase {
                 app.buttons["mask-add"].firstMatch.tap()
                 keep("de-mask-add", app)
                 app.buttons["mask-add-radial"].firstMatch.tap()
-                XCTAssertTrue(app.staticTexts["Maske 1"].firstMatch.waitForExistence(timeout: 20))
+                XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Maske 1'")).firstMatch.waitForExistence(timeout: 20))
                 keep("de-mask-radial", app)
             }
         }
