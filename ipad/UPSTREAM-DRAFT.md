@@ -53,8 +53,8 @@ For 2 and 3: may it be called "LightCraft for iPad", with the lynx icon from `as
 based on LightCraft by the ArtCraft team and not supported by them. Without your consent it gets another name and icon before
 any release in a store.
 
-**Not there yet.** AI masks use Apple's subject recognition, not SAM 3, so there is no "describe it" mask. HDR edits render on the
-CPU. No Live Photo pairing, no printer profiles from files, no photo on a second screen.
+**Not there yet.** AI masks use Apple's subject recognition, not SAM 3, so there is no "describe it" mask. Live Photos come in
+without their video. No printer profiles from files, no photo on a second screen.
 
 **Test.** 86 tests of the bridge and 266 of the app (180 unit, the rest through the interface, with screenshots). They check, among others:
 a card pulled during import, a full disk, two windows on one library, and an export equal to the desktop's.

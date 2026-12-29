@@ -32,7 +32,7 @@ An iPad Air with an M-series chip: 60 Hz, SDR display, Apple Pencil. No paid App
   same MIT/Apache licence) proves the design: native UI, UniFFI, this engine. Its `apps/lightcraft-android/src/lib.rs` is
   written against engine 0.20 and is the first place to look for a typed method (view geometry, crop frame, windowed zoom).
   Keep its attribution when you copy.
-- Gaps in the engine itself: HDR render is CPU only, no video beyond cataloguing, no people-part or landscape masks, no
+- Gaps in the engine itself: no video beyond cataloguing, no people-part or landscape masks, no
   super resolution. See `docs/gaps.md`.
 
 ## Architecture
