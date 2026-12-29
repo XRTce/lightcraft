@@ -2,8 +2,9 @@ import UIKit
 
 /// Lays out ``GridGeometry`` in a collection view, with headers that stay at the top while their photos pass.
 final class PhotoLayout: UICollectionViewLayout {
-    var style = GridStyle.justified { didSet { if style != oldValue { invalidateLayout() } } }
-    var size = 200.0 { didSet { if size != oldValue { invalidateLayout() } } }
+    // (`invalidateLayout()` alone does not count as "everything", so `prepare` would keep the old frames)
+    var style = GridStyle.justified { didSet { if style != oldValue { isStale = true; invalidateLayout() } } }
+    var size = 200.0 { didSet { if size != oldValue { isStale = true; invalidateLayout() } } }
     /// Of all photos in order, and how many each section has. Set with the snapshot.
     var aspects: [Double] = []
     var counts: [Int] = []
