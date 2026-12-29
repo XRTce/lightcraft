@@ -74,7 +74,9 @@ final class PhotoGridController: UICollectionViewController, UICollectionViewDat
         collectionView.dropDelegate = self
         collectionView.dragInteractionEnabled = true
         collectionView.accessibilityIdentifier = "photo-grid"
-        collectionView.addGestureRecognizer(UIPinchGestureRecognizer(target: self, action: #selector(pinched)))
+        let pinchGesture = UIPinchGestureRecognizer(target: self, action: #selector(pinched))
+        pinchGesture.delegate = self
+        collectionView.addGestureRecognizer(pinchGesture)
         let hold = HoldGesture()
         hold.cancelsTouchesInView = false
         hold.delegate = self
@@ -305,6 +307,7 @@ final class PhotoGridController: UICollectionViewController, UICollectionViewDat
         switch gesture.state {
         case .began:
             isPinching = true
+            collectionView.panGestureRecognizer.isEnabled = false
             let row = layout.geometry.items(from: at.y, to: at.y)
             let item = row.first { layout.geometry.frames[$0].maxX >= at.x } ?? row.first ?? 0
             pinch = (layout.size, item, at.y - collectionView.contentOffset.y)
@@ -324,7 +327,9 @@ final class PhotoGridController: UICollectionViewController, UICollectionViewDat
             }
             if layout.style == .square, !UIAccessibility.isReduceMotionEnabled { UIView.animate(springDuration: 0.25, animations: change) } else { change() }
         case .ended, .cancelled, .failed:
+            guard isPinching else { return }
             isPinching = false
+            collectionView.panGestureRecognizer.isEnabled = true
             pinch = nil
             grid?.onSize(layout.size)
         default: break
@@ -464,7 +469,13 @@ final class PhotoGridController: UICollectionViewController, UICollectionViewDat
         collectionView.isEditing && collectionView.indexPathsForSelectedItems?.contains(path) == true
     }
 
+    /// While the grid still moves, two fingers scroll it before they pinch.
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+        gestureRecognizer is UIPinchGestureRecognizer && other === collectionView.panGestureRecognizer
+    }
+
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        guard gestureRecognizer === hold else { return true }
         endedTouch = nil
         isTouch = touch.type == .direct || touch.type == .pencil
         return isTouch

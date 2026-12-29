@@ -156,7 +156,10 @@ final class LibraryActionsTests: XCTestCase {
     /// Scrolling, pinching and the menu stay what they are, also after a hold that ended in the menu.
     @MainActor
     func testScrollingPinchingAndMenuBesideTheSweep() {
-        let app = launch(["-photos", "200"])
+        // (without the size of `launch`, which would stay whatever the pinch does)
+        let app = XCUIApplication()
+        app.launchArguments = ["-demo", "-grid.style", "justified", "-photos", "200"]
+        app.launch()
         XCTAssertTrue(app.staticTexts["200 photos"].firstMatch.waitForExistence(timeout: 60))
         let grid = app.collectionViews["photo-grid"]
         let first = grid.cells.element(boundBy: 0)
@@ -178,7 +181,11 @@ final class LibraryActionsTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["1 Selected"].firstMatch.waitForExistence(timeout: 10))
         scrolls("while choosing")
         XCTAssertTrue(app.staticTexts["1 Selected"].firstMatch.exists, "scrolling chooses nothing")
-        grid.pinch(withScale: 1.8, velocity: 1)
+        let before = first.frame.height
+        // (in the middle: the grid goes on under the sidebar, and so would a finger)
+        grid.cells.element(boundBy: 1).pinch(withScale: 0.5, velocity: -1)
+        XCTAssertLessThan(grid.cells.firstMatch.frame.height, before * 0.9, "a pinch makes the photos smaller")
+        grid.cells.element(boundBy: 1).pinch(withScale: 2, velocity: 1)
         XCTAssertTrue(app.staticTexts["1 Selected"].firstMatch.exists, "nor does a pinch")
         scrolls("after a pinch")
         keep("beside-the-sweep")
