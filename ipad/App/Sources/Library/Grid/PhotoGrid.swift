@@ -517,12 +517,24 @@ final class PhotoGridController: UICollectionViewController, UICollectionViewDat
         else { return }
         let before = chosen
         // (a hold on a chosen photo does not come here, it moves the photos)
+        keepMenuClosed()
         beginSweep(from: ids[place], before: before, isRemoving: before.contains(ids[place]))
     }
+
+    /// The menu may be about to open just as the finger moves. It would take the touch away, and the choice would end at its first photo:
+    /// so all that waits for the same touch gives up, until the finger is up.
+    private func keepMenuClosed() {
+        let others = (collectionView.gestureRecognizers ?? []).filter { $0 !== hold && $0.isEnabled }
+        others.forEach { $0.isEnabled = false }
+        silenced += others
+    }
+    private var silenced: [UIGestureRecognizer] = []
 
     private func holdEnded() {
         isHolding = false
         if sweep != nil { endedTouch = ContinuousClock.now }
+        silenced.forEach { $0.isEnabled = true }
+        silenced = []
         collectionView.panGestureRecognizer.isEnabled = true
         if chooser == nil { endSweep() }
     }

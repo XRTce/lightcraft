@@ -118,7 +118,8 @@ final class LibraryActionsTests: XCTestCase {
     func testHoldAndDragSelectsARange() {
         let app = launch()
         let cells = app.collectionViews["photo-grid"].cells
-        for hold in [0.45, 1.3] {
+        // (around half a second the menu is about to open)
+        for hold in [0.45, 0.55, 0.65, 0.75, 1.3] {
             cells.element(boundBy: 1).press(forDuration: hold, thenDragTo: cells.element(boundBy: 5), withVelocity: .slow, thenHoldForDuration: 0.5)
             XCTAssertTrue(app.staticTexts["5 Selected"].firstMatch.waitForExistence(timeout: 10), "after a hold of \(hold) s")
             XCTAssertEqual(selected(app), 5)
