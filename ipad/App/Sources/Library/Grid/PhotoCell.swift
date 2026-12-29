@@ -226,7 +226,9 @@ private final class MarksLabel: UILabel {
         lineBreakMode = .byClipping
         layer.cornerRadius = 7
         clipsToBounds = true
+        // (the cell says all of it in words)
         isAccessibilityElement = false
+        accessibilityElementsHidden = true
         adjustsFontForContentSizeCategory = true
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (label: MarksLabel, _) in
             if let (contents, width) = label.shown { label.show(contents, in: width) }

@@ -265,6 +265,14 @@ nonisolated final class Engine: Sendable {
         }
     }
 
+    /// A photo's colours and tones as it is edited now. `skin`: how much of its colour is in the range of skin.
+    func scope(of photo: UInt64, _ kind: ScopeKind, draft: Bool, proof: SoftProof?) async throws -> (picture: CGImage, skin: Float?) {
+        try await on(loupes) { [core] in
+            let scope = try core.scope(photo: photo, kind: kind, draft: draft, proof: proof)
+            return (try scope.pixels.cgImage(space: CGColorSpace.displayP3, hasAlpha: true), scope.skinShare)
+        }
+    }
+
     /// Heights of the curve the region sliders make, at `count` places from 0 to 1.
     func parametricCurve(_ count: Int) async throws -> [Double] {
         try await on(commands) { [core] in core.parametricCurve(count: UInt32(count)) }
@@ -452,13 +460,13 @@ private nonisolated final class Listener: ChangeListener {
 }
 
 nonisolated extension Pixels {
-    func cgImage(space name: CFString = CGColorSpace.sRGB) throws -> CGImage {
+    func cgImage(space name: CFString = CGColorSpace.sRGB, hasAlpha: Bool = false) throws -> CGImage {
         guard
             let space = CGColorSpace(name: name),
             let provider = CGDataProvider(data: rgba as CFData),
             let image = CGImage(
                 width: Int(width), height: Int(height), bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: Int(width) * 4,
-                space: space, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
+                space: space, bitmapInfo: CGBitmapInfo(rawValue: (hasAlpha ? CGImageAlphaInfo.last : .noneSkipLast).rawValue),
                 provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
         else { throw CoreError.Render(message: "the engine returned an empty image") }
         return image

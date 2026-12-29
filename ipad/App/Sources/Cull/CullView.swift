@@ -14,7 +14,7 @@ struct CullView: View {
     @State private var cull: CullModel
     @AppStorage("cull.advance") private var advance = true
     @AppStorage("cull.hint") private var showsHint = true
-    @FocusState private var hasKeys: Bool
+    @State private var hasKeys = false
     let onEdit: (UInt64) -> Void
 
     init(library: LibraryModel, photos: [UInt64], onEdit: @escaping (UInt64) -> Void) {
@@ -26,14 +26,14 @@ struct CullView: View {
         NavigationStack {
             GeometryReader { window in
                 VStack(spacing: 0) {
-                    photos.focusable(interactions: .edit).focusEffectDisabled().focused($hasKeys)
+                    photos
                     bar(isCompact: window.size.width < 520)
                 }
-                // (as shortcuts alone, the arrows often only moved the system's focus from button to button)
-                .onKeyPress(keys: [.leftArrow, .rightArrow], phases: [.down, .repeat]) { key in
-                    guard key.modifiers.isDisjoint(with: [.command, .option, .control, .shift]) else { return .ignored }
-                    cull.step(key.key == .rightArrow ? 1 : -1)
-                    return .handled
+            }
+            // (as shortcuts, or with SwiftUI's focus, an arrow now and then only moved the system's focus from button to button)
+            .background {
+                ArrowKeys(isOn: $hasKeys, leaves: false) { key, large in
+                    if !large, key == .leftArrow || key == .rightArrow { cull.step(key == .rightArrow ? 1 : -1) }
                 }
             }
             .background(Design.surround)
@@ -52,6 +52,14 @@ struct CullView: View {
             router.cull = cull
             hasKeys = !showsHint
         }
+        // (a menu or a sheet takes the keys: they come back when it is gone)
+        .task(id: hasKeys) {
+            while !hasKeys, !showsHint, !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(200))
+                if !Typing.shared.isActive { hasKeys = true }
+            }
+        }
+        .onChange(of: showsHint) { if showsHint { hasKeys = false } }
         .onDisappear {
             router.cull = nil
             if cull.mode != .single { library.run(.select(cull.shown, active: cull.current)) }

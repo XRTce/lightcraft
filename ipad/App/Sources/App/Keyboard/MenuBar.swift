@@ -3,7 +3,8 @@ import SwiftUI
 /// The iPad's menu bar. Its items come from ``Shortcut``, for the window in use.
 struct AppMenus: Commands {
     let library: LibraryModel
-    @FocusedValue(\.router) private var router
+    @FocusedValue(\.router) private var focused
+    private var router: Router? { focused ?? FrontWindow.shared.router }
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) { MenuItems(.file, router, library) }

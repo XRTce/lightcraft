@@ -60,6 +60,7 @@ struct WindowReader: UIViewRepresentable {
 
         private func becameKey() {
             router.isKey = true
+            FrontWindow.shared.router = router
             guard router.culling == nil, let photo = router.editor?.photo, library.state.selection.active != photo else { return }
             library.run(.select([photo]))
         }
@@ -93,4 +94,11 @@ struct ElsewhereView: View {
             .contentShape(.rect)
             .accessibilityIdentifier("editing-elsewhere")
     }
+}
+
+/// The window the menu bar's keys are for while nothing in it has the focus yet, as after a launch.
+@Observable
+final class FrontWindow {
+    static let shared = FrontWindow()
+    fileprivate(set) weak var router: Router?
 }

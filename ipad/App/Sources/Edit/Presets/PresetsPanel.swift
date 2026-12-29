@@ -453,7 +453,7 @@ private struct LookCell: View {
                         if look.favorite { Image(systemName: "star.fill").font(.caption2).foregroundStyle(.white).shadow(radius: 2).padding(5) }
                     }
                 Text(title)
-                    .font(.caption).lineLimit(2, reservesSpace: true).multilineTextAlignment(.center)
+                    .font(.caption).lineLimit(2...).fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.center)
             }
             .contentShape(.rect)
         }

@@ -168,6 +168,27 @@ final class EditTests: XCTestCase {
     }
 
     @MainActor
+    func testScopes() {
+        let app = openPhoto()
+        for (name, id) in [("Waveform", "waveform"), ("RGB Parade", "parade"), ("Lab Histogram", "lab"), ("Vectorscope", "vectorscope")] {
+            app.buttons["scope-menu"].tap()
+            app.buttons[name].firstMatch.tap()
+            XCTAssertTrue(element("scope-\(id)", in: app).waitForExistence(timeout: 20), name)
+            if id == "vectorscope" {
+                let measured = NSPredicate(format: "value CONTAINS '%'")
+                wait(for: [XCTNSPredicateExpectation(predicate: measured, object: element("scope-vectorscope", in: app))], timeout: 30)
+            } else {
+                Thread.sleep(forTimeInterval: 2)
+            }
+            keep("edit-scope-\(id)")
+        }
+        // (the app keeps the choice, and other tests want the histogram)
+        app.buttons["scope-menu"].tap()
+        app.buttons["Histogram"].firstMatch.tap()
+        XCTAssertTrue(element("histogram", in: app).waitForExistence(timeout: 20))
+    }
+
+    @MainActor
     private func element(_ identifier: String, in app: XCUIApplication) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }

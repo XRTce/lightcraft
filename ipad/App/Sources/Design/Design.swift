@@ -24,8 +24,8 @@ extension View {
             .background(isOn ? Color.accentColor : Design.raised, in: .rect(cornerRadius: 10))
     }
 
-    /// The label of a button that is one of several beside each other: two lines before anything is cut off.
-    func choiceText() -> some View { font(.subheadline).lineLimit(2).multilineTextAlignment(.center).padding(.horizontal, 6).padding(.vertical, 4) }
+    /// The label of a button that is one of several beside each other: as many lines as it needs.
+    func choiceText() -> some View { font(.subheadline).fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.center).padding(.horizontal, 6).padding(.vertical, 4) }
 }
 
 extension Text {

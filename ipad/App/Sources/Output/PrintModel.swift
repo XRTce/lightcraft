@@ -9,6 +9,8 @@ final class PrintModel {
     var settings: PageSettings { didSet { if settings != oldValue { refresh() } } }
     private(set) var pages: PrintPages?
     private(set) var templates: [Template] = []
+    /// The default one first.
+    private(set) var folders: [Folder] = []
     private(set) var picture: UIImage?
     private(set) var problem: String?
     private(set) var isPreparing = false
@@ -28,7 +30,15 @@ final class PrintModel {
         let folder: String
         var id: String { name }
     }
-    private nonisolated struct Templates: Decodable, Sendable { let templates: [Template] }
+    nonisolated struct Folder: Decodable, Identifiable, Sendable {
+        let name: String
+        let `default`: Bool
+        var id: String { name }
+        var title: String { `default` ? String(localized: "My Templates") : name }
+    }
+    private nonisolated struct Templates: Decodable, Sendable { let folders: [Folder]; let templates: [Template] }
+
+    func templates(in folder: Folder) -> [Template] { templates.filter { $0.folder == folder.name } }
 
     init(photos: [UInt64], library: LibraryModel) {
         self.photos = photos
@@ -191,7 +201,12 @@ final class PrintModel {
 
     // MARK: Templates
 
-    private func listTemplates() async { templates = await library.ask(.printTemplates, as: Templates.self)?.templates ?? templates }
+    private func listTemplates() async {
+        if let new = await library.ask(.printTemplates, as: Templates.self) { (templates, folders) = (new.templates, new.folders) }
+    }
+
+    /// Moves templates and changes their folders.
+    func organize(_ call: Call) { withTemplates { try await $0.run(call) } }
 
     private func withTemplates(_ work: @escaping (Engine) async throws -> Void) {
         guard let engine = library.engine else { return }

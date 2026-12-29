@@ -11,10 +11,10 @@ struct AdjustPanel: View {
             GeometryReader { panel in
                 let roomy = panel.size.height > 520
                 VStack(spacing: 0) {
-                    if roomy { HistogramView(editor: editor, develop: develop).staysWhileHeld("histogram").padding(Design.margin) }
+                    if roomy { ScopePanel(editor: editor, develop: develop).staysWhileHeld("histogram").padding(Design.margin) }
                     ScrollView {
                         VStack(spacing: 0) {
-                            if !roomy { HistogramView(editor: editor, develop: develop, height: 52).staysWhileHeld("histogram").padding(Design.margin) }
+                            if !roomy { ScopePanel(editor: editor, develop: develop, height: 52).staysWhileHeld("histogram").padding(Design.margin) }
                             AdjustActions(editor: editor, develop: develop.withoutControls).equatable()
                             AdjustNotices(editor: editor, develop: develop)
                             if let why = develop.previewOnly {

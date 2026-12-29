@@ -53,13 +53,16 @@ final class GermanTests: XCTestCase {
         exposure.dragThumb(by: 0.2)
         for tool in ["presets", "crop", "remove", "mask", "history", "info"] {
             app.buttons["tool-\(tool)"].firstMatch.tap()
-            if tool == "history" { XCTAssertTrue(app.buttons["Belichtung"].firstMatch.waitForExistence(timeout: 20), "the engine's name for the step") }
+            if tool == "history" { XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Belichtung'")).firstMatch.waitForExistence(timeout: 20), "the engine's name for the step") }
             keep("de-\(tool)", app)
             if tool == "crop" { app.buttons["crop-cancel"].firstMatch.tap() }
             if tool == "mask" {
                 app.buttons["mask-add"].firstMatch.tap()
                 keep("de-mask-add", app)
                 app.buttons["mask-add-radial"].firstMatch.tap()
+                let loupe = app.descendants(matching: .any)["loupe"]
+                loupe.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+                    .press(forDuration: 0.1, thenDragTo: loupe.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.6)))
                 XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Maske 1'")).firstMatch.waitForExistence(timeout: 20))
                 keep("de-mask-radial", app)
             }

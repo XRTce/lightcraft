@@ -26,6 +26,7 @@ mod merge;
 mod output;
 mod people;
 mod proof;
+mod scope;
 mod segment;
 mod server;
 mod storage;

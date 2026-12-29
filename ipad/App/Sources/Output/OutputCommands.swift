@@ -20,10 +20,15 @@ nonisolated extension Call {
     static let clearFrames = Call("print.layout.clear")
     /// {page, pages}
     static let newPrintPage = Call("print.layout.newPage")
-    /// {templates: [{name, folder}]}
+    /// {folders: [{name, default, templates}], templates: [{name, folder}]}
     static let printTemplates = Call("print.template.list")
     static func savePrintTemplate(_ name: String) -> Call { Call("print.template.save", ["name": JSON(name)]) }
     static func applyPrintTemplate(_ name: String) -> Call { Call("print.template.apply", ["name": JSON(name)]) }
+    static func movePrintTemplate(_ name: String, to folder: String) -> Call { Call("print.template.move", ["name": JSON(name), "folder": JSON(folder)]) }
+    static func addPrintFolder(_ name: String) -> Call { Call("print.template.folder.create", ["name": JSON(name)]) }
+    static func renamePrintFolder(_ name: String, to new: String) -> Call { Call("print.template.folder.rename", ["name": JSON(name), "to": JSON(new)]) }
+    /// Its templates go back to the default folder.
+    static func deletePrintFolder(_ name: String) -> Call { Call("print.template.folder.delete", ["name": JSON(name)]) }
     static func deletePrintTemplate(_ name: String) -> Call { Call("print.template.delete", ["name": JSON(name)]) }
     static func importPrintTemplate(_ path: String) -> Call { Call("print.template.import", ["path": JSON(path)]) }
     static func exportPrintTemplate(_ name: String, to path: String) -> Call { Call("print.template.export", ["name": JSON(name), "path": JSON(path)]) }

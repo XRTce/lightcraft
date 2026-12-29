@@ -1,7 +1,9 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "" : {},
+    "" : {
+
+    },
     "…and %lld more." : {
       "localizations" : {
         "de" : {
@@ -3441,6 +3443,7 @@
       }
     },
     "Closed" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -4539,6 +4542,9 @@
           }
         }
       }
+    },
+    "Delete Folder, Keep Its Templates" : {
+
     },
     "Delete Group…" : {
       "localizations" : {
@@ -6636,6 +6642,9 @@
         }
       }
     },
+    "Folder Actions" : {
+
+    },
     "Folder…" : {
       "localizations" : {
         "de" : {
@@ -7490,6 +7499,9 @@
         }
       }
     },
+    "Histogram and Scopes" : {
+
+    },
     "History" : {
       "localizations" : {
         "de" : {
@@ -7945,6 +7957,7 @@
       }
     },
     "In a stack" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -8513,6 +8526,9 @@
           }
         }
       }
+    },
+    "Lab Histogram" : {
+
     },
     "Landscape" : {
       "localizations" : {
@@ -9713,6 +9729,7 @@
       }
     },
     "Models are made by others and have their own terms. Some do not allow commercial use." : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -9996,6 +10013,9 @@
         }
       }
     },
+    "Move to Folder" : {
+
+    },
     "Move to Folder…" : {
       "localizations" : {
         "de" : {
@@ -10075,6 +10095,9 @@
           }
         }
       }
+    },
+    "My Templates" : {
+
     },
     "Name" : {
       "localizations" : {
@@ -11040,6 +11063,9 @@
         }
       }
     },
+    "No Templates" : {
+
+    },
     "No town is near %lld of the photos. Their place names are unchanged." : {
       "localizations" : {
         "de" : {
@@ -11805,6 +11831,9 @@
           }
         }
       }
+    },
+    "Organize Templates…" : {
+
     },
     "Orientation" : {
       "localizations" : {
@@ -13147,6 +13176,9 @@
           }
         }
       }
+    },
+    "Print Templates" : {
+
     },
     "Print…" : {
       "localizations" : {
@@ -14598,6 +14630,9 @@
         }
       }
     },
+    "RGB Parade" : {
+
+    },
     "Right" : {
       "localizations" : {
         "de" : {
@@ -14857,6 +14892,9 @@
           }
         }
       }
+    },
+    "Save how a page is set up as a template, and it is listed here." : {
+
     },
     "Save Import Preset" : {
       "localizations" : {
@@ -16097,6 +16135,9 @@
           }
         }
       }
+    },
+    "Skin tones: %@" : {
+
     },
     "Skip the Photo" : {
       "localizations" : {
@@ -18672,6 +18713,9 @@
         }
       }
     },
+    "Vectorscope" : {
+
+    },
     "Version" : {
       "localizations" : {
         "de" : {
@@ -18831,6 +18875,9 @@
           }
         }
       }
+    },
+    "Waveform" : {
+
     },
     "WebP (lossless)" : {
       "localizations" : {

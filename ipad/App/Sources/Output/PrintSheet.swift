@@ -28,6 +28,7 @@ private struct PrintSetup: View {
     @State private var naming = false
     @State private var newName = ""
     @State private var importing = false
+    @State private var organizing = false
 
     var body: some View {
         NavigationStack {
@@ -65,12 +66,20 @@ private struct PrintSetup: View {
         } message: {
             Text("A template of the same name is replaced.")
         }
+        .sheet(isPresented: $organizing) { PrintTemplates(model: model) }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.data]) { if case .success(let file) = $0 { model.importTemplate(file) } }
     }
 
     private var templates: some View {
         Menu("Templates", systemImage: "doc.on.doc") {
-            ForEach(model.templates) { template in Button(template.name) { model.apply(template) } }
+            ForEach(model.folders) { folder in
+                let own = model.templates(in: folder)
+                if folder.default {
+                    ForEach(own) { template in Button(template.name) { model.apply(template) } }
+                } else if !own.isEmpty {
+                    Menu(folder.name, systemImage: "folder") { ForEach(own) { template in Button(template.name) { model.apply(template) } } }
+                }
+            }
             Divider()
             Button("Save as Template…", systemImage: "plus") {
                 newName = ""
@@ -78,6 +87,7 @@ private struct PrintSetup: View {
             }
             .accessibilityIdentifier("print-template-save")
             Button("Import a Template…", systemImage: "square.and.arrow.down") { importing = true }
+            Button("Organize Templates…", systemImage: "folder") { organizing = true }.accessibilityIdentifier("print-templates-organize")
             if !model.templates.isEmpty {
                 Menu("Share a Template", systemImage: "square.and.arrow.up") {
                     ForEach(model.templates) { template in Button(template.name) { model.share(template) { shared = $0 } } }
