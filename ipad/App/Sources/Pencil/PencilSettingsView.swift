@@ -28,7 +28,7 @@ struct PencilSettingsView: View {
                 }
                 Section {
                     TryOutField(curve: curve, tiltWidens: tiltWidens).id(sheet).frame(height: 150).listRowInsets(EdgeInsets())
-                        .overlay(alignment: .topLeading) { Text("Try It Here").font(.footnote).foregroundStyle(Design.quiet).padding(10).allowsHitTesting(false) }
+                        .overlay(alignment: .topLeading) { Text("Try It Here").font(.footnote).foregroundStyle(.white.opacity(0.75)).padding(10).allowsHitTesting(false) }
                         .overlay(alignment: .topTrailing) { Button("Clear") { sheet += 1 }.buttonStyle(.borderless).font(.footnote).padding(10) }
                     PressureGraph(curve: curve).frame(height: 90)
                     VStack(alignment: .leading) {
@@ -38,7 +38,7 @@ struct PencilSettingsView: View {
                     }
                     VStack(alignment: .leading) {
                         Text("Hand")
-                        Slider(value: $firmness, in: -1...1, step: 0.1) { Text("Hand") } minimumValueLabel: { Text("Light") } maximumValueLabel: { Text("Firm") }
+                        Slider(value: $firmness, in: -1...1, step: 0.1) { Text("Hand") } minimumValueLabel: { Text("Gentle") } maximumValueLabel: { Text("Firm") }
                             .disabled(amount == 0)
                             .accessibilityIdentifier("pencil-pressure")
                     }

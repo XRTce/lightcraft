@@ -58,7 +58,7 @@ struct MaskOverlay: View {
     private var maskMenu: some View {
         HStack {
             Menu(tool.mask?.name ?? String(localized: "Masks"), systemImage: "circle.dashed") {
-                ForEach(tool.masks) { mask in Button(mask.name) { editor.library.run(.selectMask(mask.id)) } }
+                ForEach(tool.masks) { mask in Button(translated(mask.name)) { editor.library.run(.selectMask(mask.id)) } }
             }
             Spacer()
             Button("Undo", systemImage: "arrow.uturn.backward") { editor.library.run(.undo) }.labelStyle(.iconOnly)
@@ -77,7 +77,7 @@ struct MaskOverlay: View {
                     .opacity(pin.mask.visible ? 1 : 0.4)
                     .position(pin.at)
                     .accessibilityElement()
-                    .accessibilityLabel(pin.mask.name)
+                    .accessibilityLabel(translated(pin.mask.name))
                     .accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
                     .accessibilityAction { editor.library.run(.selectMask(pin.mask.id)) }
             }

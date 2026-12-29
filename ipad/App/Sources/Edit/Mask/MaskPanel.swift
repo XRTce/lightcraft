@@ -142,7 +142,7 @@ struct MaskPanel: View {
             } label: {
                 HStack {
                     Image(systemName: mask.components.last.map { MaskKind.of($0).symbol } ?? "circle.dashed").frame(width: 24)
-                    Text(mask.name).lineLimit(1)
+                    Text(translated(mask.name)).lineLimit(1)
                     if mask.invert { Image(systemName: "circle.lefthalf.filled").foregroundStyle(.secondary).accessibilityLabel("Inverted") }
                     Spacer()
                 }
@@ -376,7 +376,7 @@ private struct MaskAdjustments: View {
                 Button("Use on All Masks", systemImage: "circle.grid.2x1") { library.run(.applyMaskEffectToAll(current)) }
             }
             if let current = effects?.current, library.state.selection.ids.count > 1 {
-                Button("Use on “\(mask.name)” of All Selected Photos", systemImage: "square.stack") { apply(current, alike: true) }
+                Button("Use on “\(translated(mask.name))” of All Selected Photos", systemImage: "square.stack") { apply(current, alike: true) }
             }
             Button("Save as Effect…", systemImage: "square.and.arrow.down") { isSaving = true }.accessibilityIdentifier("effect-save")
             Button("Manage Effects…", systemImage: "slider.horizontal.3") { isManaging = true }.accessibilityIdentifier("effects-manage")

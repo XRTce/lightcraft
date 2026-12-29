@@ -57,7 +57,7 @@ struct CropPanel: View {
             let hidden = tool.allAspects.filter(\.hidden)
             if !hidden.isEmpty {
                 Menu("Show Hidden Aspect", systemImage: "eye") {
-                    ForEach(hidden) { aspect in Button(LocalizedStringKey(aspect.name)) { tool.change(.hideAspect(aspect.aspect, false)) } }
+                    ForEach(hidden) { aspect in Button(aspect.builtin ? translated(aspect.name) : aspect.name) { tool.change(.hideAspect(aspect.aspect, false)) } }
                 }
             }
         }
@@ -105,7 +105,7 @@ struct CropPanel: View {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 86), spacing: 8)], spacing: 8) {
                 ForEach(tool.aspects) { aspect in
                     Button { library.run(.cropAspect(aspect.aspect)) } label: {
-                        Text(aspect.builtin ? LocalizedStringKey(aspect.name) : "\(aspect.name)")
+                        Text(aspect.builtin ? translated(aspect.name) : aspect.name)
                             .choiceText().choice(isCurrent(aspect))
                     }
                     .buttonStyle(.plain)

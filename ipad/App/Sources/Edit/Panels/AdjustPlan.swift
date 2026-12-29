@@ -119,4 +119,25 @@ nonisolated extension Develop {
 }
 
 /// A slider label or another English text of the engine, in the person's language.
-nonisolated func translated(_ english: String) -> String { String(localized: String.LocalizationValue(english)) }
+nonisolated func translated(_ english: String) -> String {
+    func found(_ text: String) -> String? {
+        for table in [nil, "Engine"] {
+            let answer = Bundle.main.localizedString(forKey: text, value: "\u{0}", table: table)
+            if answer != "\u{0}" { return answer }
+        }
+        return nil
+    }
+    if let text = found(english) { return text }
+    // (steps that carry a name)
+    for step in ["Reset ", "Preset: ", "Quick Develop: "] where english.hasPrefix(step) {
+        let name = String(english.dropFirst(step.count))
+        return switch step {
+        case "Reset ": String(localized: "Reset \(found(name) ?? name)")
+        case "Preset: ": String(localized: "Preset: \(found(name) ?? name)")
+        default: String(localized: "Quick Edit: \(found(name) ?? name)")
+        }
+    }
+    // (a mask nobody has named)
+    if let number = english.wholeMatch(of: /Mask (\d+)/)?.1, let number = Int(number) { return String(localized: "Mask \(number)") }
+    return english
+}

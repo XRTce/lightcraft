@@ -116,7 +116,7 @@ struct MaskEffectsView: View {
     @ViewBuilder private func actions(_ name: String, _ effect: MaskEffects.Effect?) -> some View {
         Button("Rename…", systemImage: "pencil") { ask(.rename(name), name) }
         Button("Duplicate", systemImage: "plus.square.on.square") { run(.duplicateMaskEffect(name)) }
-        if let mask { Button("Update from “\(mask.name)”", systemImage: "arrow.trianglehead.2.clockwise") { run(.updateMaskEffect(name, mask.id)) } }
+        if let mask { Button("Update from “\(translated(mask.name))”", systemImage: "arrow.trianglehead.2.clockwise") { run(.updateMaskEffect(name, mask.id)) } }
         Menu("Group", systemImage: "folder") {
             ForEach(Set(effects?.effects.compactMap(\.group) ?? []).filter { !$0.isEmpty }.sorted(), id: \.self) { group in
                 Button(group, systemImage: effect?.group == group ? "checkmark" : "folder") { run(.groupMaskEffect(name, group)) }

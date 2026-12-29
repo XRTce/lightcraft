@@ -9,6 +9,8 @@ nonisolated struct LibraryState: Decodable, Equatable, Sendable {
     /// `{kind, id?, path?}`, as `library.source` takes it.
     var source: JSON = ["kind": "all"]
     var sourceLabel = ""
+    /// `sourceLabel` for the person: an album or a folder has the name it was given.
+    var title: String { ["album", "libraryFolder"].contains(source["kind"].string ?? "") ? sourceLabel : translated(sourceLabel) }
     /// The folder shown while `source` is `libraryFolder`.
     var libraryFolder: String?
     var sort = Sort()

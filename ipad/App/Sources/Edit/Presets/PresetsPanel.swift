@@ -430,6 +430,8 @@ private struct LookCell: View {
     @State private var why: String?
     @Environment(LibraryModel.self) private var library
 
+    private var title: String { look.builtin == false || look.imported == true ? look.name : translated(look.name) }
+
     private struct Key: Equatable { let photo: UInt64?; let version: Int; let kind: Look }
     private var key: Key { Key(photo: editor.photo, version: editor.photo.map(library.version(of:)) ?? 0, kind: kind) }
 
@@ -450,7 +452,7 @@ private struct LookCell: View {
                     .overlay(alignment: .topTrailing) {
                         if look.favorite { Image(systemName: "star.fill").font(.caption2).foregroundStyle(.white).shadow(radius: 2).padding(5) }
                     }
-                Text(look.builtin == false || look.imported == true ? look.name : translated(look.name))
+                Text(title)
                     .font(.caption).lineLimit(2, reservesSpace: true).multilineTextAlignment(.center)
             }
             .contentShape(.rect)
@@ -462,8 +464,8 @@ private struct LookCell: View {
             // (leaving one cell can come after entering the next)
             if over { editor.trial = kind } else if editor.trial == kind { editor.trial = nil }
         }
-        .help(Text(verbatim: why ?? look.note ?? look.name))
-        .accessibilityLabel(look.name)
+        .help(Text(verbatim: why ?? look.note ?? title))
+        .accessibilityLabel(title)
         .accessibilityHint(Text(verbatim: why ?? look.note ?? ""))
         .accessibilityAddTraits(isOn ? .isSelected : [])
         .accessibilityIdentifier("look-\(look.id)")

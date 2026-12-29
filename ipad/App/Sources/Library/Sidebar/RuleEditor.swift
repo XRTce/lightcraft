@@ -64,7 +64,7 @@ private struct FieldMenu<Title: View>: View {
         Menu {
             items(fields.filter { $0.group == nil })
             ForEach(groups, id: \.self) { group in
-                Menu(group) { items(fields.filter { $0.group == group }) }
+                Menu(translated(group)) { items(fields.filter { $0.group == group }) }
             }
         } label: {
             label()
@@ -72,7 +72,7 @@ private struct FieldMenu<Title: View>: View {
     }
 
     private func items(_ fields: [RuleField]) -> some View {
-        ForEach(fields) { field in Button(field.label) { onChoose(field) } }
+        ForEach(fields) { field in Button(translated(field.label)) { onChoose(field) } }
     }
 }
 
@@ -87,13 +87,13 @@ private struct RuleRow: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 FieldMenu(fields: fields) { rule.field = $0.field; choose($0.ops.first?.op ?? "is", of: $0) } label: {
-                    Text(field?.label ?? rule.field).fontWeight(.medium)
+                    Text(field.map { translated($0.label) } ?? rule.field).fontWeight(.medium)
                 }
                 .accessibilityLabel("Field")
-                .accessibilityValue(field?.label ?? rule.field)
+                .accessibilityValue(field.map { translated($0.label) } ?? rule.field)
                 if let field, field.ops.count > 1 {
                     Picker("Comparison", selection: Binding { rule.op } set: { choose($0, of: field) }) {
-                        ForEach(field.ops) { Text($0.label).tag($0.op) }
+                        ForEach(field.ops) { Text(translated($0.label)).tag($0.op) }
                     }
                     .labelsHidden()
                     .fixedSize()
@@ -133,14 +133,14 @@ private struct RuleValue: View {
         } else {
             switch field.kind {
             case "bool":
-                Picker(field.label, selection: Binding { value.bool ?? true } set: { value = JSON($0) }) {
+                Picker(translated(field.label), selection: Binding { value.bool ?? true } set: { value = JSON($0) }) {
                     Text("Yes").tag(true)
                     Text("No").tag(false)
                 }
                 .pickerStyle(.segmented)
             case "choice":
-                Picker(field.label, selection: Binding { value.string ?? "" } set: { value = JSON($0) }) {
-                    ForEach(field.choices ?? [], id: \.self) { Text(field.choiceLabels?[$0] ?? $0).tag($0) }
+                Picker(translated(field.label), selection: Binding { value.string ?? "" } set: { value = JSON($0) }) {
+                    ForEach(field.choices ?? [], id: \.self) { Text(translated(field.choiceLabels?[$0] ?? $0)).tag($0) }
                 }
                 .labelsHidden()
             case "album":
@@ -153,13 +153,13 @@ private struct RuleValue: View {
                 if op == "between" {
                     HStack { number(at: 0); Text("and"); number(at: 1) }
                 } else {
-                    RuleNumberField(title: field.label, value: $value)
+                    RuleNumberField(title: translated(field.label), value: $value)
                 }
             case "date": date
             case "area": parts([("south", "South"), ("north", "North"), ("west", "West"), ("east", "East")])
             case "circle": parts([("lat", "Latitude"), ("lon", "Longitude"), ("radius", "Radius in m")])
             default:
-                TextField(field.label, text: Binding { value.string ?? "" } set: { value = JSON($0) })
+                TextField(translated(field.label), text: Binding { value.string ?? "" } set: { value = JSON($0) })
                     .textInputAutocapitalization(.never)
                     .textFieldStyle(.roundedBorder)
                     .accessibilityIdentifier("rule-text")
@@ -185,7 +185,7 @@ private struct RuleValue: View {
         }
     }
 
-    private func number(at index: Int) -> some View { RuleNumberField(title: field.label, value: at(index)) }
+    private func number(at index: Int) -> some View { RuleNumberField(title: translated(field.label), value: at(index)) }
 
     @ViewBuilder
     private var date: some View {

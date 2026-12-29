@@ -67,7 +67,7 @@ struct PanelSection<Content: View, Accessory: View>: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(.isHeader)
-                .accessibilityValue(isOpen ? Text("Open") : Text("Closed"))
+                .accessibilityValue(isOpen ? Text("Expanded") : Text("Collapsed"))
                 accessory()
             }
             if isOpen { content().padding(.bottom, 12) }

@@ -30,7 +30,7 @@ struct LensBlurSection: View {
                 PanelRow(title: "In Focus") {
                     Picker("In Focus", selection: Binding { edits.focusMask } set: { library.run(.focus(on: $0)) }) {
                         Text("Subject").tag(Int?.none)
-                        ForEach(edits.masks) { Text(verbatim: $0.name).tag(Int?.some($0.id)) }
+                        ForEach(edits.masks) { Text(verbatim: translated($0.name)).tag(Int?.some($0.id)) }
                     }
                     .labelsHidden()
                 }

@@ -27,8 +27,8 @@ final class EditTests: XCTestCase {
         let header = app.buttons[section].firstMatch
         let panel = element("adjust-panel", in: app)
         for _ in 0..<12 where !header.isHittable { panel.swipeUp() }
-        if header.value as? String == "Closed" { header.tap() }
-        let isOpen = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == 'Open'"), object: header)
+        if header.value as? String == "Collapsed" { header.tap() }
+        let isOpen = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == 'Expanded'"), object: header)
         XCTAssertEqual(XCTWaiter.wait(for: [isOpen], timeout: 10), .completed, "\(section) opens")
     }
 

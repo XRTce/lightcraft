@@ -231,7 +231,7 @@ private struct ServerPhotosView: View {
     @ViewBuilder private var progress: some View {
         if let task = library.tasks.first(where: { ["download", "import"].contains($0.kind) }) {
             HStack {
-                ProgressView(value: task.total > 0 ? min(1, Double(task.done) / Double(task.total)) : nil) { Text(task.label) }
+                ProgressView(value: task.total > 0 ? min(1, Double(task.done) / Double(task.total)) : nil) { Text(translated(task.label)) }
                 Button("Stop") { Task { await library.report { try await library.engine?.cancelTask(task.id) } } }
             }
             .padding()

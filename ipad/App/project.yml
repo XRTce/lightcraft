@@ -38,6 +38,10 @@ targets:
       - path: ../build/Licenses.json
         optional: true
         buildPhase: resources
+      # From scripts/engine-texts.py (generate.sh).
+      - path: ../build/Engine.xcstrings
+        optional: true
+        buildPhase: resources
     dependencies:
       - target: LightCraftBridge
       - framework: ../build/LightCraftBridgeFFI.xcframework
@@ -56,6 +60,7 @@ targets:
       path: Info.plist
       properties:
         CFBundleDisplayName: LightCraft
+        CFBundleLocalizations: [en, de]
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false

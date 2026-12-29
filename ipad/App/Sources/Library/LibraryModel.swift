@@ -89,7 +89,7 @@ final class LibraryModel {
             try await refreshLibrary(engine)
             // (selecting the photo that is active already is no change, so no event would bring this)
             try await refreshDevelop(engine)
-            history = try await engine.history()
+            history = EditHistory(named: try await engine.history())
             LabelNames.set(try await engine.ask(.labelNames))
             let notices = try await engine.notices()
             if !notices.isEmpty { failure = notices.joined(separator: "\n\n") }
@@ -292,7 +292,7 @@ final class LibraryModel {
         if changes.develop || changes.selection { try await refreshDevelop(engine) }
         if changes.history {
             LabelNames.set(try await engine.ask(.labelNames))
-            history = try await engine.history()
+            history = EditHistory(named: try await engine.history())
         }
     }
 
@@ -357,6 +357,11 @@ final class LibraryModel {
     }
 }
 
+extension EditHistory {
+    /// With the names of the steps in the person's language.
+    nonisolated init(named history: EditHistory) { self.init(undo: history.undo.map(translated), redo: history.redo.map(translated)) }
+}
+
 extension Changes {
     /// The settings of photos and nothing else: not which photos are shown, nor their order.
     nonisolated var isEdit: Bool { develop && !photos.isEmpty && !grid && !allPhotos && !selection }
@@ -373,5 +378,5 @@ nonisolated func text(of error: any Error) -> String {
 /// The engine's reason without the command it names first: `invalid parameters for `keyword.create`: invalid: …`.
 nonisolated func readable(_ message: String) -> String {
     let reason = message.replacing(/^(invalid parameters for `[^`]*`: |command `[^`]*` is not available right now: )?(invalid: )?/, with: "", maxReplacements: 1)
-    return reason.isEmpty ? message : reason.prefix(1).uppercased() + reason.dropFirst()
+    return reason.isEmpty ? message : translated(reason.prefix(1).uppercased() + reason.dropFirst())
 }

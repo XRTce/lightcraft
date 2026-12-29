@@ -202,7 +202,7 @@ final class MaskTool {
         let others = library.state.selection.ids.filter { $0 != photo }
         await library.report {
             let count = try await engine.copyMask(mask.id, of: photo, to: others)
-            note = String(localized: "Photos that got “\(mask.name)”: \(count)")
+            note = String(localized: "Photos that got “\(translated(mask.name))”: \(count)")
         }
     }
 
