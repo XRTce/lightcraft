@@ -112,5 +112,7 @@ schemes:
     build: { targets: { LightCraftPad: all } }
     run: { config: Debug }
     test:
+      # (the tests look for English texts, whatever the simulator speaks; GermanTests asks for German)
+      language: en
       targets: [LightCraftPadTests, LightCraftPadUITests]
       commandLineArguments: { "-demo": true }
