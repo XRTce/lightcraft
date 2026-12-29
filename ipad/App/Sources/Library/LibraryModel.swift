@@ -28,6 +28,9 @@ final class LibraryModel {
     private(set) var isAutoSyncing = false
     /// Counts the photo drags that are over, wherever they were let go.
     var endedDrags = 0
+    /// How many photos are chosen while a finger still chooses; the engine hears of them when it rests.
+    private(set) var sweptCount: Int?
+    func countWhileSweeping(_ count: Int?) { if sweptCount != count { sweptCount = count } }
     /// Said for a moment, without asking for an answer.
     var notice: String?
     /// Counts the reasons to redraw each photo; views use it in `task(id:)`.

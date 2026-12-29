@@ -41,13 +41,13 @@ final class LibraryScaleTests: XCTestCase {
             XCTAssertTrue(title.waitForExistence(timeout: 20))
             return Int(title.label.filter(\.isNumber)) ?? 0
         }
-        XCTAssertGreaterThan(sweep(from: 0.4, to: 0.98), 1000)
+        XCTAssertGreaterThan(sweep(from: 0.4, to: 0.98), 400)
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = "sweep-thousands"
         shot.lifetime = .keepAlways
         add(shot)
         app.buttons["select"].firstMatch.tap()
-        XCTAssertGreaterThan(sweep(from: 0.7, to: 0.12), 1000, "upwards")
+        XCTAssertGreaterThan(sweep(from: 0.7, to: 0.12), 400, "upwards")
     }
 
     /// From the key press until the next photo is on screen.

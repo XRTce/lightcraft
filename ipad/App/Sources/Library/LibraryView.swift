@@ -36,7 +36,7 @@ struct LibraryView: View {
         content
             // (inside the title and toolbar: around them, it keeps both from the navigation bar)
             .inspector(isPresented: $router.showsInfo) { InfoPanel().inspectorColumnWidth(min: 280, ideal: 320, max: 420) }
-            .navigationTitle(isSelecting ? String(localized: "\(library.state.selection.ids.count) Selected") : library.state.sourceLabel)
+            .navigationTitle(isSelecting ? String(localized: "\(library.sweptCount ?? library.state.selection.ids.count) Selected") : library.state.sourceLabel)
             .navigationSubtitle(isSelecting ? "" : counted("^[\(library.photos.count) photo](inflect: true)"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
