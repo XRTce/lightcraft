@@ -43,6 +43,24 @@ final class LibraryTests: XCTestCase {
         XCTAssertTrue(app.buttons["more"].firstMatch.waitForExistence(timeout: 10))
     }
 
+    /// Upright with the sidebar open there is least room.
+    @MainActor
+    func testSelectStaysInSightBesideTheSidebar() {
+        XCUIDevice.shared.orientation = .portrait
+        let app = launch()
+        if !app.buttons["add-album"].firstMatch.exists { app.buttons["Show Sidebar"].firstMatch.tap() }
+        XCTAssertTrue(app.buttons["add-album"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["select"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["select"].firstMatch.isHittable)
+        XCTAssertFalse(app.buttons["TopOverflowBarButtonItem"].exists, "one menu, not two")
+        keep("narrow-toolbar")
+        if !app.buttons["Info"].firstMatch.exists { app.buttons["more"].firstMatch.tap() }
+        XCTAssertTrue(app.buttons["Info"].firstMatch.waitForExistence(timeout: 10))
+        keep("narrow-menu")
+        app.buttons["Info"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["info-title"].firstMatch.waitForExistence(timeout: 10))
+    }
+
     @MainActor
     func testCreateFillAndDeleteAnAlbum() {
         let app = launch()

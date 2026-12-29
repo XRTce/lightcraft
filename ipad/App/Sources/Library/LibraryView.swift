@@ -12,6 +12,8 @@ struct LibraryView: View {
     @AppStorage("grid.style") private var style = GridStyle.justified
     @AppStorage("grid.size") private var size = 200.0
     @State private var isSelecting = false
+    /// Beside the sidebar; the toolbar has as much room.
+    @State private var room = Double.infinity
     @Environment(StorageModel.self) private var storage
     @Environment(\.scenePhase) private var phase
     @State private var work = FileWork()
@@ -35,6 +37,7 @@ struct LibraryView: View {
         content
             // (inside the title and toolbar: around them, it keeps both from the navigation bar)
             .inspector(isPresented: $router.showsInfo) { InfoPanel().inspectorColumnWidth(min: 280, ideal: 320, max: 420) }
+            .onGeometryChange(for: Double.self) { $0.size.width } action: { room = $0 }
             .navigationTitle(isSelecting ? String(localized: "\(library.sweptCount ?? library.state.selection.ids.count) Selected") : library.state.sourceLabel)
             .navigationSubtitle(isSelecting ? "" : counted("^[\(library.photos.count) photo](inflect: true)"))
             .navigationBarTitleDisplayMode(.inline)
@@ -180,16 +183,16 @@ struct LibraryView: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
-            Button("Go Through Photos", systemImage: "rectangle.on.rectangle.angled") { router.act(.cull, library) }
-                .disabled(library.photos.isEmpty)
-                .accessibilityIdentifier("cull")
+            if showsCull { cull }
             Button("Filter", systemImage: FilterText.chips(library.state.filter).isEmpty ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill") {
                 isFiltering = true
             }
             .popover(isPresented: $isFiltering) { FilterPanel() }
             .accessibilityIdentifier("filter")
-            SortMenu(style: $style)
-            Button("Info", systemImage: "info.circle") { router.showsInfo.toggle() }.accessibilityIdentifier("info")
+            if !isNarrow {
+                SortMenu(style: $style)
+                info
+            }
             more
         }
         ToolbarSpacer(.fixed, placement: .primaryAction)
@@ -200,8 +203,30 @@ struct LibraryView: View {
         }
     }
 
+    // The system shortens the title and hides the last buttons first where they do not fit: the number of chosen photos, and Select.
+    // So the buttons needed less often go into the menu before.
+    private var isNarrow: Bool { room < 580 }
+    private var showsCull: Bool { !isNarrow || (room >= 480 && !isSelecting) }
+
+    private var cull: some View {
+        Button("Go Through Photos", systemImage: "rectangle.on.rectangle.angled") { router.act(.cull, library) }
+            .disabled(library.photos.isEmpty)
+            .accessibilityIdentifier("cull")
+    }
+
+    private var info: some View {
+        Button("Info", systemImage: "info.circle") { router.showsInfo.toggle() }.accessibilityIdentifier("info")
+    }
+
     private var more: some View {
         Menu("More", systemImage: "ellipsis") {
+            if isNarrow {
+                Section {
+                    if !showsCull { cull }
+                    info
+                    SortMenu(style: $style)
+                }
+            }
             Section {
                 Button(library.history.undo.map { String(localized: "Undo \($0)") } ?? String(localized: "Undo"), systemImage: "arrow.uturn.backward") { library.run(.undo) }
                     .disabled(library.history.undo == nil)
