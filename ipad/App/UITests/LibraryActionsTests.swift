@@ -224,6 +224,24 @@ final class LibraryActionsTests: XCTestCase {
         XCTAssertTrue(filled.firstMatch.waitForExistence(timeout: 10), "both photos are in the album: \(album.debugDescription)")
     }
 
+    /// A chosen photo goes before the one it is dropped on.
+    @MainActor
+    func testPhotosOfAnAlbumArePutInOrder() {
+        let app = launch()
+        if !app.buttons["add-album"].firstMatch.exists { app.buttons["Show Sidebar"].firstMatch.tap() }
+        app.descendants(matching: .any)["album-Garden"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["3 photos"].firstMatch.waitForExistence(timeout: 10))
+        let cells = app.collectionViews["photo-grid"].cells
+        let (first, last) = (cells.element(boundBy: 0).label, cells.element(boundBy: 2).label)
+        app.buttons["select"].firstMatch.tap()
+        cells.element(boundBy: 2).tap()
+        XCTAssertTrue(app.staticTexts["1 Selected"].firstMatch.waitForExistence(timeout: 10))
+        cells.element(boundBy: 2).press(forDuration: 1, thenDragTo: cells.element(boundBy: 0), withVelocity: .slow, thenHoldForDuration: 0.5)
+        let moved = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in cells.element(boundBy: 0).label == last }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [moved], timeout: 10), .completed, "was \(first), \(last); is \(cells.allElementsBoundByIndex.map(\.label))")
+        keep("album-order")
+    }
+
     @MainActor
     func testDeletedAlbumComesBackWithUndo() {
         let app = launch()
