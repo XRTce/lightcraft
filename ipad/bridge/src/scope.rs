@@ -41,6 +41,9 @@ pub struct ScopeMarks {
     pub skin: Vec<f32>,
 }
 
+/// How often each value occurs, and the colour at a place from 0 to 255.
+type LabRow<'a> = (&'a [u32], fn(usize) -> [u8; 3]);
+
 fn shine(color: [u8; 3], density: f32) -> [u8; 4] {
     // (a single pixel still shows)
     let alpha = if density > 0.0 { 0.18 + 0.82 * density.sqrt() } else { 0.0 };
@@ -80,7 +83,7 @@ fn draw(kind: ScopeKind, image: &Rgba8, space: OutputSpace) -> (usize, usize, Ve
         }
         ScopeKind::Lab => {
             let h = LabHistogram::of(image, &space);
-            let rows: [(&[u32], fn(usize) -> [u8; 3]); 3] = [
+            let rows: [LabRow; 3] = [
                 (&h.l, |_| [215, 215, 215]),
                 (&h.a, |x| if x < 128 { [70, 200, 130] } else { [240, 90, 150] }),
                 (&h.b, |x| if x < 128 { [90, 140, 255] } else { [240, 210, 70] }),
