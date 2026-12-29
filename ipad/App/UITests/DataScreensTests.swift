@@ -280,7 +280,7 @@ final class DataScreensTests: XCTestCase {
         XCTAssertTrue(app.buttons["library-new"].waitForExistence(timeout: 20))
         app.buttons["library-new"].tap()
         tap(app.buttons["Start a New Library"].firstMatch)
-        XCTAssertTrue(app.staticTexts["No Photos"].firstMatch.waitForExistence(timeout: 60))
+        XCTAssertTrue(app.buttons["welcome-photos"].waitForExistence(timeout: 60), "a new library is open")
         let kept = try FileManager.default.contentsOfDirectory(atPath: library.deletingLastPathComponent().path(percentEncoded: false))
         XCTAssertEqual(kept.count, 2, "the damaged library is kept: \(kept)")
     }
@@ -299,7 +299,7 @@ final class DataScreensTests: XCTestCase {
         keep("in-use")
         flock(lock, LOCK_UN)
         app.buttons["library-retry"].tap()
-        XCTAssertTrue(app.staticTexts["No Photos"].firstMatch.waitForExistence(timeout: 60))
+        XCTAssertTrue(app.buttons["welcome-photos"].waitForExistence(timeout: 60), "a new library is open")
     }
 
     func testAnExpiredKeyIsToldAndANewOneShowsTheAlbums() throws {
